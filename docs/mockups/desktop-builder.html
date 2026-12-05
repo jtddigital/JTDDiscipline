@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Workout builder</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  .wrap { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 20px; height: calc(900px - 56px - 96px); }
+  .blk { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; }
+  .blk.open { border-color: var(--line-2); }
+  .bhead { display: flex; align-items: center; gap: 12px; padding: 14px 16px; }
+  .bhead .grip { color: var(--surface-3); }
+  .bname { font-weight: 600; font-size: 15px; }
+  .bsub { font-size: 12.5px; color: var(--muted); }
+  .bbody { padding: 0 16px 16px 50px; display: flex; flex-direction: column; gap: 12px; }
+  .steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .step .lbl { font-size: 11.5px; color: var(--muted); margin-bottom: 6px; font-weight: 500; }
+  .step .box { display: flex; align-items: center; justify-content: space-between; height: 44px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line); padding: 0 6px; }
+  .step .box b { font-family: "Inter Display"; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .step .box b small { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 2px; }
+  .step .pm { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; color: var(--text-2); background: var(--surface-2); }
+  .prog-row { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: rgba(200,255,61,.05); border: 1px solid rgba(200,255,61,.16); font-size: 13px; }
+  .sel { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 9px; background: var(--surface-2); border: 1px solid var(--line-2); font-weight: 600; font-size: 13px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
+  .tabs span { padding: 10px 14px; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+  .tabs span.on { color: var(--text); border-color: var(--accent); }
+  .res { display: flex; align-items: center; gap: 12px; padding: 10px 8px; border-radius: 12px; }
+  .res.hl { background: var(--surface-2); }
+  .add { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--line-2); color: var(--text-2); margin-left: auto; flex: none; }
+  .add.done { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+</style></head>
+<body>
+<div class="app">
+  <aside class="side" data-on="builder"></aside>
+  <main class="main" style="padding-top:22px">
+    <div class="head" style="margin-bottom:14px">
+      <div>
+        <div class="row gap6 muted" style="font-size:13px">Programs <i data-i="right" class="sm"></i> Upper / Lower <i data-i="right" class="sm"></i> <span class="t2">Lower A</span></div>
+        <h1 class="row gap10" style="margin-top:6px">Lower A <span class="muted" style="display:inline-flex"><i data-i="edit"></i></span></h1>
+      </div>
+      <div class="row gap10">
+        <span class="muted" style="font-size:12.5px">5 exercises · 17 sets · ~55 min</span>
+        <span class="btn ghost"><i data-i="play"></i>Preview</span>
+        <span class="btn primary"><i data-i="check"></i>Save</span>
+      </div>
+    </div>
+
+    <div class="tabs"><span>Upper A</span><span class="on">Lower A</span><span>Upper B</span><span>Lower B</span><span class="row gap6"><i data-i="plus" class="sm"></i>Add day</span></div>
+
+    <div class="wrap">
+      <div class="col gap10" style="overflow:hidden">
+        <!-- Squat expanded -->
+        <div class="blk open">
+          <div class="bhead">
+            <i data-i="grip" class="grip"></i>
+            <div class="ico-tile acc"><i data-i="dumbbell"></i></div>
+            <div class="grow"><div class="bname">Back Squat</div><div class="bsub">Barbell · Quads, Glutes, Core</div></div>
+            <div class="seg"><span class="on">Weight × reps</span><span>Reps</span><span>Time</span></div>
+            <span class="muted"><i data-i="more"></i></span>
+          </div>
+          <div class="bbody">
+            <div class="steps">
+              <div class="step"><div class="lbl">Sets</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>5</b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+              <div class="step"><div class="lbl">Reps</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>5</b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+              <div class="step"><div class="lbl">Start weight</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>235<small>lb</small></b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+              <div class="step"><div class="lbl">Rest</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>3:00</b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+            </div>
+            <div class="prog-row">
+              <span class="accent"><i data-i="trend"></i></span>
+              <span class="sel">Linear <i data-i="down" class="sm"></i></span>
+              <span class="t2">Add <b style="color:var(--text)">+5 lb</b> when all 5 × 5 are completed</span>
+              <span class="muted" style="margin-left:auto">Deload <b class="t2">10%</b> after <b class="t2">3</b> misses</span>
+            </div>
+            <div class="row gap16 muted" style="font-size:12.5px">
+              <span class="row gap6"><span class="tag" style="height:20px">ON</span>Auto warm-up sets (bar, 50%, 70%, 85%)</span>
+              <span class="row gap6"><i data-i="edit" class="sm"></i>Customize each set</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- RDL collapsed -->
+        <div class="blk"><div class="bhead">
+          <i data-i="grip" class="grip"></i><div class="ico-tile"><i data-i="dumbbell"></i></div>
+          <div class="grow"><div class="bname">Romanian Deadlift</div><div class="bsub">Barbell · Hamstrings, Glutes</div></div>
+          <span class="ex-target">3 × 8 <span class="muted">@</span> 195 lb</span><span class="tag up" style="margin-left:8px">Linear +10</span><span class="muted"><i data-i="down"></i></span>
+        </div></div>
+
+        <!-- BSS expanded, double progression -->
+        <div class="blk open">
+          <div class="bhead">
+            <i data-i="grip" class="grip"></i>
+            <div class="ico-tile vio"><i data-i="dumbbell"></i></div>
+            <div class="grow"><div class="bname">Bulgarian Split Squat</div><div class="bsub">Dumbbell · Quads, Glutes · per leg</div></div>
+            <div class="seg"><span class="on">Weight × reps</span><span>Reps</span><span>Time</span></div>
+            <span class="muted"><i data-i="more"></i></span>
+          </div>
+          <div class="bbody">
+            <div class="steps">
+              <div class="step"><div class="lbl">Sets</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>3</b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+              <div class="step"><div class="lbl">Rep range</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>8–12</b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+              <div class="step"><div class="lbl">Start weight</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>40<small>lb</small></b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+              <div class="step"><div class="lbl">Rest</div><div class="box"><span class="pm"><i data-i="minus" class="sm"></i></span><b>1:30</b><span class="pm"><i data-i="plus" class="sm"></i></span></div></div>
+            </div>
+            <div class="prog-row">
+              <span class="accent"><i data-i="repeat"></i></span>
+              <span class="sel">Double progression <i data-i="down" class="sm"></i></span>
+              <span class="t2">Add reps up to <b style="color:var(--text)">12</b>, then <b style="color:var(--text)">+5 lb</b> and back to 8</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="blk"><div class="bhead">
+          <i data-i="grip" class="grip"></i><div class="ico-tile"><i data-i="dumbbell"></i></div>
+          <div class="grow"><div class="bname">Lying Leg Curl</div><div class="bsub">Machine · Hamstrings</div></div>
+          <span class="ex-target">3 × 12 <span class="muted">@</span> 90 lb</span><span class="tag up" style="margin-left:8px">Linear +5</span><span class="muted"><i data-i="down"></i></span>
+        </div></div>
+
+        <div class="blk"><div class="bhead">
+          <i data-i="grip" class="grip"></i><div class="ico-tile amb"><i data-i="timer"></i></div>
+          <div class="grow"><div class="bname">Plank</div><div class="bsub">Bodyweight · Core · timed</div></div>
+          <span class="ex-target">3 × 60 s</span><span class="tag up" style="margin-left:8px">+5 s / session</span><span class="muted"><i data-i="down"></i></span>
+        </div></div>
+      </div>
+
+      <!-- Library panel -->
+      <aside class="card col" style="padding:18px;gap:14px;overflow:hidden">
+        <div class="row between"><div style="font-weight:650;font-size:16px">Add exercise</div><span class="muted" style="font-size:12.5px">214 in library</span></div>
+        <div class="input focus"><i data-i="search"></i>split squ<span style="width:1.5px;height:18px;background:var(--accent);margin-left:-8px"></span></div>
+        <div class="row gap6" style="flex-wrap:wrap">
+          <span class="chip on">Legs</span><span class="chip">Barbell</span><span class="chip">Dumbbell</span><span class="chip">Machine</span><span class="chip">Bodyweight</span>
+        </div>
+        <div class="col">
+          <div class="res hl"><div class="ico-tile vio"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Bulgarian Split Squat</div><div class="muted" style="font-size:12.5px">Dumbbell · Quads</div></div><span class="add done"><i data-i="check" class="sm"></i></span></div>
+          <div class="res"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Split Squat</div><div class="muted" style="font-size:12.5px">Bodyweight · Quads</div></div><span class="add"><i data-i="plus" class="sm"></i></span></div>
+          <div class="res"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Barbell Split Squat</div><div class="muted" style="font-size:12.5px">Barbell · Quads, Glutes</div></div><span class="add"><i data-i="plus" class="sm"></i></span></div>
+          <div class="res"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Smith Machine Split Squat</div><div class="muted" style="font-size:12.5px">Machine · Quads</div></div><span class="add"><i data-i="plus" class="sm"></i></span></div>
+          <div class="res"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Front-Foot Elevated Split Squat</div><div class="muted" style="font-size:12.5px">Dumbbell · Quads, Glutes</div></div><span class="add"><i data-i="plus" class="sm"></i></span></div>
+          <div class="res"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Landmine Split Squat</div><div class="muted" style="font-size:12.5px">Landmine · Quads, Glutes</div></div><span class="add"><i data-i="plus" class="sm"></i></span></div>
+          <div class="res"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Jumping Split Squat</div><div class="muted" style="font-size:12.5px">Bodyweight · Plyometric</div></div><span class="add"><i data-i="plus" class="sm"></i></span></div>
+        </div>
+        <div class="divider"></div>
+        <div class="row gap10 t2" style="font-size:13px"><i data-i="plus"></i>Can't find it? <span class="accent" style="font-weight:600">Create a custom exercise</span></div>
+      </aside>
+    </div>
+  </main>
+</div>
+</body></html>

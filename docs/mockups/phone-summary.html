@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Session complete</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  .badge { width: 76px; height: 76px; border-radius: 24px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; margin: 0 auto;
+           box-shadow: 0 0 0 10px rgba(200,255,61,.08), 0 0 60px rgba(200,255,61,.35); }
+  .badge svg { width: 38px; height: 38px; stroke-width: 2.6; }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 12px; }
+  .tile .v { font-family: "Inter Display"; font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; margin-top: 4px; }
+  .tile .v small { font-size: 11px; color: var(--muted); font-weight: 500; margin-left: 2px; }
+  .nx { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 11px 0; border-top: 1px solid var(--line); }
+  .nx:first-of-type { border-top: 0; }
+  .nx .w { font-family: "Inter Display"; font-weight: 600; font-variant-numeric: tabular-nums; display: flex; align-items: center; gap: 6px; }
+  .nx .w s { color: var(--muted); text-decoration: none; font-weight: 500; }
+</style></head>
+<body>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="icons"><i data-i="wifi" class="sm"></i><span class="bat"><i></i></span></span></div>
+  <div class="pbody">
+    <div style="text-align:center;margin:18px 0 22px">
+      <div class="badge"><i data-i="check"></i></div>
+      <div style="font-family:'Inter Display';font-size:26px;font-weight:700;letter-spacing:-.02em;margin-top:22px">Workout complete</div>
+      <div class="muted" style="margin-top:4px">Lower A · Sat, Dec 5 · 52 min</div>
+    </div>
+
+    <div class="tiles">
+      <div class="tile"><div class="label">Volume</div><div class="v">12.5<small>k lb</small></div></div>
+      <div class="tile"><div class="label">Sets</div><div class="v">16<small>/ 17</small></div></div>
+      <div class="tile" style="border-color:rgba(155,140,255,.3)"><div class="label">PRs</div><div class="v" style="color:var(--violet)">2</div></div>
+    </div>
+
+    <section class="card" style="margin-top:14px;padding:14px 16px 6px">
+      <div class="row between"><div class="label">Next session</div><span class="muted" style="font-size:12px">auto-adjusted</span></div>
+      <div style="margin-top:6px">
+        <div class="nx"><div><div style="font-weight:600">Back Squat</div><div class="muted" style="font-size:12px">5/5 sets · PR</div></div><div class="w"><s>235</s><i data-i="arrow" class="sm" style="color:var(--muted)"></i>240 lb<span class="tag up">+5</span></div></div>
+        <div class="nx"><div><div style="font-weight:600">Romanian Deadlift</div><div class="muted" style="font-size:12px">3/3 sets</div></div><div class="w"><s>195</s><i data-i="arrow" class="sm" style="color:var(--muted)"></i>205 lb<span class="tag up">+10</span></div></div>
+        <div class="nx"><div><div style="font-weight:600">Bulgarian Split Squat</div><div class="muted" style="font-size:12px">11, 11, 10 reps</div></div><div class="w">3 × 11<span class="tag">hold</span></div></div>
+        <div class="nx"><div><div style="font-weight:600">Lying Leg Curl</div><div class="muted" style="font-size:12px">2 of 3 sets · 1st miss</div></div><div class="w">90 lb<span class="tag warn">retry</span></div></div>
+        <div class="nx"><div><div style="font-weight:600">Plank</div><div class="muted" style="font-size:12px">3/3 holds</div></div><div class="w"><s>65</s><i data-i="arrow" class="sm" style="color:var(--muted)"></i>70 s<span class="tag up">+5</span></div></div>
+      </div>
+    </section>
+
+    <div class="row gap8" style="margin-top:16px">
+      <span class="btn" style="height:52px;border-radius:16px;flex:none;width:52px;padding:0"><i data-i="note"></i></span>
+      <span class="btn primary big grow">Done</span>
+    </div>
+  </div>
+  <div class="homebar"></div>
+</div>
+</body></html>

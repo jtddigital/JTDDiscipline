@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Today</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script></head>
+<body>
+<div class="app">
+  <aside class="side" data-on="today"></aside>
+  <main class="main">
+    <div class="head">
+      <div>
+        <div class="label">Saturday · December 5</div>
+        <h1 style="margin-top:6px">Ready when you are.</h1>
+      </div>
+      <div class="row gap10">
+        <span class="chip"><i data-i="layers" class="sm"></i>Upper / Lower · Week 3 of 12</span>
+        <span class="btn ghost"><i data-i="plus"></i>Quick workout</span>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:20px;position:relative">
+      <!-- left column -->
+      <div class="col gap20">
+        <section class="card hero" style="padding:26px 28px">
+          <div class="row between">
+            <div>
+              <div class="row gap8"><span class="tag up"><i data-i="bolt" class="sm"></i>UP NEXT</span><span class="muted" style="font-size:13px">Week 3 · Day 2 of 4</span></div>
+              <h2 style="margin-top:14px">Lower A</h2>
+              <div class="row gap16 t2" style="margin-top:8px;font-size:13.5px">
+                <span class="row gap6"><i data-i="dumbbell" class="sm"></i>5 exercises · 17 sets</span>
+                <span class="row gap6"><i data-i="clock" class="sm"></i>~55 min</span>
+                <span class="row gap6"><i data-i="trend" class="sm"></i>4 weights went up</span>
+              </div>
+            </div>
+            <div class="col gap10" style="align-items:flex-end">
+              <span class="btn primary big"><i data-i="play"></i>Start workout</span>
+              <span class="muted row gap6" style="font-size:12.5px"><i data-i="swap" class="sm"></i>Swap for Upper B</span>
+            </div>
+          </div>
+          <div style="margin-top:22px;background:rgba(0,0,0,.25);border:1px solid var(--line);border-radius:16px;padding:6px 18px">
+            <div class="ex-row"><div class="ex-ix">1</div><div><div class="ex-name">Back Squat</div><div class="ex-meta">Barbell · Quads, Glutes</div></div><span class="tag up"><i data-i="arrowup" class="sm"></i>+5 lb</span><div class="ex-target">5 × 5 <span class="muted">@</span> 235 lb</div></div>
+            <div class="ex-row"><div class="ex-ix">2</div><div><div class="ex-name">Romanian Deadlift</div><div class="ex-meta">Barbell · Hamstrings</div></div><span class="tag up"><i data-i="arrowup" class="sm"></i>+10 lb</span><div class="ex-target">3 × 8 <span class="muted">@</span> 195 lb</div></div>
+            <div class="ex-row"><div class="ex-ix">3</div><div><div class="ex-name">Bulgarian Split Squat</div><div class="ex-meta">Dumbbell · Quads · 8–12 reps</div></div><span class="tag up"><i data-i="arrowup" class="sm"></i>+1 rep</span><div class="ex-target">3 × 11 <span class="muted">@</span> 40 lb</div></div>
+            <div class="ex-row"><div class="ex-ix">4</div><div><div class="ex-name">Lying Leg Curl</div><div class="ex-meta">Machine · Hamstrings</div></div><span class="tag warn">retry</span><div class="ex-target">3 × 12 <span class="muted">@</span> 90 lb</div></div>
+            <div class="ex-row"><div class="ex-ix">5</div><div><div class="ex-name">Plank</div><div class="ex-meta">Bodyweight · Core · timed</div></div><span class="tag up"><i data-i="arrowup" class="sm"></i>+5 s</span><div class="ex-target">3 × 65 s</div></div>
+          </div>
+        </section>
+
+        <section class="card" style="padding:20px 24px">
+          <div class="row between">
+            <div>
+              <div class="label">Back Squat · working weight</div>
+              <div class="row gap10" style="margin-top:8px;align-items:baseline">
+                <div class="stat"><span class="v">235<small>lb</small></span></div>
+                <span class="tag up"><i data-i="trend" class="sm"></i>+40 lb in 8 weeks</span>
+              </div>
+            </div>
+            <div class="seg"><span class="on">Squat</span><span>Bench</span><span>Deadlift</span><span>Press</span></div>
+          </div>
+          <svg id="sq" width="620" height="126" style="margin-top:8px;display:block;overflow:visible"></svg>
+        </section>
+      </div>
+
+      <!-- right column -->
+      <div class="col gap20">
+        <section class="card">
+          <div class="row between"><div class="label">This week</div><span class="muted" style="font-size:12.5px">3 of 4 done</span></div>
+          <div class="week" style="margin-top:16px">
+            <div class="day"><div class="b done"><i data-i="check" class="sm"></i></div>Mon</div>
+            <div class="day"><div class="b done"><i data-i="check" class="sm"></i></div>Tue</div>
+            <div class="day"><div class="b rest"></div>Wed</div>
+            <div class="day"><div class="b done"><i data-i="check" class="sm"></i></div>Thu</div>
+            <div class="day"><div class="b rest"></div>Fri</div>
+            <div class="day"><div class="b today"><i data-i="play" class="sm"></i></div><span style="color:var(--accent)">Sat</span></div>
+            <div class="day"><div class="b rest"></div>Sun</div>
+          </div>
+          <div class="divider" style="margin:18px 0"></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+            <div class="stat"><div class="label">Streak</div><div class="v" style="margin-top:6px">9<small>wks</small></div></div>
+            <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">38.4<small>k lb</small></div></div>
+            <div class="stat"><div class="label">Time</div><div class="v" style="margin-top:6px">2:41<small>h</small></div></div>
+          </div>
+        </section>
+
+        <section class="card" style="padding-bottom:8px">
+          <div class="row between"><div class="label">Recent sessions</div><span class="muted row gap4" style="font-size:12.5px">History<i data-i="right" class="sm"></i></span></div>
+          <div style="margin-top:8px">
+            <div class="list-row"><div class="ico-tile acc"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Upper B</div><div class="muted" style="font-size:12.5px">Thu · 48 min · 9,820 lb</div></div><span class="tag vio"><i data-i="trophy" class="sm"></i>2 PRs</span></div>
+            <div class="list-row"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Lower B</div><div class="muted" style="font-size:12.5px">Tue · 57 min · 14,350 lb</div></div><span class="tag">17/17</span></div>
+            <div class="list-row"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div style="font-weight:600">Upper A</div><div class="muted" style="font-size:12.5px">Mon · 51 min · 10,940 lb</div></div><span class="tag warn">16/18</span></div>
+          </div>
+        </section>
+
+        <section class="card" style="padding-bottom:8px">
+          <div class="label">Personal records</div>
+          <div style="margin-top:8px">
+            <div class="list-row"><div class="ico-tile vio"><i data-i="trophy"></i></div><div class="grow"><div style="font-weight:600">Bench Press</div><div class="muted" style="font-size:12.5px">e1RM 218 lb · Thu</div></div><div class="ex-target">175 × 8</div></div>
+            <div class="list-row"><div class="ico-tile vio"><i data-i="trophy"></i></div><div class="grow"><div style="font-weight:600">Pull-up</div><div class="muted" style="font-size:12.5px">Bodyweight +25 · Thu</div></div><div class="ex-target">+25 × 6</div></div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+window.draw = () => lineChart(document.getElementById('sq'),
+  [{ data: [195,195,200,205,205,210,215,215,220,225,225,230,235], color: '#C8FF3D', area: true }],
+  { min: 185, max: 240, pad: { t: 10, b: 22, l: 22, r: 22 },
+    xLabels: ['Oct 12','','','Oct 26','','','Nov 9','','','Nov 23','','','Today'] });
+</script>
+</body></html>

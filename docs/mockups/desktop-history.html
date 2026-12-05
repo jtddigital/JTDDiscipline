@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>History</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  .heat { display: grid; grid-template-rows: repeat(7, 13px); grid-auto-flow: column; grid-auto-columns: 13px; gap: 4px; }
+  .heat i { border-radius: 3.5px; background: var(--surface-2); }
+  .heat i.l1 { background: rgba(200,255,61,.25); }
+  .heat i.l2 { background: rgba(200,255,61,.5); }
+  .heat i.l3 { background: rgba(200,255,61,.8); }
+  .heat i.l4 { background: var(--accent); }
+  .sess { display: grid; grid-template-columns: 46px 1fr auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
+  .sess:first-of-type { border-top: 0; }
+  .date { width: 46px; height: 46px; border-radius: 12px; background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+  .date b { font-family: "Inter Display"; font-size: 17px; }
+  .date span { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+  .legend { display: flex; gap: 16px; font-size: 12.5px; color: var(--text-2); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  td, th { padding: 9px 0; border-top: 1px solid var(--line); text-align: left; }
+  th { font-size: 11px; color: var(--muted); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; border-top: 0; padding-top: 0; }
+  td.n { font-family: "Inter Display"; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  th.n { text-align: right; }
+</style></head>
+<body>
+<div class="app">
+  <aside class="side" data-on="history"></aside>
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1>History</h1>
+        <div class="sub">87 sessions since June 2 · every set you've logged</div>
+      </div>
+      <div class="row gap10">
+        <div class="seg"><span>4 wks</span><span class="on">6 months</span><span>1 year</span><span>All</span></div>
+        <span class="btn ghost"><i data-i="note"></i>Export CSV</span>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:20px;position:relative">
+      <div class="col gap20">
+        <section class="card">
+          <div class="row between">
+            <div class="label">Consistency</div>
+            <div class="row gap6 muted" style="font-size:11.5px">Less <span class="heat" style="grid-template-rows:13px;display:inline-grid"><i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i><i class="l4"></i></span> More</div>
+          </div>
+          <div class="row gap24" style="margin-top:16px;align-items:flex-start">
+            <div class="heat" id="heat"></div>
+            <div class="col gap16" style="min-width:140px">
+              <div class="stat"><div class="label">Sessions</div><div class="v" style="margin-top:4px">87</div></div>
+              <div class="stat"><div class="label">Avg / week</div><div class="v" style="margin-top:4px">3.4</div></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="row between">
+            <div>
+              <div class="label">Working weight · main lifts</div>
+              <div class="legend" style="margin-top:10px">
+                <span><i style="background:#C8FF3D"></i>Squat 235</span>
+                <span><i style="background:#9B8CFF"></i>Deadlift 285</span>
+                <span><i style="background:#52D8FF"></i>Bench 175</span>
+                <span><i style="background:#FFB648"></i>Press 115</span>
+              </div>
+            </div>
+            <div class="seg"><span class="on">Weight</span><span>e1RM</span><span>Volume</span></div>
+          </div>
+          <svg id="lifts" width="636" height="425" style="display:block;margin-top:8px;overflow:visible"></svg>
+        </section>
+      </div>
+
+      <div class="col gap20">
+        <section class="card" style="padding-bottom:6px">
+          <div class="row between"><div class="label">Sessions</div><span class="muted row gap6" style="font-size:12.5px"><i data-i="filter" class="sm"></i>All programs</span></div>
+          <div style="margin-top:8px">
+            <div class="sess"><div class="date"><b>3</b><span>Dec</span></div><div><div style="font-weight:600">Upper B</div><div class="muted" style="font-size:12.5px">48 min · 18 sets · 9,820 lb</div></div><span class="tag vio"><i data-i="trophy" class="sm"></i>2 PRs</span></div>
+            <div class="sess"><div class="date"><b>1</b><span>Dec</span></div><div><div style="font-weight:600">Lower B</div><div class="muted" style="font-size:12.5px">57 min · 17 sets · 14,350 lb</div></div><span class="tag">17/17</span></div>
+            <div class="sess"><div class="date"><b>30</b><span>Nov</span></div><div><div style="font-weight:600">Upper A</div><div class="muted" style="font-size:12.5px">51 min · 16 of 18 sets · 10,940 lb</div></div><span class="tag warn">2 missed</span></div>
+            <div class="sess"><div class="date"><b>27</b><span>Nov</span></div><div><div style="font-weight:600">Lower A</div><div class="muted" style="font-size:12.5px">54 min · 17 sets · 13,610 lb</div></div><span class="tag vio"><i data-i="trophy" class="sm"></i>1 PR</span></div>
+            <div class="sess"><div class="date"><b>25</b><span>Nov</span></div><div><div style="font-weight:600">Upper B</div><div class="muted" style="font-size:12.5px">46 min · 18 sets · 9,505 lb</div></div><span class="tag">18/18</span></div>
+            <div class="sess"><div class="date"><b>24</b><span>Nov</span></div><div><div style="font-weight:600">Quick: Arms &amp; Core</div><div class="muted" style="font-size:12.5px">22 min · 9 sets · 3,240 lb</div></div><span class="tag cy">Ad-hoc</span></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="label" style="margin-bottom:12px">Best sets</div>
+          <table>
+            <tr><th>Lift</th><th class="n">Best</th><th class="n">e1RM</th></tr>
+            <tr><td>Back Squat</td><td class="n">235 × 5</td><td class="n accent">274</td></tr>
+            <tr><td>Deadlift</td><td class="n">285 × 5</td><td class="n accent">333</td></tr>
+            <tr><td>Bench Press</td><td class="n">175 × 8</td><td class="n accent">218</td></tr>
+            <tr><td>Overhead Press</td><td class="n">115 × 5</td><td class="n accent">134</td></tr>
+          </table>
+        </section>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+window.draw = () => {
+  // Heatmap: 27 weeks x 7 days
+  const r = rng(42); let h = '';
+  for (let w = 0; w < 27; w++) for (let d = 0; d < 7; d++) {
+    const trainDay = [0, 1, 3, 5].includes(d);
+    let lvl = 0;
+    if (w === 26 && d > 5) lvl = -1;
+    else if (trainDay && r() > (w < 4 ? .55 : .12)) lvl = 1 + Math.floor(r() * 4);
+    else if (!trainDay && r() > .93) lvl = 1;
+    h += lvl < 0 ? '<i style="background:transparent"></i>' : `<i class="${lvl ? 'l' + lvl : ''}"></i>`;
+  }
+  document.getElementById('heat').innerHTML = h;
+
+  lineChart(document.getElementById('lifts'), [
+    { data: [225,230,235,240,245,250,255,260,265,265,270,275,280,285], color: '#9B8CFF' },
+    { data: [175,180,185,190,195,200,205,210,215,220,225,225,230,235], color: '#C8FF3D', area: true },
+    { data: [135,140,145,145,150,155,155,160,160,165,165,170,170,175], color: '#52D8FF' },
+    { data: [85,85,90,90,95,95,100,100,105,105,110,110,115,115], color: '#FFB648' },
+  ], { min: 60, max: 300, grid: 4, yLabels: true, pad: { l: 40, r: 12, t: 12, b: 24 },
+       xLabels: ['Jun','','Jul','','Aug','','Sep','','Oct','','Nov','','','Dec'] });
+};
+</script>
+</body></html>

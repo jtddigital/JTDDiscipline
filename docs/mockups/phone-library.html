@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Exercise library</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  .grp { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 16px 0 4px; }
+  .ex { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
+  .ex:first-of-type { border-top: 0; }
+  .ex .grow > div:first-child { font-weight: 600; }
+  .ex .grow > div:last-child { font-size: 12.5px; color: var(--muted); }
+  .scroll { display: flex; gap: 6px; overflow: hidden; margin: 12px -20px 0; padding: 0 20px; }
+</style></head>
+<body>
+<div class="phone">
+  <div class="status"><span>9:41</span><span class="icons"><i data-i="wifi" class="sm"></i><span class="bat"><i></i></span></span></div>
+  <div class="pbody">
+    <div class="row between" style="margin:6px 0 14px">
+      <div style="font-family:'Inter Display';font-size:28px;font-weight:700;letter-spacing:-.02em">Exercises</div>
+      <span class="btn icon" style="width:38px;height:38px;border-radius:12px"><i data-i="plus"></i></span>
+    </div>
+    <div class="input"><i data-i="search"></i>Search 214 exercises</div>
+    <div class="scroll">
+      <span class="chip">All</span><span class="chip on">Legs</span><span class="chip">Chest</span><span class="chip">Back</span><span class="chip">Shoulders</span><span class="chip">Arms</span><span class="chip">Core</span>
+    </div>
+    <div class="row gap6" style="margin-top:8px">
+      <span class="tag"><i data-i="filter" class="sm"></i>Any equipment</span><span class="tag">Weight × reps</span><span class="tag">Timed</span>
+    </div>
+
+    <div class="grp">Quads</div>
+    <div class="ex"><div class="ico-tile acc"><i data-i="dumbbell"></i></div><div class="grow"><div>Back Squat</div><div>Barbell · in 2 programs</div></div><span class="tag up">235</span><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+    <div class="ex"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div>Front Squat</div><div>Barbell</div></div><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+    <div class="ex"><div class="ico-tile vio"><i data-i="dumbbell"></i></div><div class="grow"><div>Bulgarian Split Squat</div><div>Dumbbell · per leg</div></div><span class="tag up">40</span><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+    <div class="ex"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div>Leg Press</div><div>Machine</div></div><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+    <div class="ex"><div class="ico-tile"><i data-i="body"></i></div><div class="grow"><div>Wall Sit</div><div>Bodyweight · timed</div></div><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+
+    <div class="grp">Hamstrings &amp; Glutes</div>
+    <div class="ex"><div class="ico-tile acc"><i data-i="dumbbell"></i></div><div class="grow"><div>Romanian Deadlift</div><div>Barbell · in 1 program</div></div><span class="tag up">195</span><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+    <div class="ex"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div>Hip Thrust</div><div>Barbell</div></div><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+    <div class="ex"><div class="ico-tile"><i data-i="dumbbell"></i></div><div class="grow"><div>Lying Leg Curl</div><div>Machine</div></div><span class="tag up">90</span><i data-i="right" class="sm" style="color:var(--muted)"></i></div>
+  </div>
+
+  <nav class="tabbar">
+    <a><i data-i="home"></i>Today</a>
+    <a><i data-i="layers"></i>Programs</a>
+    <a><i data-i="history"></i>History</a>
+    <a class="on"><i data-i="book"></i>Exercises</a>
+  </nav>
+  <div class="homebar"></div>
+</div>
+</body></html>

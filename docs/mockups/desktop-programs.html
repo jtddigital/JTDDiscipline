@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Programs</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  .pgrid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
+  .prog { padding: 18px; display: flex; flex-direction: column; gap: 12px; position: relative; }
+  .prog h3 { font-family: "Inter Display"; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+  .prog p { color: var(--muted); font-size: 13px; line-height: 1.45; min-height: 38px; }
+  .sched { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+  .sched i { height: 26px; border-radius: 7px; background: var(--surface-2); display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); }
+  .sched i.w { background: var(--surface-3); color: var(--text); }
+  .prog.active { border-color: var(--accent-line); background: linear-gradient(180deg, rgba(200,255,61,.06), var(--surface) 60%); }
+  .prog.active .sched i.w { background: var(--accent); color: var(--accent-ink); }
+  .meta { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pfoot { display: flex; align-items: center; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 12px; margin-top: auto; font-size: 12.5px; }
+  .current { display: grid; grid-template-columns: auto 1fr auto; gap: 24px; align-items: center; padding: 20px 24px; }
+</style></head>
+<body>
+<div class="app">
+  <aside class="side" data-on="programs"></aside>
+  <main class="main">
+    <div class="head">
+      <div>
+        <h1>Programs</h1>
+        <div class="sub">Pick a proven plan. Weights go up on their own when you hit your sets.</div>
+      </div>
+      <div class="row gap10">
+        <div class="input" style="width:260px"><i data-i="search"></i>Search programs</div>
+        <span class="btn primary"><i data-i="plus"></i>New program</span>
+      </div>
+    </div>
+
+    <section class="card current" style="margin-bottom:22px;position:relative">
+      <div class="ico-tile acc" style="width:52px;height:52px;border-radius:15px"><i data-i="layers" class="lg"></i></div>
+      <div>
+        <div class="row gap8"><span class="label">Your program</span><span class="tag up">ACTIVE</span></div>
+        <div class="row gap16" style="margin-top:6px;align-items:baseline">
+          <div style="font-family:'Inter Display';font-size:22px;font-weight:650">Upper / Lower</div>
+          <span class="muted">Week 3 of 12 · 10 of 48 sessions · next: <span class="t2">Lower A</span></span>
+        </div>
+        <div class="progress" style="margin-top:12px;max-width:620px"><i style="width:21%"></i></div>
+      </div>
+      <div class="row gap10">
+        <span class="btn ghost"><i data-i="edit"></i>Edit</span>
+        <span class="btn"><i data-i="play"></i>Start Lower A</span>
+      </div>
+    </section>
+
+    <div class="row between" style="margin-bottom:16px">
+      <div class="row gap8">
+        <span class="chip on">All</span><span class="chip">Strength</span><span class="chip">Hypertrophy</span><span class="chip">Beginner</span><span class="chip">No equipment</span><span class="chip">Dumbbells only</span><span class="chip">My programs · 2</span>
+      </div>
+      <div class="seg"><span class="on">3–4 days</span><span>5–6 days</span><span>Any</span></div>
+    </div>
+
+    <div class="pgrid">
+      <article class="card prog">
+        <div class="row between"><span class="tag cy">STRENGTH</span><span class="muted" style="font-size:12px">Beginner</span></div>
+        <h3>Beginner 5×5</h3>
+        <p>Two alternating full-body days built on the big barbell lifts.</p>
+        <div class="sched"><i class="w">A</i><i></i><i class="w">B</i><i></i><i class="w">A</i><i></i><i></i></div>
+        <div class="meta"><span class="tag">3 days/wk</span><span class="tag">45 min</span><span class="tag">12 wks</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="trend" class="sm"></i>+5 lb every session</span><span class="muted">5 lifts</span></div>
+      </article>
+
+      <article class="card prog active">
+        <div class="row between"><span class="tag cy">STRENGTH + SIZE</span><span class="muted" style="font-size:12px">Beginner–Int.</span></div>
+        <h3>Upper / Lower</h3>
+        <p>Four days, two upper and two lower. Heavy compounds plus accessories.</p>
+        <div class="sched"><i class="w">U</i><i class="w">L</i><i></i><i class="w">U</i><i></i><i class="w">L</i><i></i></div>
+        <div class="meta"><span class="tag">4 days/wk</span><span class="tag">55 min</span><span class="tag">12 wks</span></div>
+        <div class="pfoot"><span class="accent row gap6"><i data-i="check" class="sm"></i>Active · week 3</span><span class="muted">18 lifts</span></div>
+      </article>
+
+      <article class="card prog">
+        <div class="row between"><span class="tag vio">HYPERTROPHY</span><span class="muted" style="font-size:12px">Intermediate</span></div>
+        <h3>Push / Pull / Legs</h3>
+        <p>Six-day split, high volume. Rep ranges climb before the weight does.</p>
+        <div class="sched"><i class="w">Pu</i><i class="w">Pl</i><i class="w">L</i><i class="w">Pu</i><i class="w">Pl</i><i class="w">L</i><i></i></div>
+        <div class="meta"><span class="tag">6 days/wk</span><span class="tag">60 min</span><span class="tag">10 wks</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="repeat" class="sm"></i>Double progression</span><span class="muted">24 lifts</span></div>
+      </article>
+
+      <article class="card prog">
+        <div class="row between"><span class="tag cy">STRENGTH</span><span class="muted" style="font-size:12px">Intermediate</span></div>
+        <h3>5·3·1 Wave</h3>
+        <p>Monthly percentage waves off a training max, with a last-set AMRAP.</p>
+        <div class="sched"><i class="w">P</i><i></i><i class="w">S</i><i></i><i class="w">B</i><i class="w">D</i><i></i></div>
+        <div class="meta"><span class="tag">4 days/wk</span><span class="tag">50 min</span><span class="tag">4-wk cycles</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="target" class="sm"></i>% of training max</span><span class="muted">4 main lifts</span></div>
+      </article>
+
+      <article class="card prog">
+        <div class="row between"><span class="tag cy">STRENGTH</span><span class="muted" style="font-size:12px">Beginner</span></div>
+        <h3>Tiered Linear (T1/T2/T3)</h3>
+        <p>Heavy, medium and light tiers. Each tier has its own failure fallback.</p>
+        <div class="sched"><i class="w">1</i><i></i><i class="w">2</i><i></i><i class="w">3</i><i></i><i class="w">4</i></div>
+        <div class="meta"><span class="tag">3–4 days/wk</span><span class="tag">60 min</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="bars" class="sm"></i>Tiered linear</span><span class="muted">12 lifts</span></div>
+      </article>
+
+      <article class="card prog">
+        <div class="row between"><span class="tag">GENERAL</span><span class="muted" style="font-size:12px">Beginner</span></div>
+        <h3>Full Body 3×</h3>
+        <p>Three short full-body sessions. Good for busy weeks and getting back in.</p>
+        <div class="sched"><i class="w">A</i><i></i><i class="w">B</i><i></i><i class="w">C</i><i></i><i></i></div>
+        <div class="meta"><span class="tag">3 days/wk</span><span class="tag">40 min</span><span class="tag">8 wks</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="trend" class="sm"></i>Linear, small jumps</span><span class="muted">15 lifts</span></div>
+      </article>
+
+      <article class="card prog">
+        <div class="row between"><span class="tag warn">NO EQUIPMENT</span><span class="muted" style="font-size:12px">All levels</span></div>
+        <h3>Bodyweight Basics</h3>
+        <p>Push-ups, rows, squats and holds. Reps and seconds go up each week.</p>
+        <div class="sched"><i class="w">A</i><i></i><i class="w">B</i><i></i><i class="w">A</i><i></i><i></i></div>
+        <div class="meta"><span class="tag">3 days/wk</span><span class="tag">30 min</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="timer" class="sm"></i>+reps / +5 s</span><span class="muted">10 moves</span></div>
+      </article>
+
+      <article class="card prog">
+        <div class="row between"><span class="tag vio">HOME</span><span class="muted" style="font-size:12px">Beginner–Int.</span></div>
+        <h3>Dumbbell Only</h3>
+        <p>A full plan with one pair of adjustable dumbbells and a bench.</p>
+        <div class="sched"><i class="w">U</i><i></i><i class="w">L</i><i></i><i class="w">F</i><i></i><i></i></div>
+        <div class="meta"><span class="tag">3 days/wk</span><span class="tag">45 min</span><span class="tag">10 wks</span></div>
+        <div class="pfoot"><span class="t2 row gap6"><i data-i="repeat" class="sm"></i>Double progression</span><span class="muted">14 lifts</span></div>
+      </article>
+    </div>
+  </main>
+</div>
+</body></html>
