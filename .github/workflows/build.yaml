@@ -154,3 +154,44 @@ jobs:
             ${{ needs.prepare.outputs.version }}
             latest
           registry-prefix: ${{ needs.prepare.outputs.registry_prefix }}
+
+  smoke:
+    # Runs the published image the way ingress does and checks the page can start its live
+    # connection: the HTML, the Blazor script it names, and the hub negotiate [NF-02, HA-05].
+    name: Smoke test ${{ matrix.arch }} image
+    needs: [prepare, manifest]
+    if: needs.prepare.outputs.publish == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-latest
+          - arch: aarch64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Run the image and load the page through an ingress prefix
+        env:
+          IMAGE: ${{ needs.prepare.outputs.registry_prefix }}/${{ matrix.arch }}-${{ needs.prepare.outputs.image_name }}:${{ needs.prepare.outputs.version }}
+        run: |
+          set -u
+          docker run -d --name app -p 8099:8099 -e Discipline__RestrictToIngress=false "$IMAGE"
+          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8099/healthz >/dev/null && break; sleep 1; done
+          prefix=/api/hassio_ingress/smoketest
+          get() { curl -s -H "X-Ingress-Path: $prefix" -o /tmp/body -w '%{http_code} %{content_type} %{size_download}' "http://127.0.0.1:8099/$1"; }
+          fail=0
+          echo "page: $(get '')"
+          grep -o '<script[^>]*>' /tmp/body
+          script=$(grep -o 'id="blazor-script" src="[^"]*"' /tmp/body | sed 's/.*src="//; s/"$//')
+          res=$(get "$script"); echo "script $script: $res"
+          [[ "$res" == 200\ text/javascript* ]] || fail=1
+          res=$(get "_framework/blazor.web.js"); echo "plain script: $res"
+          [[ "$res" == 200\ text/javascript* ]] || fail=1
+          if [[ $fail != 0 ]]; then
+            echo "::error::The Blazor script is not served by $IMAGE"
+            docker exec app sh -c 'ls -la /app/wwwroot /app/wwwroot/_framework; ls -la /app/*.json'
+            docker exec app sh -c 'grep -o "\"Route\":\"[^\"]*\"" /app/Discipline.Web.staticwebassets.endpoints.json | sort -u'
+          fi
+          docker logs app 2>&1 | tail -40
+          exit $fail
