@@ -3,7 +3,7 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.9 |
+| **Version** | 0.10 |
 | **Date** | 2026-12-05 |
 | **Status** | Baselined 2026-12-05. v1.1.4: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
@@ -240,3 +240,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.7 | 2026-12-05 | U7 (real HA install, 1.1.0): "Use this program" and the Exercises filters still don't respond. Not reproducible through the two-hop ingress replica, now also with the Supervisor's Home Assistant API answering. 1.1.1 adds diagnostics under NF-02: a visible notice when the live connection fails to start, browser error reports in the app log, and connection logging. No scope change. 1.1.2: timestamped single-line log, each change logged, browser console errors (failed render batches) reported, screen refresh failures logged instead of swallowed. |
 | 0.8 | 2026-12-05 | Root cause of U5/U7 found with the 1.1.2 log: in the Home Assistant iOS app (WKWebView) `blazor.web.js` never ran (no error; the page was ready 1 ms after app.js), so nothing interactive worked while links did. 1.1.3 (NF-02): if Blazor is missing at DOMContentLoaded, fetch the script fresh (`cache: no-store`) and run it inline; capture-phase load-error reporting; import map removed. Verified by forcing the first script load to fail in Chromium; awaiting confirmation on iOS. No scope change. |
 | 0.9 | 2026-12-05 | Corrects 0.8. The 1.1.3 log showed `_framework/blazor.web.js` answering 404 (fresh fetch included), and a CI smoke test of the published 1.1.3 images (both arches) found no `wwwroot/_framework` at all. Cause: the Dockerfile restored from the `.csproj` files alone, and the SDK adds the package carrying the Blazor script only when it sees `.razor` files, so every published image since 1.0.0 shipped without it; local and replica builds restored with the full source and were unaffected. 1.1.4 (NF-02, HA-03): restore after copying the source, fail the image build if the script is missing, and smoke-test each published image (page, its Blazor script) in CI. No scope change. |
+| 0.10 | 2026-12-05 | U8: confirmed on the real install (HA iOS app, 1.1.4): "Use this program" and the Exercises filters respond. Closes U5/U7. No scope change. |
