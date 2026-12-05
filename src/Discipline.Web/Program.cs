@@ -37,6 +37,7 @@ builder.Services.AddHostedService(sp => sp.GetRequiredService<HaBridge>());
 var app = builder.Build();
 
 await Startup.InitializeDatabaseAsync(app.Services);
+if (app.Environment.IsDevelopment() && args.Contains("--demo")) await DemoData.GenerateAsync(app.Services);
 
 app.UseExceptionHandler("/Error", createScopeForErrors: true);
 // Plain HTTP only: TLS is terminated by Home Assistant [HA-03]. No HSTS, no HTTPS redirect.

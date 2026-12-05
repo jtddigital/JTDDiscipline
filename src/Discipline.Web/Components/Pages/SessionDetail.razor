@@ -1,0 +1,140 @@
+@page "/history/{Id:int}"
+@inherits LiveComponent
+@inject WorkoutService Workouts
+@inject HistoryService History
+@inject NavigationManager Nav
+
+<PageTitle>@(_s?.Name ?? "Session") · Discipline</PageTitle>
+
+@if (_s is not null)
+{
+    var local = History.ToLocal(_s.StartedAt);
+    <div class="head">
+        <div style="min-width:0">
+            <div class="crumbs"><a href="history">History</a><Icon Name="right" Class="sm" /><span class="t2">@Ui.Date(local)</span></div>
+            <h1 style="margin-top:6px">@_s.Name</h1>
+            <div class="sub">@local.ToString("dddd, MMMM d · h:mm tt", CultureInfo.GetCultureInfo("en-US")) · @Ui.Minutes(_s.Duration)</div>
+        </div>
+        <div class="row gap10">
+            @if (_s.Status == SessionStatus.InProgress)
+            {
+                <a class="btn primary" href="workout"><Icon Name="play" />Resume</a>
+            }
+        </div>
+    </div>
+
+    <div class="grid-main">
+        <section class="card">
+            @foreach (var e in _s.Exercises.OrderBy(x => x.Order))
+            {
+                var pr = _prs.Contains(e.ExerciseId);
+                <div class="detail-ex">
+                    <div class="row between gap10 wrap-row">
+                        <div style="min-width:0">
+                            <a class="row-title" href="exercises/@e.ExerciseId">@e.Exercise.Name</a>
+                            <div class="muted small">@e.Exercise.Subtitle@(e.Skipped ? " · skipped" : "")</div>
+                        </div>
+                        <div class="row gap6">
+                            @if (pr) { <span class="tag vio"><Icon Name="trophy" Class="sm" />PR</span> }
+                            @if (WorkoutService.DeltaLabel(e) is { } d) { <span class="tag @Ui.OutcomeClass(e.Outcome)">Next: @d</span> }
+                        </div>
+                    </div>
+                    <div class="detail-sets">
+                        @{ var n = 0; }
+                        @foreach (var s in e.Sets.OrderBy(x => x.Index))
+                        {
+                            var label = s.Kind == SetKind.Warmup ? "Warm-up" : $"Set {++n}";
+                            var miss = s.Completed && s.Kind != SetKind.Warmup &&
+                                       ((s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts));
+                            <div class="dset @(miss ? "miss" : "") @(s.Completed ? "" : "skip")">
+                                <div class="t">@label@(s.Kind == SetKind.Amrap ? " · AMRAP" : "")</div>
+                                <div style="font-weight:600">@(s.Completed ? Actual(e, s) : "not done")</div>
+                                <div class="t">target @Target(e, s)</div>
+                            </div>
+                        }
+                    </div>
+                    @if (e.OutcomeReason is { Length: > 0 } why) { <div class="muted small" style="margin-top:8px">@why</div> }
+                </div>
+            }
+        </section>
+        <div class="col gap20">
+            <section class="card">
+                <div class="stats3">
+                    <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">@Ui.Volume(Volume)<small>lb</small></div></div>
+                    <div class="stat"><div class="label">Sets</div><div class="v" style="margin-top:6px">@Done<small>/ @Planned</small></div></div>
+                    <div class="stat"><div class="label">PRs</div><div class="v violet" style="margin-top:6px">@_prs.Count</div></div>
+                </div>
+            </section>
+            <section class="card">
+                <div class="label" style="margin-bottom:10px">Notes</div>
+                <textarea class="input" style="width:100%" rows="3" placeholder="Add a note" @bind="_notes" @bind:after="SaveNotesAsync"></textarea>
+            </section>
+            @if (_s.Status == SessionStatus.Completed)
+            {
+                <section class="card">
+                    <div class="label">Delete session</div>
+                    <p class="muted small" style="margin-top:8px">Removes it from history. If nothing has been logged since, its weight changes are rolled back too.</p>
+                    @if (_confirm)
+                    {
+                        <div class="row gap8" style="margin-top:12px">
+                            <button class="btn danger" @onclick="DeleteAsync"><Icon Name="trash" />Delete</button>
+                            <button class="btn ghost" @onclick="() => _confirm = false">Cancel</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="btn ghost danger" style="margin-top:12px" @onclick="() => _confirm = true"><Icon Name="trash" />Delete session</button>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Session? _s;
+    private HashSet<int> _prs = [];
+    private string? _notes;
+    private bool _confirm;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.SessionId == Id) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _s = await Workouts.GetSessionAsync(Id);
+        if (_s is null) { Nav.NavigateTo("history"); return; }
+        _notes = _s.Notes;
+        _prs = (await History.GetAsync()).Records.Where(r => r.SessionId == Id).Select(r => r.ExerciseId).ToHashSet();
+    }
+
+    private decimal Volume => _s!.Exercises.SelectMany(e => e.Sets).Where(s => s.Kind != SetKind.Warmup).Sum(s => s.Volume);
+    private int Planned => _s!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup);
+    private int Done => _s!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup && s.Completed);
+
+    private static string Actual(SessionExercise e, SessionSet s) => Describe(e.Exercise.Tracking, s.ActualWeightLb, s.ActualReps, s.ActualSeconds, null);
+    private static string Target(SessionExercise e, SessionSet s) => Describe(e.Exercise.Tracking, s.TargetWeightLb, s.TargetReps, s.TargetSeconds, s.TargetRepsMax);
+
+    private static string Describe(TrackingType t, decimal? w, int? r, int? sec, int? rmax) => t switch
+    {
+        TrackingType.Time => Format.Seconds(sec ?? 0),
+        TrackingType.WeightTime => $"{Ui.Lb(w)} × {Format.Seconds(sec ?? 0)}",
+        TrackingType.Reps when w is > 0 => $"+{Ui.Lb(w)} × {r}{(rmax is { } m && m > r ? $"–{m}" : "")}",
+        TrackingType.Reps => $"{r}{(rmax is { } m && m > r ? $"–{m}" : "")} reps",
+        _ => $"{Ui.Lb(w)} × {r}{(rmax is { } m && m > r ? $"–{m}" : "")}",
+    };
+
+    private async Task SaveNotesAsync() => await Workouts.SetNotesAsync(Id, _notes);
+
+    private async Task DeleteAsync()
+    {
+        await Workouts.DeleteSessionAsync(Id);
+        Nav.NavigateTo("history");
+    }
+}

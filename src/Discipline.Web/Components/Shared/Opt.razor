@@ -1,0 +1,12 @@
+@* A settings row with a switch. *@
+<div class="opt">
+    <div class="grow"><div style="font-weight:600">@Title</div><div class="d">@Detail</div></div>
+    <Toggle Value="Value" Label="@Title" ValueChanged="v => Changed(v)" />
+</div>
+
+@code {
+    [Parameter] public string Title { get; set; } = "";
+    [Parameter] public string? Detail { get; set; }
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public Func<bool, Task> Changed { get; set; } = _ => Task.CompletedTask;
+}

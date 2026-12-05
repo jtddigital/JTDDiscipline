@@ -1,0 +1,208 @@
+@page "/history"
+@inherits LiveComponent
+@inject HistoryService History
+@inject SettingsService Settings
+
+<PageTitle>History · Discipline</PageTitle>
+
+@if (_snap is not null)
+{
+    <div class="head">
+        <div>
+            <h1>History</h1>
+            <div class="sub">@(_snap.Sessions.Count == 0 ? "Every set you log ends up here." : $"{_snap.Sessions.Count} session{(_snap.Sessions.Count == 1 ? "" : "s")} since {_snap.Sessions[^1].StartedLocal.ToString("MMMM d", CultureInfo.GetCultureInfo("en-US"))} · every set you've logged")</div>
+        </div>
+        <div class="row gap10 wrap-row">
+            <div class="seg">
+                @foreach (var r in Ranges)
+                {
+                    <button class="@(_range == r.Key ? "on" : "")" @onclick="() => _range = r.Key">@r.Key</button>
+                }
+            </div>
+            <a class="btn ghost" href="export/sets.csv" download><Icon Name="download" /><span><span class="hide-mobile">Export </span>CSV</span></a>
+        </div>
+    </div>
+
+    <div class="grid-hist">
+        <div class="col gap20">
+            <section class="card">
+                <div class="row between">
+                    <div class="label">Consistency</div>
+                    <div class="row gap6 muted hide-mobile" style="font-size:11.5px">Less <span class="heat" style="grid-template-rows:13px;display:inline-grid"><i></i><i class="l1"></i><i class="l2"></i><i class="l3"></i></span> More</div>
+                </div>
+                <div class="row gap24 start wrap-row" style="margin-top:16px">
+                    <div class="heat-scroll grow">
+                        <div class="heat">
+                            @for (var w = 0; w < HeatWeeks; w++)
+                            {
+                                for (var d = 0; d < 7; d++)
+                                {
+                                    var date = _heatStart.AddDays(w * 7 + d);
+                                    var vol = _dayVolume.GetValueOrDefault(date);
+                                    var count = _dayCount.GetValueOrDefault(date);
+                                    <i class="@(date > _today ? "f" : Level(vol, count))" title="@HeatTitle(date, count)"></i>
+                                }
+                            }
+                        </div>
+                    </div>
+                    <div class="row gap24" style="min-width:140px">
+                        <div class="stat"><div class="label">Sessions</div><div class="v" style="margin-top:4px">@InRange.Count()</div></div>
+                        <div class="stat"><div class="label">Avg / week</div><div class="v" style="margin-top:4px">@AvgPerWeek</div></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="card">
+                <div class="row between start wrap-row gap12">
+                    <div>
+                        <div class="label">@(_metric switch { "e1RM" => "Estimated 1-rep max", "Volume" => "Volume per session", _ => "Working weight" }) · main lifts</div>
+                        <div class="legend" style="margin-top:10px">
+                            @foreach (var l in Lines)
+                            {
+                                <span><i style="background:@l.Color"></i>@l.Name @(l.Points.Count > 0 ? Ui.N((decimal)l.Points[^1].Y) : "")</span>
+                            }
+                        </div>
+                    </div>
+                    <div class="seg">
+                        @foreach (var m in new[] { "Weight", "e1RM", "Volume" })
+                        {
+                            <button class="@(_metric == m ? "on" : "")" @onclick="() => _metric = m">@m</button>
+                        }
+                    </div>
+                </div>
+                <div style="margin-top:12px">
+                    <LineChart Series="Lines" Height="300" Grid="4" YLabels="true" Empty="Log a few sessions of your main lifts to see them climb." />
+                </div>
+            </section>
+        </div>
+
+        <div class="col gap20">
+            <section class="card" style="padding-bottom:6px">
+                <div class="row between"><div class="label">Sessions</div><span class="muted small">@InRange.Count() in range</span></div>
+                <div style="margin-top:8px">
+                    @foreach (var s in InRange.Take(_show))
+                    {
+                        <SessionRow Session="s" Today="_today" />
+                    }
+                    @if (!InRange.Any())
+                    {
+                        <div class="list-row muted">Nothing logged in this range yet.</div>
+                    }
+                </div>
+                @if (InRange.Count() > _show)
+                {
+                    <button class="btn ghost block" style="margin:6px 0 10px" @onclick="() => _show += 20">Show more</button>
+                }
+            </section>
+
+            @if (_snap.Best.Count > 0)
+            {
+                <section class="card">
+                    <div class="label" style="margin-bottom:12px">Best sets</div>
+                    <table class="tbl">
+                        <tr><th>Lift</th><th class="n">Best</th><th class="n">e1RM</th></tr>
+                        @foreach (var f in _snap.Frequent.Where(f => _snap.Best.ContainsKey(f.ExerciseId)).Take(8))
+                        {
+                            var b = _snap.Best[f.ExerciseId];
+                            <tr>
+                                <td><a href="exercises/@b.ExerciseId">@b.Exercise</a></td>
+                                <td class="n">@b.Display</td>
+                                <td class="n accent">@(b.Tracking == TrackingType.WeightReps ? Format.Lb(Math.Round(b.Score)) : "–")</td>
+                            </tr>
+                        }
+                    </table>
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    private static readonly Dictionary<string, int?> Ranges = new() { ["4 wks"] = 4, ["6 months"] = 26, ["1 year"] = 52, ["All"] = null };
+
+    private HistorySnapshot? _snap;
+    private DateOnly _today, _heatStart;
+    private string _range = "6 months", _metric = "Weight";
+    private int _show = 20;
+    private Dictionary<DateOnly, decimal> _dayVolume = [];
+    private Dictionary<DateOnly, int> _dayCount = [];
+    private decimal _maxVolume;
+
+    // The library's fixed meaning colors, so a lift keeps its color whatever the accent [TH-05].
+    private static readonly string[] Palette = ["#9B8CFF", "#52D8FF", "#FFB648", "#FF6B9A"];
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.WorkoutFinished or AppEventKind.SessionChanged) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _snap = await History.GetAsync();
+        _today = History.Today;
+        _dayVolume = _snap.Sessions.GroupBy(s => DateOnly.FromDateTime(s.StartedLocal)).ToDictionary(g => g.Key, g => g.Sum(s => s.Volume));
+        _dayCount = _snap.Sessions.GroupBy(s => DateOnly.FromDateTime(s.StartedLocal)).ToDictionary(g => g.Key, g => g.Count());
+        _maxVolume = _dayVolume.Count == 0 ? 0 : _dayVolume.Values.Max();
+    }
+
+    private int? RangeWeeks => Ranges[_range];
+    private DateTime? From => RangeWeeks is { } w ? _today.AddDays(-7 * w).ToDateTime(TimeOnly.MinValue) : null;
+    private IEnumerable<SessionSummary> InRange => _snap!.Sessions.Where(s => From is null || s.StartedLocal >= From);
+
+    private int HeatWeeks
+    {
+        get
+        {
+            var weeks = RangeWeeks ?? (_snap!.Sessions.Count == 0 ? 26 : (int)Math.Ceiling((_today.DayNumber - DateOnly.FromDateTime(_snap.Sessions[^1].StartedLocal).DayNumber + 1) / 7.0) + 1);
+            weeks = Math.Clamp(weeks, 4, 53);
+            _heatStart = HistorySnapshot.WeekStart(_today).AddDays(-7 * (weeks - 1));
+            return weeks;
+        }
+    }
+
+    private string AvgPerWeek
+    {
+        get
+        {
+            var list = InRange.ToList();
+            if (list.Count == 0) return "0";
+            var first = DateOnly.FromDateTime(list[^1].StartedLocal);
+            var weeks = Math.Max(1, (_today.DayNumber - first.DayNumber + 1) / 7.0);
+            if (RangeWeeks is { } w) weeks = Math.Min(weeks, w);
+            return (list.Count / weeks).ToString("0.#", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private static string HeatTitle(DateOnly date, int count) =>
+        date.ToString("MMM d", CultureInfo.GetCultureInfo("en-US")) + (count > 0 ? $": {count} session{(count == 1 ? "" : "s")}" : "");
+
+    private string Level(decimal volume, int count)
+    {
+        if (count == 0) return "";
+        if (_maxVolume <= 0) return "l2";
+        var r = volume / _maxVolume;
+        return r < .34m ? "l1" : r < .67m ? "l2" : "l3";
+    }
+
+    private IReadOnlyList<LineChart.Line> Lines
+    {
+        get
+        {
+            var lifts = _snap!.Frequent
+                .Where(f => _snap.Series.TryGetValue(f.ExerciseId, out var s) && s.Tracking == TrackingType.WeightReps && s.Points.Count >= 2)
+                .OrderByDescending(f => _snap.Series[f.ExerciseId].Equipment == Equipment.Barbell).ThenByDescending(f => f.Count)
+                .Take(4).ToList();
+            return lifts.Select((f, i) =>
+            {
+                var s = _snap.Series[f.ExerciseId];
+                var color = i == 0 && Settings.ChartAccent ? "var(--accent)" : Palette[i % Palette.Length];
+                var pts = s.Points.Where(p => From is null || p.Local >= From)
+                    .Select(p => new LineChart.Point(p.Local, (double)(_metric switch { "e1RM" => p.E1rm, "Volume" => p.Volume, _ => p.Value })))
+                    .ToList();
+                return new LineChart.Line(s.Name, color, pts, Area: i == 0);
+            }).Where(l => l.Points.Count > 0).Reverse().ToList();
+        }
+    }
+}

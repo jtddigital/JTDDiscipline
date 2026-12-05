@@ -1,0 +1,101 @@
+@page "/exercises"
+@inherits LiveComponent
+@inject ProgramService Programs
+@inject HistoryService History
+
+<PageTitle>Exercises · Discipline</PageTitle>
+
+<div class="head">
+    <div>
+        <h1>Exercises</h1>
+        <div class="sub">@_all.Count(e => !e.IsHidden) in the library · search, filter and add your own</div>
+    </div>
+    <div class="row gap10">
+        <a class="btn primary" href="exercises/new"><Icon Name="plus" /><span>New<span class="hide-mobile"> exercise</span></span></a>
+    </div>
+</div>
+
+<label class="input" style="max-width:520px"><Icon Name="search" /><input placeholder="Search @_all.Count(e => !e.IsHidden) exercises" @bind="_q" @bind:event="oninput" autocomplete="off" /></label>
+<div class="scroll-x" style="margin-top:12px">
+    <button class="chip @(_group is null ? "on" : "")" @onclick="() => _group = null">All</button>
+    @foreach (var g in Builder.MuscleGroups.Keys)
+    {
+        <button class="chip @(_group == g ? "on" : "")" @onclick="() => _group = g">@g</button>
+    }
+</div>
+<div class="scroll-x" style="margin-top:8px">
+    <select class="sel" aria-label="Equipment" @bind="_equipment">
+        <option value="">Any equipment</option>
+        @foreach (var e in Enum.GetValues<Equipment>())
+        {
+            <option value="@e">@e.Label()</option>
+        }
+    </select>
+    <select class="sel" aria-label="Tracking" @bind="_tracking">
+        <option value="">Any tracking</option>
+        @foreach (var t in Enum.GetValues<TrackingType>())
+        {
+            <option value="@t">@Ui.TrackingText(t)</option>
+        }
+    </select>
+    <button class="chip @(_mine ? "on" : "")" @onclick="() => _mine = !_mine">Custom</button>
+    <button class="chip @(_hidden ? "on" : "")" @onclick="() => _hidden = !_hidden"><Icon Name="eyeoff" Class="sm" />Hidden</button>
+</div>
+
+<div class="lib-grid" style="margin-top:4px">
+    @foreach (var grp in Filtered.GroupBy(e => e.PrimaryMuscle).OrderBy(g => g.Key))
+    {
+        <div>
+            <div class="grp">@grp.Key.Label()</div>
+            @foreach (var e in grp)
+            {
+                <a class="ex" href="exercises/@e.Id">
+                    <div class="ico-tile @(_best.ContainsKey(e.Id) ? "acc" : "")"><Icon Name="@(e.Equipment == Equipment.Bodyweight && e.Tracking == TrackingType.Time ? "body" : Ui.TrackingIcon(e.Tracking))" /></div>
+                    <div class="grow" style="min-width:0">
+                        <div class="row-title ellipsis">@e.Name</div>
+                        <div class="sub2 ellipsis">@e.Equipment.Label()@(e.Tracking is TrackingType.Time ? " · timed" : "")@(e.Unilateral ? " · per side" : "")@(e.IsCustom ? " · custom" : "")@(e.IsHidden ? " · hidden" : "")</div>
+                    </div>
+                    @if (_best.TryGetValue(e.Id, out var b))
+                    {
+                        <span class="tag up">@b.Display</span>
+                    }
+                    <Icon Name="right" Class="sm muted" />
+                </a>
+            }
+        </div>
+    }
+</div>
+@if (!Filtered.Any())
+{
+    <div class="card empty" style="margin-top:16px">No matches. <a class="link" href="@($"exercises/new?name={Uri.EscapeDataString(_q.Trim())}")">Create “@_q.Trim()”</a></div>
+}
+
+@code {
+    private List<Exercise> _all = [];
+    private IReadOnlyDictionary<int, PersonalRecord> _best = new Dictionary<int, PersonalRecord>();
+    private string _q = "";
+    private string? _group;
+    private string _equipment = "", _tracking = "";
+    private bool _mine, _hidden;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.ProgramsChanged or AppEventKind.WorkoutFinished) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _all = await Programs.ExercisesAsync(includeHidden: true);
+        _best = (await History.GetAsync()).Best;
+    }
+
+    /// <summary>Search by name, filter by muscle and equipment [EX-04]; hidden ones only on request [EX-05].</summary>
+    private IEnumerable<Exercise> Filtered =>
+        Workout.Search(_all.Where(e => e.IsHidden == _hidden), _q, null)
+            .Where(e => _group is null || Builder.MuscleGroups[_group].Contains(e.PrimaryMuscle))
+            .Where(e => _equipment == "" || e.Equipment.ToString() == _equipment)
+            .Where(e => _tracking == "" || e.Tracking.ToString() == _tracking)
+            .Where(e => !_mine || e.IsCustom);
+}

@@ -22,7 +22,7 @@
             }
             @if (_active is null)
             {
-                <button class="btn ghost" @onclick="QuickAsync"><Icon Name="plus" />Quick workout</button>
+                <button class="btn ghost hide-mobile" @onclick="QuickAsync"><Icon Name="plus" />Quick workout</button>
             }
         </div>
     </div>
@@ -94,10 +94,13 @@
                     </div>
                     <div class="only-mobile" style="margin-top:14px">
                         <button class="btn primary big block" @onclick="StartAsync" disabled="@_busy"><Icon Name="play" />Start workout</button>
-                        @if (_next.Program.Days.Count > 1)
-                        {
-                            <div class="center" style="margin-top:10px"><button class="link-muted" @onclick="SwapAsync"><Icon Name="swap" Class="sm" />Swap for @SwapDay.Name</button></div>
-                        }
+                        <div class="row gap16" style="margin-top:12px;justify-content:center">
+                            @if (_next.Program.Days.Count > 1)
+                            {
+                                <button class="link-muted" style="min-height:44px" @onclick="SwapAsync"><Icon Name="swap" Class="sm" />Swap for @SwapDay.Name</button>
+                            }
+                            <button class="link-muted" style="min-height:44px" @onclick="QuickAsync"><Icon Name="plus" Class="sm" />Quick workout</button>
+                        </div>
                     </div>
                 </section>
             }
@@ -252,6 +255,7 @@
         _streak = _snap.StreakWeeks(_today);
         _lifts = _snap.Frequent
             .Where(f => _snap.Series.TryGetValue(f.ExerciseId, out var s) && s.Points.Count >= 2 && s.Tracking == TrackingType.WeightReps)
+            .OrderByDescending(f => _snap.Series[f.ExerciseId].Equipment == Equipment.Barbell).ThenByDescending(f => f.Count)
             .Take(4).Select(f => (f.ExerciseId, ShortName(f.Name))).ToList();
         if (_lifts.Count == 0)
             _lifts = _snap.Frequent.Where(f => _snap.Series.TryGetValue(f.ExerciseId, out var s) && s.Points.Count >= 2)
@@ -260,10 +264,11 @@
         _loaded = true;
     }
 
+    /// <summary>"Back Squat" → "Squat", "Bulgarian Split Squat" → "Split Squat" for the chart selector.</summary>
     private static string ShortName(string name)
     {
-        var words = name.Replace("Barbell ", "").Replace("Back ", "").Replace("Conventional ", "").Split(' ');
-        return words.Length <= 2 ? string.Join(' ', words) : words[^1] is "Press" or "Row" or "Curl" ? $"{words[^2]} {words[^1]}" : words[^1];
+        var words = name.Replace("Barbell ", "").Replace("Back ", "").Replace("Conventional ", "").Replace("Dumbbell ", "").Split(' ');
+        return words.Length <= 2 ? string.Join(' ', words) : $"{words[^2]} {words[^1]}";
     }
 
     private int DayIndex => _next is null ? 0 : _next.Program.Days.FindIndex(d => d.Id == _next.Day.Id);

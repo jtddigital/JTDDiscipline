@@ -1,0 +1,81 @@
+using Discipline.Core;
+using Discipline.Web.Data;
+using Discipline.Web.Services;
+using Microsoft.EntityFrameworkCore;
+
+namespace Discipline.Web;
+
+/// <summary>
+/// Development only: fills an empty database with ~10 weeks of a program, logged through the real
+/// services on a simulated clock, for screenshots and manual testing. Run with <c>--demo</c>.
+/// </summary>
+public static class DemoData
+{
+    private sealed class Clock(DateTimeOffset start) : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; } = start;
+        public override DateTimeOffset GetUtcNow() => Now;
+        public override TimeZoneInfo LocalTimeZone => System.LocalTimeZone;
+    }
+
+    public static async Task GenerateAsync(IServiceProvider services, string programKey = "upper-lower", int weeks = 10)
+    {
+        var dbf = services.GetRequiredService<IDbContextFactory<AppDb>>();
+        await using (var db = await dbf.CreateDbContextAsync())
+        {
+            if (await db.Sessions.AnyAsync()) return;
+        }
+
+        var settings = services.GetRequiredService<SettingsService>();
+        var events = services.GetRequiredService<AppEvents>();
+        var zone = TimeProvider.System.LocalTimeZone;
+        var todayLocal = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(DateTimeOffset.UtcNow, zone).DateTime);
+        var start = HistorySnapshot.WeekStart(todayLocal).AddDays(-7 * weeks);
+        var clock = new Clock(At(start, 17, zone));
+        var programs = new ProgramService(dbf, settings, events, clock);
+        var workouts = new WorkoutService(dbf, settings, events, clock);
+        var rng = new Random(42);
+
+        int programId;
+        await using (var db = await dbf.CreateDbContextAsync())
+            programId = await db.Programs.Where(p => p.Key == programKey).Select(p => p.Id).FirstAsync();
+        await programs.ActivateAsync(programId);
+        var program = (await programs.GetAsync(programId))!;
+        var schedule = Ui(program.Schedule);
+
+        for (var day = start; day < todayLocal; day = day.AddDays(1))
+        {
+            var dow = ((int)day.DayOfWeek + 6) % 7;
+            if (!schedule[dow] || rng.NextDouble() < .06) continue; // the odd missed day
+            clock.Now = At(day, 17 + rng.Next(0, 3), zone).AddMinutes(rng.Next(0, 50));
+            var id = await workouts.StartAsync();
+            var session = (await workouts.GetSessionAsync(id))!;
+            foreach (var ex in session.Exercises.OrderBy(e => e.Order))
+            {
+                foreach (var set in ex.Sets.OrderBy(s => s.Index))
+                {
+                    clock.Now = clock.Now.AddSeconds(set.Kind == SetKind.Warmup ? 70 : ex.RestSeconds + 40 + rng.Next(0, 40));
+                    var miss = set.Kind != SetKind.Warmup && rng.NextDouble() < .05;
+                    var reps = set.TargetReps is { } r ? (set.Kind == SetKind.Amrap ? r + rng.Next(0, 4) : miss ? Math.Max(1, r - 1 - rng.Next(0, 2)) : r) : (int?)null;
+                    var secs = set.TargetSeconds is { } s ? (miss ? s - 5 : s + rng.Next(0, 6)) : (int?)null;
+                    await workouts.LogSetAsync(set.Id, set.TargetWeightLb, reps, secs);
+                }
+            }
+            clock.Now = clock.Now.AddMinutes(2);
+            await workouts.FinishAsync(id);
+        }
+        await settings.SetAsync(SettingsService.Keys.ActiveSince, At(start, 0, zone).UtcDateTime.ToString("O"));
+    }
+
+    private static DateTimeOffset At(DateOnly day, int hour, TimeZoneInfo zone)
+    {
+        var local = day.ToDateTime(new TimeOnly(hour, 0));
+        return new DateTimeOffset(local, zone.GetUtcOffset(local));
+    }
+
+    private static bool[] Ui(string schedule)
+    {
+        var parts = schedule.Split(',', StringSplitOptions.TrimEntries);
+        return Enumerable.Range(0, 7).Select(i => i < parts.Length && parts[i] != "-" && parts[i] != "").ToArray();
+    }
+}

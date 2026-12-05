@@ -1,0 +1,250 @@
+@page "/settings"
+@inherits LiveComponent
+@inject SettingsService Settings
+@inject HaBridge Ha
+@inject HistoryService History
+@inject NavigationManager Nav
+
+<PageTitle>Settings · Discipline</PageTitle>
+
+<div class="head">
+    <div><h1>Settings</h1><div class="sub">Saved instantly. Your phone picks up changes right away.</div></div>
+</div>
+
+<div class="swrap">
+    <nav class="subnav col gap4" aria-label="Settings sections">
+        @foreach (var (key, icon, text) in Sections)
+        {
+            <a class="@(Section == key ? "on" : "")" href="settings?s=@key"><Icon Name="@icon" />@text</a>
+        }
+    </nav>
+
+    <div class="col gap20">
+        @switch (Section)
+        {
+            case "appearance":
+                <section class="card">
+                    <div class="row between start gap12">
+                        <div>
+                            <div style="font-weight:650;font-size:17px">Accent color</div>
+                            <div class="muted" style="margin-top:4px;font-size:13px">Buttons, checkmarks, progress, highlights and charts. The background stays dark.</div>
+                        </div>
+                        <span class="tag up">@(Preset?.Name ?? "Custom")</span>
+                    </div>
+                    <div class="sw" style="margin-top:18px">
+                        @foreach (var p in Theme.Presets)
+                        {
+                            <button class="s @(Preset?.Key == p.Key ? "on" : "")" @onclick="() => SetAccent(p.Hex)" aria-pressed="@(Preset?.Key == p.Key ? "true" : "false")">
+                                <div class="c" style="background:@p.Hex"></div><span>@p.Name</span>
+                            </button>
+                        }
+                    </div>
+                    <div class="row gap12 wrap-row" style="margin-top:16px">
+                        <label class="hex grow" style="min-width:220px">
+                            <input type="color" value="@Settings.Accent.ToLowerInvariant()" @onchange="e => SetAccent(e.Value?.ToString())" aria-label="Pick a custom color" />
+                            <span class="t2">Custom</span>
+                            <input type="text" value="@Settings.Accent" maxlength="7" spellcheck="false" @onchange="e => SetAccent(e.Value?.ToString())" aria-label="Custom hex color" />
+                        </label>
+                        <span class="tag" style="height:30px;padding:0 10px"><Icon Name="check" Class="sm" />Text contrast @Theme.Contrast(Settings.Accent, Settings.AccentInk).ToString("0.0", CultureInfo.InvariantCulture) : 1</span>
+                    </div>
+                    @if (_hexError) { <div class="small" style="color:var(--amber);margin-top:8px">Use a hex color like #FF7A3D.</div> }
+                </section>
+                <section class="card tight">
+                    <Opt Title="Glow effects" Detail="Soft accent glow behind cards and the Start button" Value="Settings.Glow" Changed="v => Settings.SetAsync(SettingsService.Keys.Glow, v)" />
+                    <Opt Title="Color the charts" Detail="Your main lift's line uses the accent color" Value="Settings.ChartAccent" Changed="v => Settings.SetAsync(SettingsService.Keys.ChartAccent, v)" />
+                    <Opt Title="Haptics on Log set" Detail="Short vibration on phones that support it" Value="Settings.Haptics" Changed="v => Settings.SetAsync(SettingsService.Keys.Haptics, v)" />
+                    <Opt Title="Big numbers in workouts" Detail="Larger weight and rep text on the phone" Value="Settings.BigNumbers" Changed="v => Settings.SetAsync(SettingsService.Keys.BigNumbers, v)" />
+                </section>
+                break;
+
+            case "plates":
+                var loading = Settings.Loading;
+                <section class="card col gap16">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Barbell and plates</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">New targets round to weights you can actually load. Pounds only.</div>
+                    </div>
+                    <div class="steps">
+                        <Stepper Label="Bar weight" Value="loading.BarWeightLb" Step="5" Min="5" Max="100" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.BarWeight, v)" />
+                    </div>
+                    <div class="field">
+                        <span>Plates you own (pairs)</span>
+                        <div class="row gap6 wrap-row">
+                            @foreach (var plate in AllPlates)
+                            {
+                                var on = loading.PlatesLb.Contains(plate);
+                                <button class="chip @(on ? "on" : "")" @onclick="() => TogglePlate(plate)">@Format.Lb(plate)</button>
+                            }
+                        </div>
+                        <span class="muted small">Smallest jump on a barbell: @Format.Lb(loading.SmallestPlate * 2) lb</span>
+                    </div>
+                </section>
+                <section class="card col gap16">
+                    <div style="font-weight:650;font-size:17px">Other equipment steps</div>
+                    <div class="steps">
+                        <Stepper Label="Dumbbells" Value="loading.DumbbellStepLb" Step="2.5m" Min="1" Max="20" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.DumbbellStep, v)" />
+                        <Stepper Label="Machines" Value="loading.MachineStepLb" Step="2.5m" Min="1" Max="25" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.MachineStep, v)" />
+                        <Stepper Label="Cables" Value="loading.CableStepLb" Step="2.5m" Min="1" Max="25" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CableStep, v)" />
+                        <Stepper Label="Kettlebells" Value="loading.KettlebellStepLb" Step="2.5m" Min="1" Max="20" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.KettlebellStep, v)" />
+                    </div>
+                </section>
+                break;
+
+            case "rest":
+                <section class="card tight">
+                    <Opt Title="Start the rest timer automatically" Detail="After every logged set, with +30 s and Skip. Rest length is set per exercise in the builder." Value="Settings.AutoRest" Changed="v => Settings.SetAsync(SettingsService.Keys.AutoRest, v)" />
+                    <Opt Title="Haptic alert when rest is over" Detail="Vibrates at zero on phones that support it" Value="Settings.Haptics" Changed="v => Settings.SetAsync(SettingsService.Keys.Haptics, v)" />
+                </section>
+                <section class="card">
+                    <div class="muted small">Want a light or a speaker to tell you? Use the <span class="ha-entity">discipline_rest_finished</span> event in a Home Assistant automation.</div>
+                </section>
+                break;
+
+            case "ha":
+                <section class="card tight">
+                    <Opt Title="Publish to Home Assistant" Detail="Workout sensors and events for your automations and dashboards" Value="Settings.HaEnabled" Changed="SetHaAsync" />
+                </section>
+                <section class="card">
+                    <div class="row between wrap-row gap10">
+                        <div class="row gap10">
+                            <span class="dot" style="background:@(Ha.Status == "Connected" ? "var(--accent)" : HaBridge.Available ? "var(--amber)" : "var(--muted)")"></span>
+                            <span style="font-weight:600">@(HaBridge.Available ? (Settings.HaEnabled ? Ha.Status : "Off") : "Not running inside Home Assistant")</span>
+                        </div>
+                        @if (Ha.Active)
+                        {
+                            <button class="btn sm" @onclick="PublishAsync"><Icon Name="repeat" Class="sm" />Publish now</button>
+                        }
+                    </div>
+                    @if (Ha.LastPublishUtc is { } t) { <div class="muted small" style="margin-top:6px">Last update @History.ToLocal(t).ToString("h:mm:ss tt", CultureInfo.GetCultureInfo("en-US"))</div> }
+                    <div class="divider" style="margin:16px 0"></div>
+                    <div class="label" style="margin-bottom:8px">Entities</div>
+                    <table class="tbl">
+                        @foreach (var (id, what) in Entities)
+                        {
+                            <tr><td class="ha-entity">@id</td><td class="muted">@what</td></tr>
+                        }
+                    </table>
+                    <div class="label" style="margin:18px 0 8px">Events</div>
+                    <table class="tbl">
+                        @foreach (var (id, what) in HaEvents)
+                        {
+                            <tr><td class="ha-entity">@id</td><td class="muted">@what</td></tr>
+                        }
+                    </table>
+                </section>
+                break;
+
+            case "data":
+                <section class="card col gap16">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Export</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">Your data lives in the app's /data folder and is included in Home Assistant backups.</div>
+                    </div>
+                    <div class="row gap10 wrap-row">
+                        <a class="btn" href="export/sets.csv" download><Icon Name="download" />Sets as CSV</a>
+                        <a class="btn ghost" href="export/discipline.db" download><Icon Name="download" />Database file</a>
+                    </div>
+                </section>
+                <section class="card">
+                    <div class="stats3">
+                        <div class="stat"><div class="label">Sessions</div><div class="v" style="margin-top:6px">@_sessions</div></div>
+                        <div class="stat"><div class="label">PRs</div><div class="v" style="margin-top:6px">@_prs</div></div>
+                        <div class="stat"><div class="label">Version</div><div class="v" style="margin-top:6px;font-size:20px">@AppInfo.Version</div></div>
+                    </div>
+                </section>
+                break;
+        }
+    </div>
+
+    <aside class="col gap10 preview-col">
+        <div class="label">Live preview</div>
+        <div class="pv">
+            <div class="row between"><span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span><span class="muted" style="font-size:12px">W3 · D2</span></div>
+            <div style="font-size:24px;font-weight:700;letter-spacing:-.02em">Lower A</div>
+            <div class="progress"><i style="width:62%"></i></div>
+            <div class="pset"><span class="muted" style="font-size:12px">1</span><span>235 <small class="muted">lb</small></span><span>5 <small class="muted">reps</small></span><span class="ck"><Icon Name="check" Class="sm" /></span></div>
+            <div class="pset" style="background:var(--surface-2);border:1px solid var(--accent-line)"><span class="muted" style="font-size:12px">2</span><span>235 <small class="muted">lb</small></span><span>5 <small class="muted">reps</small></span><span class="ck" style="background:transparent;border:1.5px solid var(--line-2)"></span></div>
+            <div class="row gap6"><span class="chip on">Legs</span><span class="chip">Back</span><span class="tag up"><Icon Name="arrowup" Class="sm" />+5 lb</span></div>
+            <LineChart Series="@PreviewLine" Height="70" XLabels="false" />
+            <span class="btn primary big block"><Icon Name="play" />Start workout</span>
+        </div>
+    </aside>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "s")] public string? S { get; set; }
+
+    private static readonly (string Key, string Icon, string Text)[] Sections =
+    [
+        ("appearance", "sparkle", "Appearance"),
+        ("plates", "dumbbell", "Units & plates"),
+        ("rest", "timer", "Rest timer"),
+        ("ha", "home", "Home Assistant"),
+        ("data", "note", "Data & export"),
+    ];
+
+    private static readonly decimal[] AllPlates = [55, 45, 35, 25, 15, 10, 5, 2.5m, 1.25m, 0.5m];
+
+    private static readonly (string, string)[] Entities =
+    [
+        ("binary_sensor.discipline_workout_active", "On while a workout is open"),
+        ("sensor.discipline_next_workout", "Next day of your program, with its exercises"),
+        ("sensor.discipline_last_workout", "When you last trained, with duration and volume"),
+        ("sensor.discipline_streak", "Weeks in a row with at least one session"),
+        ("sensor.discipline_rest_end", "When the current rest ends"),
+    ];
+
+    private static readonly (string, string)[] HaEvents =
+    [
+        ("discipline_workout_started", "A workout was started"),
+        ("discipline_set_logged", "A set was logged"),
+        ("discipline_rest_finished", "Rest is over"),
+        ("discipline_workout_finished", "A workout was finished, with totals"),
+        ("discipline_pr", "A personal record was set"),
+    ];
+
+    private static readonly IReadOnlyList<LineChart.Line> PreviewLine =
+    [
+        new("Squat", "var(--accent)", new[] { 195, 200, 205, 205, 215, 220, 225, 235 }
+            .Select((v, i) => new LineChart.Point(new DateTime(2026, 10, 1).AddDays(i * 7), v)).ToList(), Area: true),
+    ];
+
+    private bool _hexError;
+    private int _sessions, _prs;
+
+    private string Section => Sections.Any(s => s.Key == S) ? S! : "appearance";
+    private Theme.Preset? Preset => Theme.Presets.FirstOrDefault(p => p.Hex.Equals(Settings.Accent, StringComparison.OrdinalIgnoreCase));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var snap = await History.GetAsync();
+        (_sessions, _prs) = (snap.Sessions.Count, snap.Records.Count);
+    }
+
+    protected override Task OnAppEventAsync(AppEvent e) => Task.CompletedTask; // re-render on any change (e.g. from the phone)
+
+    /// <summary>Saves the accent; every open screen recolors immediately [TH-01..04].</summary>
+    private async Task SetAccent(string? value)
+    {
+        var hex = Theme.Normalize(value);
+        _hexError = hex is null;
+        if (hex is not null) await Settings.SetAsync(SettingsService.Keys.Accent, hex);
+    }
+
+    private Task TogglePlate(decimal plate)
+    {
+        var plates = Settings.Loading.PlatesLb.ToList();
+        if (!plates.Remove(plate)) plates.Add(plate);
+        if (plates.Count == 0) return Task.CompletedTask;
+        return Settings.SetAsync(SettingsService.Keys.Plates,
+            string.Join(',', plates.OrderByDescending(p => p).Select(p => p.ToString(CultureInfo.InvariantCulture))));
+    }
+
+    private async Task SetHaAsync(bool on)
+    {
+        await Settings.SetAsync(SettingsService.Keys.HaEnabled, on);
+        if (on) await Ha.PublishStatesAsync();
+    }
+
+    private Task PublishAsync() => Ha.PublishStatesAsync();
+}

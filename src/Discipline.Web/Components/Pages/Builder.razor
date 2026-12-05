@@ -1,0 +1,381 @@
+@page "/programs/{Id:int}/edit"
+@inject ProgramService Programs
+@inject SettingsService Settings
+@inject NavigationManager Nav
+
+<PageTitle>Edit @(_p?.Name ?? "program") · Discipline</PageTitle>
+
+@if (_p is null)
+{
+}
+else if (_p.IsBuiltIn)
+{
+    <div class="card empty" style="margin-top:40px">
+        <h3>Built-in programs are read-only</h3>
+        <p>Make your own copy to change it. The original stays as it is.</p>
+        <button class="btn primary" style="margin-top:16px" @onclick="CopyAsync"><Icon Name="copy" />Copy to edit</button>
+    </div>
+}
+else
+{
+    var day = Day;
+    <div class="head" style="margin-bottom:14px">
+        <div style="min-width:0">
+            <div class="crumbs"><a href="programs">Programs</a><Icon Name="right" Class="sm" /><a href="programs/@_p.Id">@_p.Name</a>@if (day is not null) {<Icon Name="right" Class="sm" /><span class="t2">@day.Name</span>}</div>
+            <h1 style="margin-top:6px">@(day?.Name ?? "Program details")</h1>
+        </div>
+        <div class="row gap10 wrap-row">
+            @if (day is not null)
+            {
+                <span class="muted hide-mobile" style="font-size:12.5px">@day.Exercises.Count exercises · @day.Exercises.Sum(e => e.Sets) sets</span>
+            }
+            <span class="tag @(_saved ? "up" : "")" aria-live="polite"><Icon Name="check" Class="sm" />@(_saved ? "Saved" : "Autosave")</span>
+            <a class="btn primary" href="programs/@_p.Id"><Icon Name="check" />Done</a>
+        </div>
+    </div>
+
+    <div class="tabs">
+        @foreach (var (d, i) in _p.Days.Select((d, i) => (d, i)))
+        {
+            <button class="@(i == _day ? "on" : "")" @onclick="() => Pick(i)">@d.Name</button>
+        }
+        <button @onclick="AddDayAsync"><Icon Name="plus" Class="sm" />Add day</button>
+        <button class="@(_day == -1 ? "on" : "")" @onclick="() => Pick(-1)"><Icon Name="settings" Class="sm" />Details</button>
+    </div>
+
+    @if (day is null)
+    {
+        <section class="card col gap16" style="max-width:760px">
+            <label class="field"><span>Name</span><input class="input" value="@_p.Name" @onchange="e => SaveProgram(p => p.Name = Text(e, p.Name))" /></label>
+            <label class="field"><span>Description</span><textarea class="input" rows="2" @onchange="e => SaveProgram(p => p.Description = Text(e, string.Empty))">@_p.Description</textarea></label>
+            <div class="steps">
+                <Stepper Label="Days per week" Value="_p.DaysPerWeek" Min="1" Max="7" ValueChanged="v => SaveProgram(p => p.DaysPerWeek = (int)v)" />
+                <Stepper Label="Minutes" Value="_p.Minutes" Step="5" Min="10" Max="180" Unit="min" ValueChanged="v => SaveProgram(p => p.Minutes = (int)v)" />
+                <Stepper Label="Length" Value="_p.Weeks ?? 0" Min="0" Max="52" Display="@(_p.Weeks is { } w ? w.ToString() : "∞")" Unit="@(_p.Weeks is null ? null : "wks")" ValueChanged="v => SaveProgram(p => p.Weeks = v == 0 ? null : (int)v)" />
+            </div>
+            <div class="field">
+                <span>Training days (for the week view on Today)</span>
+                <div class="sched" style="max-width:420px">
+                    @foreach (var (s, i) in Ui.Schedule(_p.Schedule).Select((s, i) => (s, i)))
+                    {
+                        <button class="@(s.Length > 0 ? "w" : "")" style="height:44px;border-radius:10px;background:@(s.Length > 0 ? "var(--accent)" : "var(--surface-2)");color:@(s.Length > 0 ? "var(--accent-ink)" : "var(--muted)");font-weight:700"
+                                @onclick="() => ToggleDay(i)">@(new[] { "M", "T", "W", "T", "F", "S", "S" }[i])</button>
+                    }
+                </div>
+            </div>
+            <div class="divider"></div>
+            @if (_p.Days.Count > 0 && _confirmDayDelete is null)
+            {
+                <div class="muted small">Days rotate in order: @string.Join(" → ", _p.Days.Select(d => d.Name)) → @_p.Days[0].Name</div>
+            }
+        </section>
+    }
+    else
+    {
+        <div class="bwrap">
+            <div class="col gap10">
+                <div class="row gap10 wrap-row" style="margin-bottom:4px">
+                    <label class="input grow" style="min-width:180px"><span class="muted small">Name</span><input value="@day.Name" @onchange="e => SaveDay(day, Text(e, day.Name), day.Short)" /></label>
+                    <label class="input" style="width:120px"><span class="muted small">Short</span><input value="@day.Short" maxlength="3" @onchange="e => SaveDay(day, day.Name, Text(e, day.Short))" /></label>
+                    <button class="btn icon" aria-label="Move day left" disabled="@(_day == 0)" @onclick="() => MoveDayAsync(day, -1)"><Icon Name="left" /></button>
+                    <button class="btn icon" aria-label="Move day right" disabled="@(_day == _p.Days.Count - 1)" @onclick="() => MoveDayAsync(day, 1)"><Icon Name="right" /></button>
+                    @if (_confirmDayDelete == day.Id)
+                    {
+                        <button class="btn danger" @onclick="() => RemoveDayAsync(day)">Delete @day.Name</button>
+                        <button class="btn ghost" @onclick="() => _confirmDayDelete = null">Cancel</button>
+                    }
+                    else
+                    {
+                        <button class="btn icon ghost danger" aria-label="Delete day" @onclick="() => _confirmDayDelete = day.Id"><Icon Name="trash" /></button>
+                    }
+                </div>
+
+                @foreach (var (l, j) in day.Exercises.Select((l, j) => (l, j)))
+                {
+                    var open = _open == l.Id;
+                    <div class="blk @(open ? "open" : "")">
+                        <div class="bhead">
+                            <button class="grow" @onclick="() => _open = open ? null : l.Id" aria-expanded="@(open ? "true" : "false")">
+                                <div class="ico-tile @(open ? "acc" : "")"><Icon Name="@Ui.TrackingIcon(l.Exercise.Tracking)" /></div>
+                                <div style="min-width:0">
+                                    <div class="bname ellipsis">@l.Exercise.Name</div>
+                                    <div class="bsub ellipsis">@l.Exercise.Subtitle@(l.Exercise.Unilateral ? " · per side" : "")</div>
+                                </div>
+                            </button>
+                            @if (!open)
+                            {
+                                <span class="ex-target hide-mobile">@Preview(l)</span>
+                                <span class="tag up hide-mobile">@Ui.RuleTag(l)</span>
+                            }
+                            <button class="btn icon ghost" aria-label="Move up" disabled="@(j == 0)" @onclick="() => MoveLiftAsync(l, -1)"><Icon Name="up" /></button>
+                            <button class="btn icon ghost" aria-label="Move down" disabled="@(j == day.Exercises.Count - 1)" @onclick="() => MoveLiftAsync(l, 1)"><Icon Name="down" /></button>
+                        </div>
+                        @if (!open)
+                        {
+                            <div class="only-mobile" style="padding:0 16px 12px"><span class="ex-target">@Preview(l)</span> <span class="tag up">@Ui.RuleTag(l)</span></div>
+                        }
+                        else
+                        {
+                            var t = l.Exercise.Tracking;
+                            <div class="bbody">
+                                <div class="steps">
+                                    @if (l.Rule != RuleType.Wave && !(l.Rule == RuleType.Tiered && l.Tier < 3))
+                                    {
+                                        <Stepper Label="Sets" Value="l.Sets" Min="1" Max="20" ValueChanged="v => SaveLift(l, x => x.Sets = (int)v)" />
+                                    }
+                                    @if (t is TrackingType.Time or TrackingType.WeightTime)
+                                    {
+                                        <Stepper Label="Time per set" Value="l.Seconds" Step="5" Min="5" Max="3600" Display="@Format.Seconds(l.Seconds)" ValueChanged="v => SaveLift(l, x => x.Seconds = (int)v)" />
+                                    }
+                                    else if (l.Rule == RuleType.DoubleProgression)
+                                    {
+                                        <Stepper Label="Reps from" Value="l.RepsMin" Min="1" Max="@(l.RepsMax - 1)" ValueChanged="v => SaveLift(l, x => x.RepsMin = (int)v)" />
+                                        <Stepper Label="Reps to" Value="l.RepsMax" Min="@(l.RepsMin + 1)" Max="100" ValueChanged="v => SaveLift(l, x => x.RepsMax = (int)v)" />
+                                    }
+                                    else if (l.Rule is not RuleType.Wave && !(l.Rule == RuleType.Tiered && l.Tier < 3))
+                                    {
+                                        <Stepper Label="Reps" Value="l.RepsMin" Min="1" Max="100" ValueChanged="v => SaveLift(l, x => { x.RepsMin = (int)v; x.RepsMax = (int)v; })" />
+                                    }
+                                    @if (l.Rule == RuleType.Wave)
+                                    {
+                                        <Stepper Label="Training max" Value="l.TrainingMaxLb ?? l.StartWeightLb" Step="@WeightStep(l)" Min="0" Unit="lb" ValueChanged="v => SaveLift(l, x => x.TrainingMaxLb = v)" />
+                                    }
+                                    else if (t != TrackingType.Time)
+                                    {
+                                        <Stepper Label="@(t == TrackingType.Reps ? "Added weight" : "Start weight")" Value="l.StartWeightLb" Step="@WeightStep(l)" Min="0" Unit="lb" ValueChanged="v => SaveLift(l, x => x.StartWeightLb = v)" />
+                                    }
+                                    <Stepper Label="Rest" Value="l.RestSeconds" Step="15" Min="0" Max="600" Display="@Ui.Rest(l.RestSeconds)" ValueChanged="v => SaveLift(l, x => x.RestSeconds = (int)v)" />
+                                </div>
+                                <div class="prog-row">
+                                    <span class="accent"><Icon Name="@(l.Rule == RuleType.DoubleProgression ? "repeat" : "trend")" /></span>
+                                    <select class="sel" aria-label="Progression rule" @onchange="e => SetRule(l, e)">
+                                        @foreach (var r in RulesFor(t))
+                                        {
+                                            <option value="@r" selected="@(r == l.Rule)">@Ui.RuleText(r)</option>
+                                        }
+                                    </select>
+                                    @if (l.Rule == RuleType.Tiered)
+                                    {
+                                        <select class="sel" aria-label="Tier" @onchange="e => SaveLift(l, x => x.Tier = int.Parse(e.Value!.ToString()!))">
+                                            @for (var tier = 1; tier <= 3; tier++)
+                                            {
+                                                <option value="@tier" selected="@(tier == l.Tier)">Tier @tier</option>
+                                            }
+                                        </select>
+                                    }
+                                    <span class="t2 grow" style="min-width:200px">@Ui.RuleSummary(l)</span>
+                                </div>
+                                @if (l.Rule != RuleType.None)
+                                {
+                                    <div class="steps">
+                                        @if (l.Rule == RuleType.Time)
+                                        {
+                                            <Stepper Label="+ per session" Value="l.SecondsIncrement" Min="1" Max="120" Unit="s" ValueChanged="v => SaveLift(l, x => x.SecondsIncrement = (int)v)" />
+                                            <Stepper Label="Stop at" Value="l.MaxSeconds ?? 0" Step="15" Min="0" Max="3600" Display="@(l.MaxSeconds is { } m ? Format.Seconds(m) : "no cap")" ValueChanged="v => SaveLift(l, x => x.MaxSeconds = v == 0 ? null : (int)v)" />
+                                        }
+                                        else if (t == TrackingType.Reps && l.Rule == RuleType.Linear)
+                                        {
+                                            <Stepper Label="+ reps per session" Value="l.RepIncrement" Min="1" Max="10" ValueChanged="v => SaveLift(l, x => x.RepIncrement = (int)v)" />
+                                        }
+                                        else
+                                        {
+                                            <Stepper Label="@(l.Rule == RuleType.Wave ? "TM + per cycle" : "+ weight")" Value="l.IncrementLb" Step="@(WeightStep(l) / 2)" Min="0" Max="100" Unit="lb" ValueChanged="v => SaveLift(l, x => x.IncrementLb = v)" />
+                                        }
+                                        <Stepper Label="Deload after" Value="l.MissesBeforeDeload" Min="1" Max="10" Unit="misses" ValueChanged="v => SaveLift(l, x => x.MissesBeforeDeload = (int)v)" />
+                                        <Stepper Label="Deload by" Value="l.DeloadPercent" Step="5" Min="5" Max="50" Unit="%" ValueChanged="v => SaveLift(l, x => x.DeloadPercent = (int)v)" />
+                                    </div>
+                                }
+                                <div class="row gap16 wrap-row muted" style="font-size:12.5px">
+                                    @if (l.Exercise.Equipment == Equipment.Barbell && t == TrackingType.WeightReps)
+                                    {
+                                        <label class="row gap8"><Toggle Value="l.AutoWarmup" Label="Auto warm-up sets" ValueChanged="v => SaveLift(l, x => x.AutoWarmup = v)" />Auto warm-up sets (bar, 50%, 70%, 85%)</label>
+                                    }
+                                    <button class="btn ghost danger sm right" @onclick="() => RemoveLiftAsync(l)"><Icon Name="trash" Class="sm" />Remove</button>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+                @if (day.Exercises.Count == 0)
+                {
+                    <div class="card empty">Add exercises from the library@(" ")<span class="hide-mobile">on the right</span><span class="only-mobile">below</span>.</div>
+                }
+            </div>
+
+            <aside class="card lib-panel">
+                <div class="row between"><div style="font-weight:650;font-size:16px">Add exercise</div><span class="muted" style="font-size:12.5px">@_library.Count in library</span></div>
+                <label class="input"><Icon Name="search" /><input placeholder="Search" @bind="_q" @bind:event="oninput" /></label>
+                <div class="row gap6 wrap-row">
+                    @foreach (var g in MuscleGroups.Keys)
+                    {
+                        <button class="chip @(_group == g ? "on" : "")" @onclick="() => _group = _group == g ? null : g">@g</button>
+                    }
+                </div>
+                <div class="lib-list">
+                    @foreach (var e in LibraryHits.Take(80))
+                    {
+                        var added = day.Exercises.Any(x => x.ExerciseId == e.Id);
+                        <div class="res">
+                            <div class="ico-tile"><Icon Name="@Ui.TrackingIcon(e.Tracking)" /></div>
+                            <div class="grow" style="min-width:0"><div class="row-title ellipsis">@e.Name</div><div class="muted small ellipsis">@e.Subtitle</div></div>
+                            <button class="add @(added ? "done" : "")" aria-label="Add @e.Name" @onclick="() => AddLiftAsync(day, e)"><Icon Name="@(added ? "check" : "plus")" Class="sm" /></button>
+                        </div>
+                    }
+                </div>
+                <div class="divider"></div>
+                <div class="row gap10 t2" style="font-size:13px"><Icon Name="plus" />Can't find it? <a class="link" href="exercises/new">Create a custom exercise</a></div>
+            </aside>
+        </div>
+    }
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private WorkoutProgram? _p;
+    private int _day;
+    private int? _open, _confirmDayDelete;
+    private bool _saved;
+    private string _q = "";
+    private string? _group;
+    private List<Exercise> _library = [];
+
+    public static readonly Dictionary<string, Muscle[]> MuscleGroups = new()
+    {
+        ["Legs"] = [Muscle.Quads, Muscle.Hamstrings, Muscle.Glutes, Muscle.Calves],
+        ["Chest"] = [Muscle.Chest],
+        ["Back"] = [Muscle.Back],
+        ["Shoulders"] = [Muscle.Shoulders],
+        ["Arms"] = [Muscle.Biceps, Muscle.Triceps, Muscle.Forearms],
+        ["Core"] = [Muscle.Core],
+        ["Full body"] = [Muscle.FullBody],
+    };
+
+    private WorkoutDay? Day => _p is not null && _day >= 0 && _day < _p.Days.Count ? _p.Days[_day] : null;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+        _library = await Programs.ExercisesAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _p = await Programs.GetAsync(Id);
+        if (_p is null) Nav.NavigateTo("programs");
+        else if (_day >= _p.Days.Count) _day = _p.Days.Count - 1;
+    }
+
+    private IEnumerable<Exercise> LibraryHits
+    {
+        get
+        {
+            var hits = Workout.Search(_library, _q, null);
+            return _group is null ? hits : hits.Where(e => MuscleGroups[_group].Contains(e.PrimaryMuscle));
+        }
+    }
+
+    private void Pick(int i)
+    {
+        _day = i;
+        _open = null;
+        _confirmDayDelete = null;
+    }
+
+    private decimal WeightStep(DayExercise l) => Settings.Loading.StepFor(l.Exercise.Equipment);
+
+    private static IEnumerable<RuleType> RulesFor(TrackingType t) => t switch
+    {
+        TrackingType.WeightReps => [RuleType.Linear, RuleType.DoubleProgression, RuleType.Wave, RuleType.Tiered, RuleType.None],
+        TrackingType.Reps => [RuleType.Linear, RuleType.DoubleProgression, RuleType.None],
+        TrackingType.Time => [RuleType.Time, RuleType.None],
+        _ => [RuleType.Time, RuleType.Linear, RuleType.None],
+    };
+
+    private string Preview(DayExercise l)
+    {
+        var state = LiftState.Initial(l.ToPrescription(), l.StartWeightLb, l.TrainingMaxLb) with { Seconds = l.Seconds };
+        return WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), state, Settings.Loading));
+    }
+
+    private static string Text(ChangeEventArgs e, string fallback) => e.Value?.ToString()?.Trim() is { Length: > 0 } v ? v : fallback;
+
+    private async Task Saved(Func<Task> action)
+    {
+        await action();
+        await LoadAsync();
+        _saved = true;
+    }
+
+    private Task SaveProgram(Action<WorkoutProgram> edit) => Saved(() => Programs.UpdateProgramAsync(Id, edit));
+
+    private Task ToggleDay(int i)
+    {
+        var parts = Ui.Schedule(_p!.Schedule).Select(s => s.Length > 0 ? s : "-").ToArray();
+        parts[i] = parts[i] == "-" ? "x" : "-";
+        // Relabel in rotation order so the strip reads like the program (A, B, A…).
+        var k = 0;
+        for (var d = 0; d < 7; d++)
+            if (parts[d] != "-") parts[d] = _p.Days.Count == 0 ? "•" : _p.Days[k++ % _p.Days.Count].Short;
+        var schedule = string.Join(',', parts);
+        var count = parts.Count(p => p != "-");
+        return SaveProgram(p => { p.Schedule = schedule; p.DaysPerWeek = Math.Max(1, count); });
+    }
+
+    private async Task AddDayAsync()
+    {
+        await Saved(() => Programs.AddDayAsync(Id));
+        _day = _p!.Days.Count - 1;
+    }
+
+    private Task SaveDay(WorkoutDay d, string name, string shortName) => Saved(() => Programs.UpdateDayAsync(d.Id, name, shortName));
+
+    private async Task MoveDayAsync(WorkoutDay d, int delta)
+    {
+        await Saved(() => Programs.MoveDayAsync(d.Id, delta));
+        _day = Math.Clamp(_day + delta, 0, _p!.Days.Count - 1);
+    }
+
+    private async Task RemoveDayAsync(WorkoutDay d)
+    {
+        await Saved(() => Programs.RemoveDayAsync(d.Id));
+        _confirmDayDelete = null;
+        _day = Math.Max(0, _day - 1);
+    }
+
+    private async Task AddLiftAsync(WorkoutDay d, Exercise e)
+    {
+        var id = 0;
+        await Saved(async () => id = await Programs.AddLiftAsync(d.Id, e.Id));
+        _open = id;
+    }
+
+    private Task SaveLift(DayExercise l, Action<DayExercise> edit) => Saved(() => Programs.UpdateLiftAsync(l.Id, edit));
+
+    private Task SetRule(DayExercise l, ChangeEventArgs e)
+    {
+        var rule = Enum.Parse<RuleType>(e.Value!.ToString()!);
+        return SaveLift(l, x =>
+        {
+            x.Rule = rule;
+            if (rule == RuleType.DoubleProgression && x.RepsMax <= x.RepsMin) x.RepsMax = x.RepsMin + 4;
+            if (rule is RuleType.Linear or RuleType.Wave or RuleType.Tiered) x.RepsMax = x.RepsMin;
+            if (rule == RuleType.Wave)
+            {
+                x.TrainingMaxLb ??= x.StartWeightLb;
+                if (x.IncrementLb <= 0) x.IncrementLb = 5;
+            }
+            if (rule == RuleType.Time && x.SecondsIncrement <= 0) x.SecondsIncrement = 5;
+        });
+    }
+
+    private Task MoveLiftAsync(DayExercise l, int delta) => Saved(() => Programs.MoveLiftAsync(l.Id, delta));
+
+    private async Task RemoveLiftAsync(DayExercise l)
+    {
+        await Saved(() => Programs.RemoveLiftAsync(l.Id));
+        _open = null;
+    }
+
+    private async Task CopyAsync() => Nav.NavigateTo($"programs/{await Programs.CopyAsync(Id)}/edit", forceLoad: false);
+}

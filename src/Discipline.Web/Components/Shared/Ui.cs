@@ -85,7 +85,7 @@ public static class Ui
     /// <summary>What a prescription means in plain words, for the builder and program pages.</summary>
     public static string RuleSummary(DayExercise l) => l.Rule switch
     {
-        RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps && l.IncrementLb == 0 => $"+{l.RepIncrement} rep when all sets are hit",
+        RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep{(l.RepIncrement == 1 ? "" : "s")} when every set is hit",
         RuleType.Linear => $"Add +{Format.Lb(l.IncrementLb)} lb when all {l.Sets} × {l.RepsMin} are completed",
         RuleType.DoubleProgression when l.Exercise.Tracking == TrackingType.Reps => $"Add reps up to {l.RepsMax}, then add weight",
         RuleType.DoubleProgression => $"Add reps up to {l.RepsMax}, then +{Format.Lb(l.IncrementLb)} lb and back to {l.RepsMin}",
@@ -102,8 +102,8 @@ public static class Ui
 
     public static string RuleTag(DayExercise l) => l.Rule switch
     {
-        RuleType.Linear when l.IncrementLb > 0 => $"Linear +{Format.Lb(l.IncrementLb)}",
-        RuleType.Linear => "Linear +rep",
+        RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep",
+        RuleType.Linear => $"Linear +{Format.Lb(l.IncrementLb)}",
         RuleType.DoubleProgression => "Double",
         RuleType.Time => $"+{l.SecondsIncrement} s / session",
         RuleType.Wave => "5·3·1",

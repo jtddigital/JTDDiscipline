@@ -30,7 +30,7 @@ public sealed record PersonalRecord(int ExerciseId, string Exercise, TrackingTyp
 
 public sealed record SeriesPoint(DateTime Local, decimal Value, decimal E1rm, decimal Volume, int SessionId);
 
-public sealed record LiftSeries(int ExerciseId, string Name, TrackingType Tracking, string Unit, IReadOnlyList<SeriesPoint> Points);
+public sealed record LiftSeries(int ExerciseId, string Name, TrackingType Tracking, Equipment Equipment, string Unit, IReadOnlyList<SeriesPoint> Points);
 
 public enum DayState { Rest, Planned, Done, Today, Missed }
 
@@ -234,7 +234,7 @@ public sealed class HistoryService : IDisposable
             {
                 var ex = exercises[kv.Key];
                 var unit = ex.Tracking switch { TrackingType.Reps => "reps", TrackingType.Time => "s", _ => "lb" };
-                return new LiftSeries(ex.Id, ex.Name, ex.Tracking, unit, kv.Value);
+                return new LiftSeries(ex.Id, ex.Name, ex.Tracking, ex.Equipment, unit, kv.Value);
             }),
             Frequent = frequent,
         };

@@ -1,0 +1,166 @@
+@page "/exercises/{Id:int}"
+@page "/exercises/new"
+@inject ProgramService Programs
+@inject HistoryService History
+@inject SettingsService Settings
+@inject NavigationManager Nav
+
+<PageTitle>@(_e is null ? "Exercise" : _isNew ? "New exercise" : _e.Name) · Discipline</PageTitle>
+
+@if (_e is not null)
+{
+    var editable = _isNew || _e.IsCustom;
+    <div class="head">
+        <div style="min-width:0">
+            <div class="crumbs"><a href="exercises">Exercises</a><Icon Name="right" Class="sm" /><span class="t2">@(_isNew ? "New" : _e.Name)</span></div>
+            <h1 style="margin-top:6px">@(_isNew ? "New exercise" : _e.Name)</h1>
+            @if (!_isNew) { <div class="sub">@_e.Subtitle · @Ui.TrackingText(_e.Tracking)@(_e.IsCustom ? " · custom" : "")</div> }
+        </div>
+        <div class="row gap10">
+            @if (editable)
+            {
+                <button class="btn primary" @onclick="SaveAsync" disabled="@string.IsNullOrWhiteSpace(_e.Name)"><Icon Name="check" />@(_isNew ? "Create" : "Save")</button>
+            }
+        </div>
+    </div>
+
+    <div class="grid-main">
+        <div class="col gap20">
+            <section class="card col gap16">
+                @if (editable)
+                {
+                    <label class="field"><span>Name</span><input class="input" @bind="_e.Name" @bind:event="oninput" placeholder="e.g. Cable Y-Raise" /></label>
+                    <div class="steps">
+                        <label class="field"><span>Primary muscle</span>
+                            <select class="input" @bind="_e.PrimaryMuscle">@foreach (var m in Enum.GetValues<Muscle>()) {<option value="@m">@m.Label()</option>}</select></label>
+                        <label class="field"><span>Equipment</span>
+                            <select class="input" @bind="_e.Equipment">@foreach (var m in Enum.GetValues<Equipment>()) {<option value="@m">@m.Label()</option>}</select></label>
+                        <label class="field"><span>Tracking</span>
+                            <select class="input" @bind="_e.Tracking">@foreach (var t in Enum.GetValues<TrackingType>()) {<option value="@t">@Ui.TrackingText(t)</option>}</select></label>
+                    </div>
+                    <div class="field">
+                        <span>Secondary muscles</span>
+                        <div class="row gap6 wrap-row">
+                            @foreach (var m in Enum.GetValues<Muscle>().Where(m => m != _e.PrimaryMuscle))
+                            {
+                                var on = _secondary.Contains(m);
+                                <button class="chip @(on ? "on" : "")" @onclick="() => ToggleSecondary(m)">@m.Label()</button>
+                            }
+                        </div>
+                    </div>
+                    <div class="steps">
+                        <Stepper Label="Default increment" Value="_e.DefaultIncrement" Step="2.5m" Min="1" Max="50" Unit="lb" ValueChanged="v => _e.DefaultIncrement = v" />
+                        <label class="row gap10" style="align-self:end;min-height:46px"><Toggle Value="_e.Unilateral" Label="Per side" ValueChanged="v => _e.Unilateral = v" />One side at a time</label>
+                    </div>
+                }
+                else
+                {
+                    <div class="stats3">
+                        <div><div class="label">Primary</div><div style="margin-top:6px;font-weight:600">@_e.PrimaryMuscle.Label()</div></div>
+                        <div><div class="label">Equipment</div><div style="margin-top:6px;font-weight:600">@_e.Equipment.Label()</div></div>
+                        <div><div class="label">Tracking</div><div style="margin-top:6px;font-weight:600">@Ui.TrackingText(_e.Tracking)</div></div>
+                    </div>
+                    @if (_e.Secondary.Any())
+                    {
+                        <div><div class="label">Also works</div><div class="row gap6 wrap-row" style="margin-top:8px">@foreach (var m in _e.Secondary) {<span class="tag">@m.Label()</span>}</div></div>
+                    }
+                }
+                <label class="field"><span>Notes</span><textarea class="input" rows="3" placeholder="Cues, setup, seat height…" @bind="_e.Notes"></textarea></label>
+                @if (!editable)
+                {
+                    <div class="row gap10 wrap-row">
+                        <button class="btn" @onclick="SaveAsync"><Icon Name="check" />Save notes</button>
+                        <button class="btn ghost" @onclick="ToggleHiddenAsync"><Icon Name="@(_e.IsHidden ? "eye" : "eyeoff")" />@(_e.IsHidden ? "Show in library" : "Hide from library")</button>
+                    </div>
+                }
+                else if (!_isNew)
+                {
+                    <button class="btn ghost" style="align-self:flex-start" @onclick="ToggleHiddenAsync"><Icon Name="@(_e.IsHidden ? "eye" : "eyeoff")" />@(_e.IsHidden ? "Show in library" : "Hide from library")</button>
+                }
+                @if (_flash is not null) { <span class="tag up" style="align-self:flex-start"><Icon Name="check" Class="sm" />@_flash</span> }
+            </section>
+        </div>
+
+        @if (!_isNew)
+        {
+            <div class="col gap20">
+                @if (_series is not null)
+                {
+                    <section class="card">
+                        <div class="label">Progress · @(_series.Unit == "lb" ? "heaviest set" : _series.Unit == "s" ? "longest hold" : "most reps")</div>
+                        <div class="stat" style="margin-top:8px"><span class="v">@Ui.Lb(_series.Points[^1].Value)<small>@_series.Unit</small></span></div>
+                        <div style="margin-top:8px"><LineChart Series="@([new LineChart.Line(_series.Name, "var(--accent)", _series.Points.Select(p => new LineChart.Point(p.Local, (double)p.Value)).ToList(), Area: true)])" Height="120" /></div>
+                    </section>
+                }
+                <section class="card" style="padding-bottom:8px">
+                    <div class="row between"><div class="label">Recent</div>@if (_best is not null) {<span class="tag vio"><Icon Name="trophy" Class="sm" />Best @_best.Display</span>}</div>
+                    <div style="margin-top:8px">
+                        @foreach (var se in _recent)
+                        {
+                            <a class="list-row" href="history/@se.SessionId">
+                                <div class="grow" style="min-width:0">
+                                    <div class="row-title ellipsis">@WorkoutService.Summarize(_e.Tracking, se.Sets.Where(s => s.Completed && s.Kind != SetKind.Warmup).OrderBy(s => s.Index).ToList())</div>
+                                    <div class="muted small">@Ui.Date(History.ToLocal(se.Session.StartedAt)) · @se.Session.Name</div>
+                                </div>
+                                <Icon Name="right" Class="sm muted" />
+                            </a>
+                        }
+                        @if (_recent.Count == 0) { <div class="list-row muted">Not logged yet.</div> }
+                    </div>
+                </section>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+    [SupplyParameterFromQuery(Name = "name")] public string? NameQuery { get; set; }
+
+    private Exercise? _e;
+    private bool _isNew;
+    private HashSet<Muscle> _secondary = [];
+    private List<SessionExercise> _recent = [];
+    private LiftSeries? _series;
+    private PersonalRecord? _best;
+    private string? _flash;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _isNew = Id == 0;
+        _flash = null;
+        if (_isNew)
+        {
+            _e = new Exercise { Name = NameQuery ?? "", PrimaryMuscle = Muscle.Chest, Equipment = Equipment.Dumbbell, Tracking = TrackingType.WeightReps, DefaultIncrement = 5, IsCustom = true };
+            _secondary = [];
+            return;
+        }
+        _e = await Programs.ExerciseAsync(Id);
+        if (_e is null) { Nav.NavigateTo("exercises"); return; }
+        _secondary = _e.Secondary.ToHashSet();
+        _recent = await Programs.RecentForExerciseAsync(Id);
+        var snap = await History.GetAsync();
+        _series = snap.Series.TryGetValue(Id, out var s) && s.Points.Count >= 2 ? s : null;
+        _best = snap.Best.GetValueOrDefault(Id);
+    }
+
+    private void ToggleSecondary(Muscle m)
+    {
+        if (!_secondary.Remove(m)) _secondary.Add(m);
+    }
+
+    private async Task SaveAsync()
+    {
+        _e!.SecondaryMuscles = string.Join(',', _secondary.Where(m => m != _e.PrimaryMuscle));
+        var id = await Programs.SaveExerciseAsync(_e);
+        if (_isNew) { Nav.NavigateTo($"exercises/{id}"); return; }
+        _flash = "Saved";
+    }
+
+    private async Task ToggleHiddenAsync()
+    {
+        _e!.IsHidden = !_e.IsHidden;
+        await SaveAsync();
+        _flash = _e.IsHidden ? "Hidden from the library and builder" : "Back in the library";
+    }
+}
