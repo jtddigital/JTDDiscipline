@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Globalization;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using Discipline.Core;
 using Discipline.Web.Data;
 using Microsoft.EntityFrameworkCore;
@@ -24,6 +26,7 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
         public const string MachineStep = "load.machineStep";
         public const string CableStep = "load.cableStep";
         public const string KettlebellStep = "load.kettlebellStep";
+        public const string Equipment = "equipment";
         public const string AutoRest = "rest.auto";
         public const string HaEnabled = "ha.enabled";
         public const string ActiveProgram = "active.programId";
@@ -79,25 +82,53 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
     /// <summary>Inline style for the root element so the accent is right on the first frame [TH-04].</summary>
     public string ThemeStyle => $"--accent:{Accent};--accent-ink:{AccentInk}";
 
-    // Loading [PROG-05]
-    public LoadingProfile Loading
+    // Equipment and loading [PROG-05, EQ-01, EQ-05]
+    private static readonly JsonSerializerOptions InventoryJson = new(JsonSerializerDefaults.Web)
+    {
+        Converters = { new JsonStringEnumConverter() },
+    };
+    private (string? Raw, Inventory Value) _inventory = (null, Inventory.Default);
+
+    /// <summary>Equipment owned. Falls back to the 1.0 loading keys until the inventory is first saved.</summary>
+    public Inventory Inventory
     {
         get
         {
-            var plates = (Get(Keys.Plates) ?? "45,35,25,10,5,2.5")
-                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Select(p => decimal.TryParse(p, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : 0)
-                .Where(p => p > 0).OrderByDescending(p => p).ToList();
-            return new LoadingProfile
-            {
-                BarWeightLb = Dec(Keys.BarWeight, 45),
-                PlatesLb = plates.Count > 0 ? plates : [45, 35, 25, 10, 5, 2.5m],
-                DumbbellStepLb = Dec(Keys.DumbbellStep, 5),
-                MachineStepLb = Dec(Keys.MachineStep, 5),
-                CableStepLb = Dec(Keys.CableStep, 5),
-                KettlebellStepLb = Dec(Keys.KettlebellStep, 5),
-            };
+            var raw = Get(Keys.Equipment);
+            var cached = _inventory;
+            if (raw is not null && raw == cached.Raw) return cached.Value;
+            Inventory value;
+            try { value = raw is null ? Legacy() : JsonSerializer.Deserialize<Inventory>(raw, InventoryJson) ?? Inventory.Default; }
+            catch (JsonException) { value = Inventory.Default; }
+            _inventory = (raw, value);
+            return value;
         }
+    }
+
+    public Task SetInventoryAsync(Inventory inventory) =>
+        SetAsync(Keys.Equipment, JsonSerializer.Serialize(inventory, InventoryJson));
+
+    public static string SerializeInventory(Inventory inventory) => JsonSerializer.Serialize(inventory, InventoryJson);
+
+    public LoadingProfile Loading => Inventory.ToLoading();
+
+    private Inventory Legacy()
+    {
+        var pairs = (Get(Keys.Plates) ?? "")
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(p => decimal.TryParse(p, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : 0)
+            .Where(p => p > 0).Distinct().ToList();
+        var step = Dec(Keys.DumbbellStep, 5);
+        return Inventory.Default with
+        {
+            BarLb = Dec(Keys.BarWeight, 45),
+            Plates = pairs.Count == 0 ? LoadingProfile.DefaultPlates
+                : pairs.ToDictionary(p => p, p => LoadingProfile.DefaultPlates.GetValueOrDefault(p, 4)),
+            Dumbbells = new DumbbellSet { MinLb = step, StepLb = step, MaxLb = Math.Max(step, 100) },
+            MachineStepLb = Dec(Keys.MachineStep, 5),
+            CableStepLb = Dec(Keys.CableStep, 5),
+            KettlebellStepLb = Dec(Keys.KettlebellStep, 5),
+        };
     }
 
     // Active program

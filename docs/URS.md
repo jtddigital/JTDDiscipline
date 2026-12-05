@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.4 |
+| **Version** | 0.6 |
 | **Date** | 2026-12-05 |
-| **Status** | Baselined 2026-12-05. v1.0.1: 23 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.1.0: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -25,6 +25,7 @@
 | **U2** | Your rev-2 direction: HA app, lb, single user, dark + accent color |
 | **U3** | "Verify against the HA docs; track in a URS" |
 | **U4** | Answers to the open items: Pi, public repo, HA integration in v1, more programs, Volt default, all requirements approved |
+| **U6** | Plate math calculator for barbell and dumbbell; an equipment inventory with plate counts and other equipment; a "My equipment" filter on Exercises |
 | **U5** | Feedback from the first real install: easier back button, weekday labels on day grids, and buttons that stopped responding (programs, filters, Quick workout, Copy to edit) |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
@@ -176,6 +177,20 @@ These come from the official docs (`developers.home-assistant/docs/apps/*`) and 
 | Nutrition, body measurements beyond bodyweight, wearables | Not requested |
 | Locally built (on-device) images | The HA docs discourage them for distribution |
 
+
+## 13. Equipment and plate math
+
+Added in 0.5 (U6). Numbered after §12 so that existing section references stay valid.
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| EQ-01 | Settings › Equipment **shall** record the plates owned as a count per size (55, 45, 35, 25, 15, 10, 5, 2.5, 1.25 and 0.5 lb), the bars owned (barbell, EZ bar, trap bar, each with its weight), dumbbells (a fixed set as a range, and/or plate-loaded handles with their weight and their own plate counts), the kettlebells owned, and other equipment (machines, cable station, bands, landmine, bench, squat rack, pull-up bar, dip station, plyo box, back-extension/GHD, sled, jump rope, battle ropes, ab wheel). | M | U6 | Each item can be set and survives a restart. | M8 | Verified |
+| EQ-02 | A plate calculator **shall** show, for a target barbell weight and a chosen bar, the plates per side using only plates owned (two of a size make a pair). It **shall** show a picture of the loaded bar. When the target can't be made exactly, it **shall** offer the nearest loads below and above. | M | U6 | Owning 2 each of 45, 35, 25, 10, 5 and 2.5: 230 lb on a 45 lb bar is 45 · 35 · 10 · 2.5 per side. 232 lb offers 230 and 235. | M8 | Verified |
+| EQ-03 | The calculator **shall** also work for dumbbells, per dumbbell: the nearest dumbbell in a fixed set, or the plates per side of a loadable handle (a pair of handles shares the handle plates across four sides). | M | U6 | Fixed 5–50 by 5: 37 lb gives 35 or 40. Two 5 lb handles with 4 × 10 and 4 × 2.5: 30 lb is 10 · 2.5 per side. | M8 | Verified |
+| EQ-04 | The calculator **should** be reachable from the Exercises page, from Settings › Equipment, and from the plate breakdown during a workout (opening with that weight). | S | U6 | Each entry point opens the calculator. | M8 | Verified |
+| EQ-05 | Target rounding (PROG-05) and the workout plate breakdown (LOG-06) **shall** use the equipment owned: barbell and landmine targets are loads that can be made with the plates owned, and dumbbell and kettlebell targets are weights owned. | M | U6 | With only 2 × 45 and 2 × 25 plates, a 190 lb target becomes 185 (45 + 25 per side, nearest makeable). | M8 | Verified |
+| EQ-06 | The Exercises page **shall** have a "My equipment" filter that shows only exercises doable with the equipment owned, including accessories they need (a pull-up needs a pull-up bar, a bench press needs a bench). Bodyweight exercises with no accessory are always shown. | M | U6 | With no pull-up bar, Pull-up is hidden by the filter. With no barbell, Back Squat is hidden. | M8 | Verified |
+
 ---
 
 ## Decisions log
@@ -210,6 +225,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M5 | History | HIS-01, -02 · HA-09 |
 | M6 | Settings, theming, polish | TH-01, -03 |
 | M7 | HA integration | INT-01…03 |
+| M8 | Equipment and plate math | EQ-01…03, -05, -06 |
 
 ## Change log
 
@@ -219,3 +235,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.2 | 2026-12-05 | U4: all requirements Agreed. PRG-02 raised to Must with ≥ 14 programs. INT-* made Must. INT-01 publishes rest *end time* instead of a per-second countdown. Decisions D-08…D-11 recorded. |
 | 0.3 | 2026-12-05 | v1.0 implementation. Statuses moved to Implemented / Verified; no scope change. Evidence: `Discipline.Core.Tests` (50) and `Discipline.Web.Tests` (46: ingress base path and allowlist, seed coverage, every program through two full rotations, backup hook, exports); musl x64 image run behind a simulated ingress proxy (Blazor over WebSockets, start → log → reload-resume → finish, data kept across a restart, 83 MB idle); `linux-musl-arm64` publish. Items that need a real Home Assistant (install, store page, sensors, backup restore, rating) stay Implemented until checked there. |
 | 0.4 | 2026-12-05 | U5 (first use on a real HA install): with the HA integration on, the bridge and the page planned the same workout at once; planning created progression rows, two inserts collided, and the session silently stopped responding. Added NF-06 (concurrency, visible recoverable errors), GEN-09 (back button), GEN-10 (weekday labels). Fixed in 1.0.1. |
+| 0.5 | 2026-12-05 | U6: added §13 Equipment and plate math (EQ-01…06) and milestone M8. PROG-05 and LOG-06 now round and break down against the equipment owned (EQ-05). |
+| 0.6 | 2026-12-05 | v1.1.0 implements EQ-01…06; all Verified, no scope change. Evidence: `Discipline.Core.Tests` (EQ-02, -03, -05 acceptance examples, plate counts, kettlebells, landmine) and `Discipline.Web.Tests` `EquipmentTests` (inventory survives a restart, 1.0 settings carry over, rounding through settings, the "My equipment" filter, the calculator page). Browser run on desktop and phone: plate counts, accessories, kettlebells and handles saved and kept after a reload; calculator exact and nearest loads; filter hides Pull-up with no pull-up bar; calculator opened from Exercises, Settings and the workout plate row. |

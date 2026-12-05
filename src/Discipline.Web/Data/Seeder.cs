@@ -21,7 +21,7 @@ public static class Seeder
     };
 
     public sealed record ExerciseSeed(string Key, string Name, Muscle Primary, List<Muscle> Secondary,
-        Equipment Equipment, TrackingType Tracking, decimal Increment, bool Unilateral, string? Notes);
+        Equipment Equipment, TrackingType Tracking, decimal Increment, bool Unilateral, string? Notes, List<Gear>? Needs = null);
 
     public sealed record ProgramSeed(string Key, string Name, string Description, string Category, string Level,
         int DaysPerWeek, int? Weeks, int Minutes, string Schedule, string Progression, int Order, List<DaySeed> Days);
@@ -69,6 +69,7 @@ public static class Seeder
             e.Tracking = s.Tracking;
             e.DefaultIncrement = s.Increment;
             e.Unilateral = s.Unilateral;
+            e.Needs = (s.Needs ?? []).Aggregate(Gear.None, (all, g) => all | g);
             e.Notes = s.Notes ?? e.Notes;
         }
         await db.SaveChangesAsync(ct);

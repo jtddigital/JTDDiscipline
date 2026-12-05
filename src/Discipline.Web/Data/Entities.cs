@@ -15,6 +15,8 @@ public class Exercise
     public TrackingType Tracking { get; set; }
     public decimal DefaultIncrement { get; set; } = 5;
     public bool Unilateral { get; set; }
+    /// <summary>Accessories needed besides <see cref="Equipment"/> [EQ-06].</summary>
+    public Gear Needs { get; set; }
     public bool IsCustom { get; set; }
     public bool IsHidden { get; set; }
     public string? Notes { get; set; }

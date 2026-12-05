@@ -22,7 +22,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <BlazorDisableThrowNavigationException>true</BlazorDisableThrowNavigationException>
-    <Version>1.0.1</Version>
+    <Version>1.1.0</Version>
     <!-- No ICU: saves ~30 MB of image and memory on a Pi [HA-17]. en-US formatting comes from invariant data. -->
     <InvariantGlobalization>true</InvariantGlobalization>
     <PredefinedCulturesOnly>false</PredefinedCulturesOnly>

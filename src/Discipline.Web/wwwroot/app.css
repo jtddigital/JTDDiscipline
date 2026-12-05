@@ -530,3 +530,39 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 #blazor-error-ui[style*="block"] { display: flex !important; }
 .error-card { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
 .error-card svg { stroke: var(--red); }
+
+/* Equipment and plate calculator [EQ-01..04] */
+.plates-grid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); }
+.calc-wrap { display: flex; flex-direction: column; gap: 16px; max-width: 720px; }
+.calc-target .input { height: 52px; font-size: 20px; font-weight: 600; }
+.calc-target .input input { font-variant-numeric: tabular-nums; }
+.pm-big { width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); }
+.pm-big:active { background: var(--surface-3); }
+.calc-total b { font-size: 44px; font-weight: 700; letter-spacing: -.03em; }
+.calc-total small { color: var(--muted); font-size: 16px; margin-left: 4px; }
+.calc-side { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px; font-size: 15px; }
+.calc-side b { font-size: 20px; color: var(--accent); }
+.bar-dia { display: flex; align-items: center; height: 120px; padding: 0 4px; overflow-x: auto; scrollbar-width: none; }
+.bar-dia.db { height: 90px; }
+.bar-dia .sleeve { display: flex; align-items: center; gap: 2px; height: 100%; flex: 1 1 0; min-width: 40px; }
+.bar-dia .sleeve.l { justify-content: flex-end; background: linear-gradient(transparent 46%, #6b6f76 46%, #6b6f76 54%, transparent 54%); }
+.bar-dia .sleeve.r { background: linear-gradient(transparent 46%, #6b6f76 46%, #6b6f76 54%, transparent 54%); }
+.bar-dia .collar { width: 6px; height: 22%; background: #8a8f98; border-radius: 2px; flex: none; }
+.bar-dia .shaft { flex: 0 0 34%; height: 5%; min-height: 4px; background: #9aa0a8; }
+.bar-dia.db .shaft { flex-basis: 18%; height: 12%; }
+.plate { display: inline-block; border-radius: 3px; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); background: #8e8e93; }
+.plate.p55 { background: #e5484d; }
+.plate.p45 { background: #3e63dd; }
+.plate.p35 { background: #f5d90a; }
+.plate.p25 { background: #30a46c; }
+.plate.p15 { background: #ffb224; }
+.plate.p10 { background: #ededed; }
+.plate.p5 { background: #8e4ec6; }
+.plate.p2_5 { background: #e5484d; }
+.plate.p1_25 { background: #b5b5b5; }
+.plate.p0_5 { background: #6e6e73; }
+.plate-key { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--text-2); }
+.plate-key span { display: inline-flex; align-items: center; gap: 6px; font-variant-numeric: tabular-nums; }
+.plate-key .plate { width: 10px; height: 10px; border-radius: 3px; }
+.plate-row { font-size: 12.5px; margin: 12px 0 14px; align-items: center; text-decoration: none; border-radius: 8px; }
+.plate-row:hover { color: var(--text-2); }

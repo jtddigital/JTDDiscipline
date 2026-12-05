@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0
+
+- **Plate calculator** for barbells and dumbbells: enter a weight to see what goes on each side, with a picture of the loaded bar. If your plates can't make that exact weight, it offers the nearest weights above and below. Open it from Exercises, from Settings, from the sidebar, or by tapping the plate line during a workout.
+- **Settings › Equipment** (formerly "Units & plates"): how many of each plate you own, your bars (barbell, EZ bar, trap bar), dumbbells (a fixed set and/or loadable handles with their own plates), kettlebells, machines, cables, bands, landmine and accessories such as a bench, rack or pull-up bar. Your 1.0 bar and plate settings carry over.
+- Programs now round target weights to loads your plates can actually make, and to dumbbells and kettlebells you own.
+- **My equipment** filter on Exercises shows only what you can do with what you have.
+
 ## 1.0.1
 
 - **Fixed:** with the Home Assistant integration on, buttons could stop responding (Use this program, Quick workout, Copy to edit, filters). The sensor publisher and the page both prepared the next workout at once and collided in the database, which ended the session silently.

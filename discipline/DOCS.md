@@ -15,7 +15,7 @@ On a phone, use the Home Assistant Companion app. The screen stays awake during 
 Everything is set in the app's own **Settings** page, not on this app's Configuration tab:
 
 - **Appearance:** accent color, glow, chart colors, big numbers, haptics.
-- **Units & plates:** your bar weight and the plates you own. Used for plate math and the smallest weight jump.
+- **Equipment:** how many of each plate you own, your bars, dumbbells, kettlebells and other gear. Target weights round to what you can actually load. The **Plate calculator** shows what to put on each side, and the **My equipment** filter on Exercises hides what you can't do.
 - **Rest timer:** auto-start and a haptic alert when rest is over.
 - **Home Assistant:** turn sensors and events on or off.
 - **Data & export:** export every set as CSV, or download the database.

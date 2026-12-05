@@ -57,35 +57,121 @@
                 </section>
                 break;
 
-            case "plates":
-                var loading = Settings.Loading;
+            case "equipment":
+                var inv = Settings.Inventory;
+                var loading = inv.ToLoading();
                 <section class="card col gap16">
-                    <div>
-                        <div style="font-weight:650;font-size:17px">Barbell and plates</div>
-                        <div class="muted" style="margin-top:4px;font-size:13px">New targets round to weights you can actually load. Pounds only.</div>
+                    <div class="row between start gap12 wrap-row">
+                        <div>
+                            <div style="font-weight:650;font-size:17px">Barbell and plates</div>
+                            <div class="muted" style="margin-top:4px;font-size:13px">Count every plate you own (a pair of 45s is 2). Targets round to loads you can actually make.</div>
+                        </div>
+                        <a class="btn sm" href="plates"><Icon Name="calc" Class="sm" />Plate calculator</a>
                     </div>
+                    <Opt Title="Barbell" Detail="A straight bar" Value="inv.Barbell" Changed="v => Save(i => i with { Barbell = v })" />
                     <div class="steps">
-                        <Stepper Label="Bar weight" Value="loading.BarWeightLb" Step="5" Min="5" Max="100" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.BarWeight, v)" />
+                        <Stepper Label="Bar weight" Value="inv.BarLb" Step="5" Min="5" Max="100" Unit="lb" ValueChanged="v => Save(i => i with { BarLb = v })" />
                     </div>
                     <div class="field">
-                        <span>Plates you own (pairs)</span>
-                        <div class="row gap6 wrap-row">
-                            @foreach (var plate in AllPlates)
+                        <span>Plates owned</span>
+                        <div class="steps plates-grid">
+                            @foreach (var size in LoadingProfile.PlateSizes)
                             {
-                                var on = loading.PlatesLb.Contains(plate);
-                                <button class="chip @(on ? "on" : "")" @onclick="() => TogglePlate(plate)">@Format.Lb(plate)</button>
+                                var size1 = size;
+                                <Stepper Label="@($"{Format.Lb(size)} lb")" Value="inv.Plates.GetValueOrDefault(size)" Step="1" Min="0" Max="40"
+                                         ValueChanged="v => Save(i => i with { Plates = With(i.Plates, size1, (int)v) })" />
                             }
                         </div>
-                        <span class="muted small">Smallest jump on a barbell: @Format.Lb(loading.SmallestPlate * 2) lb</span>
+                        <span class="muted small" data-test="bar-summary">@BarSummary(inv, loading)</span>
                     </div>
                 </section>
                 <section class="card col gap16">
-                    <div style="font-weight:650;font-size:17px">Other equipment steps</div>
+                    <div style="font-weight:650;font-size:17px">Other bars</div>
+                    <Opt Title="EZ bar" Detail="Used for EZ-bar curls" Value="inv.Gear.HasFlag(Gear.EzBar)" Changed="v => SetGear(Gear.EzBar, v)" />
+                    <Opt Title="Trap bar" Detail="Used for trap-bar deadlifts" Value="inv.Gear.HasFlag(Gear.TrapBar)" Changed="v => SetGear(Gear.TrapBar, v)" />
                     <div class="steps">
-                        <Stepper Label="Dumbbells" Value="loading.DumbbellStepLb" Step="2.5m" Min="1" Max="20" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.DumbbellStep, v)" />
-                        <Stepper Label="Machines" Value="loading.MachineStepLb" Step="2.5m" Min="1" Max="25" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.MachineStep, v)" />
-                        <Stepper Label="Cables" Value="loading.CableStepLb" Step="2.5m" Min="1" Max="25" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CableStep, v)" />
-                        <Stepper Label="Kettlebells" Value="loading.KettlebellStepLb" Step="2.5m" Min="1" Max="20" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.KettlebellStep, v)" />
+                        <Stepper Label="EZ bar weight" Value="inv.EzBarLb" Step="5" Min="5" Max="100" Unit="lb" ValueChanged="v => Save(i => i with { EzBarLb = v })" />
+                        <Stepper Label="Trap bar weight" Value="inv.TrapBarLb" Step="5" Min="5" Max="100" Unit="lb" ValueChanged="v => Save(i => i with { TrapBarLb = v })" />
+                    </div>
+                </section>
+                <section class="card col gap16">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Dumbbells</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">A fixed set, loadable handles, or both. Per dumbbell.</div>
+                    </div>
+                    <Opt Title="Fixed set" Detail="Solid dumbbells in a range" Value="inv.Dumbbells.Fixed" Changed="v => SaveDb(d => d with { Fixed = v })" />
+                    @if (inv.Dumbbells.Fixed)
+                    {
+                        <div class="steps">
+                            <Stepper Label="Lightest" Value="inv.Dumbbells.MinLb" Step="inv.Dumbbells.StepLb" Min="1" Max="inv.Dumbbells.MaxLb" Unit="lb" ValueChanged="v => SaveDb(d => d with { MinLb = v })" />
+                            <Stepper Label="Heaviest" Value="inv.Dumbbells.MaxLb" Step="inv.Dumbbells.StepLb" Min="inv.Dumbbells.MinLb" Max="250" Unit="lb" ValueChanged="v => SaveDb(d => d with { MaxLb = v })" />
+                            <Stepper Label="Jump" Value="inv.Dumbbells.StepLb" Step="2.5m" Min="2.5m" Max="25" Unit="lb" ValueChanged="v => SaveDb(d => d with { StepLb = v })" />
+                        </div>
+                    }
+                    <Opt Title="Loadable handles" Detail="Plate-loaded dumbbell handles with their own plates" Value="inv.Dumbbells.HandleLb is not null"
+                         Changed="v => SaveDb(d => d with { HandleLb = v ? (d.HandleLb ?? 5) : null, HandlePlates = v && d.HandlePlates.Count == 0 ? DefaultHandlePlates : d.HandlePlates })" />
+                    @if (inv.Dumbbells.HandleLb is { } handleLb)
+                    {
+                        <div class="steps">
+                            <Stepper Label="Handle weight" Value="handleLb" Step="0.5m" Min="1" Max="50" Unit="lb" ValueChanged="v => SaveDb(d => d with { HandleLb = v })" />
+                            <Stepper Label="Handles" Value="inv.Dumbbells.Handles" Step="1" Min="1" Max="4" ValueChanged="v => SaveDb(d => d with { Handles = (int)v })" />
+                        </div>
+                        <div class="field">
+                            <span>Handle plates owned (all handles together)</span>
+                            <div class="steps plates-grid">
+                                @foreach (var size in HandlePlateSizes)
+                                {
+                                    var size1 = size;
+                                    <Stepper Label="@($"{Format.Lb(size)} lb")" Value="inv.Dumbbells.HandlePlates.GetValueOrDefault(size)" Step="1" Min="0" Max="40"
+                                             ValueChanged="v => SaveDb(d => d with { HandlePlates = With(d.HandlePlates, size1, (int)v) })" />
+                                }
+                            </div>
+                        </div>
+                    }
+                    <span class="muted small">@DumbbellSummary(inv)</span>
+                </section>
+                <section class="card col gap16">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Kettlebells</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">The weights you own, separated by commas. Leave empty if you have none.</div>
+                    </div>
+                    <label class="field">
+                        <span>Kettlebells (lb)</span>
+                        <div class="input"><input value="@string.Join(", ", inv.Kettlebells.Select(Format.Lb))" placeholder="e.g. 18, 26, 35, 53" inputmode="decimal"
+                               @onchange="e => SetKettlebells(e.Value?.ToString())" aria-label="Kettlebells owned" /></div>
+                    </label>
+                </section>
+                <section class="card col gap16">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Other equipment</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">Drives the "My equipment" filter on Exercises.</div>
+                    </div>
+                    <div>
+                        <Opt Title="Machines" Detail="Leg press, pec deck, Smith machine, cardio machines" Value="inv.Machines" Changed="v => Save(i => i with { Machines = v })" />
+                        <Opt Title="Cable station" Detail="Pulldowns, cable rows, pushdowns" Value="inv.Cable" Changed="v => Save(i => i with { Cable = v })" />
+                        <Opt Title="Resistance bands" Value="inv.Bands" Changed="v => Save(i => i with { Bands = v })" />
+                        <Opt Title="Landmine" Detail="Uses your plates on one sleeve" Value="inv.Landmine" Changed="v => Save(i => i with { Landmine = v })" />
+                    </div>
+                    <div class="field">
+                        <span>Accessories</span>
+                        <div class="row gap6 wrap-row">
+                            @foreach (var g in GearInfo.Toggles)
+                            {
+                                var on = inv.Gear.HasFlag(g);
+                                <button class="chip @(on ? "on" : "")" aria-pressed="@(on ? "true" : "false")" @onclick="() => SetGear(g, !on)">@g.Label()</button>
+                            }
+                        </div>
+                    </div>
+                </section>
+                <section class="card col gap16">
+                    <div style="font-weight:650;font-size:17px">Weight steps</div>
+                    <div class="steps">
+                        <Stepper Label="Machines" Value="inv.MachineStepLb" Step="2.5m" Min="1" Max="25" Unit="lb" ValueChanged="v => Save(i => i with { MachineStepLb = v })" />
+                        <Stepper Label="Cables" Value="inv.CableStepLb" Step="2.5m" Min="1" Max="25" Unit="lb" ValueChanged="v => Save(i => i with { CableStepLb = v })" />
+                        @if (inv.Kettlebells.Count == 0)
+                        {
+                            <Stepper Label="Kettlebells" Value="inv.KettlebellStepLb" Step="2.5m" Min="1" Max="20" Unit="lb" ValueChanged="v => Save(i => i with { KettlebellStepLb = v })" />
+                        }
                     </div>
                 </section>
                 break;
@@ -177,13 +263,14 @@
     private static readonly (string Key, string Icon, string Text)[] Sections =
     [
         ("appearance", "sparkle", "Appearance"),
-        ("plates", "dumbbell", "Units & plates"),
+        ("equipment", "dumbbell", "Equipment"),
         ("rest", "timer", "Rest timer"),
         ("ha", "home", "Home Assistant"),
         ("data", "note", "Data & export"),
     ];
 
-    private static readonly decimal[] AllPlates = [55, 45, 35, 25, 15, 10, 5, 2.5m, 1.25m, 0.5m];
+    private static readonly decimal[] HandlePlateSizes = [25, 15, 10, 5, 2.5m, 1.25m];
+    private static readonly IReadOnlyDictionary<decimal, int> DefaultHandlePlates = new Dictionary<decimal, int> { [10] = 4, [5] = 4, [2.5m] = 4 };
 
     private static readonly (string, string)[] Entities =
     [
@@ -212,7 +299,8 @@
     private bool _hexError;
     private int _sessions, _prs;
 
-    private string Section => Sections.Any(s => s.Key == S) ? S! : "appearance";
+    // "plates" was the 1.0 name of the equipment section.
+    private string Section => S == "plates" ? "equipment" : Sections.Any(s => s.Key == S) ? S! : "appearance";
     private Theme.Preset? Preset => Theme.Presets.FirstOrDefault(p => p.Hex.Equals(Settings.Accent, StringComparison.OrdinalIgnoreCase));
 
     protected override async Task OnParametersSetAsync()
@@ -231,13 +319,38 @@
         if (hex is not null) await Settings.SetAsync(SettingsService.Keys.Accent, hex);
     }
 
-    private Task TogglePlate(decimal plate)
+    // Equipment [EQ-01]: every change saves the whole inventory.
+    private Task Save(Func<Inventory, Inventory> change) => Settings.SetInventoryAsync(change(Settings.Inventory));
+    private Task SaveDb(Func<DumbbellSet, DumbbellSet> change) => Save(i => i with { Dumbbells = change(i.Dumbbells) });
+    private Task SetGear(Gear g, bool on) => Save(i => i with { Gear = on ? i.Gear | g : i.Gear & ~g });
+
+    private static IReadOnlyDictionary<decimal, int> With(IReadOnlyDictionary<decimal, int> counts, decimal size, int count)
     {
-        var plates = Settings.Loading.PlatesLb.ToList();
-        if (!plates.Remove(plate)) plates.Add(plate);
-        if (plates.Count == 0) return Task.CompletedTask;
-        return Settings.SetAsync(SettingsService.Keys.Plates,
-            string.Join(',', plates.OrderByDescending(p => p).Select(p => p.ToString(CultureInfo.InvariantCulture))));
+        var copy = counts.Where(p => p.Key != size && p.Value > 0).ToDictionary(p => p.Key, p => p.Value);
+        if (count > 0) copy[size] = count;
+        return copy;
+    }
+
+    private Task SetKettlebells(string? text)
+    {
+        var bells = (text ?? "").Split([',', ' ', ';'], StringSplitOptions.RemoveEmptyEntries)
+            .Select(t => decimal.TryParse(t, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : 0)
+            .Where(d => d > 0 && d <= 300).Distinct().Order().ToList();
+        return Save(i => i with { Kettlebells = bells });
+    }
+
+    private static string BarSummary(Inventory inv, LoadingProfile l)
+    {
+        var plates = l.PlatesLb;
+        if (plates.Count == 0) return "No pairs yet, so only the empty bar.";
+        var max = l.Barbell(inv.BarLb).MaxLb;
+        return $"Most on the bar: {Format.Lb(max)} lb · smallest jump {Format.Lb(plates.Min() * 2)} lb";
+    }
+
+    private static string DumbbellSummary(Inventory inv)
+    {
+        var w = inv.Dumbbells.Weights();
+        return w.Count == 0 ? "No dumbbells." : $"{w.Count} weights per dumbbell, {Format.Lb(w[0])}–{Format.Lb(w[^1])} lb.";
     }
 
     private async Task SetHaAsync(bool on)

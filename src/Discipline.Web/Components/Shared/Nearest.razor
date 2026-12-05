@@ -1,0 +1,12 @@
+@* The closest makeable loads either side of a target, as buttons [EQ-02, EQ-03]. *@
+<div class="row gap10 wrap-row">
+    @if (Below is { } b) { <button class="btn" @onclick="() => Pick.InvokeAsync(b)"><Icon Name="down" Class="sm" />@Format.Lb(b) lb</button> }
+    @if (Above is { } a) { <button class="btn" @onclick="() => Pick.InvokeAsync(a)"><Icon Name="arrowup" Class="sm" />@Format.Lb(a) lb</button> }
+    @if (Below is null && Above is null) { <span class="muted">Nothing you own comes close.</span> }
+</div>
+
+@code {
+    [Parameter] public decimal? Below { get; set; }
+    [Parameter] public decimal? Above { get; set; }
+    [Parameter] public EventCallback<decimal> Pick { get; set; }
+}

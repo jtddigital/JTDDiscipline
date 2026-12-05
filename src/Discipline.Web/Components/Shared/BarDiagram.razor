@@ -1,0 +1,34 @@
+@* A loaded bar (or dumbbell handle) seen from the front, plates mirrored on both sides [EQ-02]. *@
+<div class="bar-dia @(Dumbbell ? "db" : "")" role="img" aria-label="@Describe()">
+    <div class="sleeve l">
+        @foreach (var p in PerSide.Reverse()) { <i class="plate p@(Key(p))" style="@Style(p)" title="@Format.Lb(p) lb"></i> }
+    </div>
+    <div class="collar"></div><div class="shaft"></div><div class="collar"></div>
+    <div class="sleeve r">
+        @foreach (var p in PerSide) { <i class="plate p@(Key(p))" style="@Style(p)" title="@Format.Lb(p) lb"></i> }
+    </div>
+</div>
+<div class="plate-key">
+    @foreach (var p in PerSide.Distinct())
+    {
+        <span><i class="plate p@(Key(p))"></i>@Format.Lb(p) × @PerSide.Count(x => x == p)</span>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<decimal> PerSide { get; set; } = [];
+    [Parameter] public bool Dumbbell { get; set; }
+
+    private static string Key(decimal p) => p.ToString(System.Globalization.CultureInfo.InvariantCulture).Replace('.', '_');
+
+    // Bigger plates are taller and thicker; sizes are relative so it scales with the container.
+    private string Style(decimal p)
+    {
+        var max = Dumbbell ? 25m : 45m;
+        var h = Math.Clamp(28 + 72 * Math.Min(p, max) / max, 26, 100);
+        var w = Math.Clamp(4 + p / 3.2m, 5, 20);
+        return $"height:{h:0}%;width:{w:0}px";
+    }
+
+    private string Describe() => PerSide.Count == 0 ? "Empty" : "Each side: " + string.Join(", ", PerSide.Select(Format.Lb)) + " lb";
+}

@@ -2,6 +2,7 @@
 @inherits LiveComponent
 @inject ProgramService Programs
 @inject HistoryService History
+@inject SettingsService Settings
 
 <PageTitle>Exercises · Discipline</PageTitle>
 
@@ -11,6 +12,7 @@
         <div class="sub">@_all.Count(e => !e.IsHidden) in the library · search, filter and add your own</div>
     </div>
     <div class="row gap10">
+        <a class="btn" href="plates"><Icon Name="calc" /><span>Plate<span class="hide-mobile"> calculator</span></span></a>
         <a class="btn primary" href="exercises/new"><Icon Name="plus" /><span>New<span class="hide-mobile"> exercise</span></span></a>
     </div>
 </div>
@@ -38,6 +40,7 @@
             <option value="@t">@Ui.TrackingText(t)</option>
         }
     </select>
+    <button class="chip @(_owned ? "on" : "")" aria-pressed="@(_owned ? "true" : "false")" @onclick="() => _owned = !_owned" title="Only exercises you can do with the equipment in Settings"><Icon Name="dumbbell" Class="sm" />My equipment</button>
     <button class="chip @(_mine ? "on" : "")" @onclick="() => _mine = !_mine">Custom</button>
     <button class="chip @(_hidden ? "on" : "")" @onclick="() => _hidden = !_hidden"><Icon Name="eyeoff" Class="sm" />Hidden</button>
 </div>
@@ -76,7 +79,7 @@
     private string _q = "";
     private string? _group;
     private string _equipment = "", _tracking = "";
-    private bool _mine, _hidden;
+    private bool _mine, _hidden, _owned;
 
     protected override async Task OnInitializedAsync() => await LoadAsync();
 
@@ -91,11 +94,14 @@
         _best = (await History.GetAsync()).Best;
     }
 
-    /// <summary>Search by name, filter by muscle and equipment [EX-04]; hidden ones only on request [EX-05].</summary>
-    private IEnumerable<Exercise> Filtered =>
+    /// <summary>Search by name, filter by muscle and equipment [EX-04, EQ-06]; hidden ones only on request [EX-05].</summary>
+    private IEnumerable<Exercise> Filtered => Filter(Settings.Inventory);
+
+    private IEnumerable<Exercise> Filter(Inventory inv) =>
         Workout.Search(_all.Where(e => e.IsHidden == _hidden), _q, null)
             .Where(e => _group is null || Builder.MuscleGroups[_group].Contains(e.PrimaryMuscle))
             .Where(e => _equipment == "" || e.Equipment.ToString() == _equipment)
             .Where(e => _tracking == "" || e.Tracking.ToString() == _tracking)
-            .Where(e => !_mine || e.IsCustom);
+            .Where(e => !_mine || e.IsCustom)
+            .Where(e => !_owned || inv.CanDo(e.Equipment, e.Needs));
 }

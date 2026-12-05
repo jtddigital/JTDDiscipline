@@ -65,11 +65,19 @@ else
                 <button class="ico-tile" style="width:44px;height:44px" aria-label="Exercise options" @onclick="() => _sheet = Sheet.Menu"><Icon Name="more" /></button>
             </div>
 
-            @if (Plates is { } plates)
+            @if (PlateRow is { } row)
             {
-                <div class="row gap6 muted wrap-row" style="font-size:12.5px;margin:12px 0 14px">
-                    <Icon Name="dumbbell" Class="sm" />Per side: <span class="t2 num" style="font-weight:600">@(plates.Count == 0 ? "empty bar" : string.Join(" · ", plates.Select(Format.Lb)))</span><span>on a @Format.Lb(Settings.Loading.BarWeightLb) lb bar</span>
-                </div>
+                <a class="plate-row row gap6 muted wrap-row" href="@row.Href" title="Open the plate calculator">
+                    <Icon Name="dumbbell" Class="sm" />@if (row.PerSide is { } plates)
+                    {
+                        <span>Per side:</span><span class="t2 num" style="font-weight:600">@(plates.Count == 0 ? $"empty {row.What}" : string.Join(" · ", plates.Select(Format.Lb)))</span><span>on a @Format.Lb(row.BaseLb) lb @row.What</span>
+                    }
+                    else
+                    {
+                        <span style="color:var(--amber)">Can't load @Format.Lb(_w!.Value) lb with your plates</span>
+                    }
+                    <Icon Name="calc" Class="sm" />
+                </a>
             }
             else
             {
@@ -409,13 +417,31 @@ else
     private static bool Missed(SessionSet s) =>
         (s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts);
 
-    private IReadOnlyList<decimal>? Plates
+    private sealed record PlateInfo(IReadOnlyList<decimal>? PerSide, decimal BaseLb, string What, string Href);
+
+    /// <summary>Plates per side for the weight being entered, with a link to the calculator [LOG-06, EQ-04, EQ-05].</summary>
+    private PlateInfo? PlateRow
     {
         get
         {
             var ex = Current;
-            if (ex is null || ex.Exercise.Equipment != Equipment.Barbell || !HasWeight(ex) || EditingSet is null || _w is not > 0) return null;
-            return Settings.Loading.PlatesPerSide(_w.Value);
+            if (ex is null || !HasWeight(ex) || EditingSet is null || _w is not > 0) return null;
+            var inv = Settings.Inventory;
+            var loading = inv.ToLoading();
+            var w = _w.Value.ToString(CultureInfo.InvariantCulture);
+            if (ex.Exercise.Equipment == Equipment.Barbell || (ex.Exercise.Needs & (Gear.EzBar | Gear.TrapBar)) != 0)
+            {
+                var bar = inv.BarFor(ex.Exercise.Needs);
+                var r = loading.Barbell(_w.Value, bar);
+                return new(r.PerSide, bar, "bar", $"plates?target={w}&bar={bar.ToString(CultureInfo.InvariantCulture)}&from=workout");
+            }
+            if (ex.Exercise.Equipment == Equipment.Dumbbell && inv.Dumbbells.HandleLb is { } handle)
+            {
+                var d = loading.Dumbbell(_w.Value);
+                if (d.IsFixed || d.HandlePerSide is null) return null;
+                return new(d.HandlePerSide, handle, "handle", $"plates?mode=dumbbell&target={w}&from=workout");
+            }
+            return null;
         }
     }
 

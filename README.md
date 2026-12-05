@@ -51,7 +51,8 @@ docker buildx build --platform linux/arm64 -t discipline:dev .
 ## Release
 
 1. Bump `version` in `discipline/config.yaml` and add a `discipline/CHANGELOG.md` entry.
-2. Publish a GitHub release whose tag equals that version (e.g. `1.0.1`). The **Build app** workflow builds, signs and pushes both arches and the multi-arch manifest to GHCR.
+2. Publish a GitHub release whose tag equals that version (e.g. `1.1.0`). The **Build app** workflow builds, signs and pushes both arches and the multi-arch manifest to GHCR.
+   Alternatively, run **Build app** by hand (Actions → Build app → Run workflow) with **publish** ticked.
 3. Home Assistant offers the update.
 
 ## Mockups and icons

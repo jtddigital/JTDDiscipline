@@ -1,0 +1,166 @@
+@page "/plates"
+@inherits LiveComponent
+@inject SettingsService Settings
+
+@* Plate calculator for barbells and loadable dumbbells, using only the plates owned [EQ-02, EQ-03, EQ-04]. *@
+
+<PageTitle>Plate calculator · Discipline</PageTitle>
+
+@if (From == "workout")
+{
+    <Back Href="workout" Label="Workout" />
+}
+<div class="head">
+    <div>
+        <h1>Plate calculator</h1>
+        <div class="sub">What to load, using only the plates you own</div>
+    </div>
+    <div class="seg" role="tablist" aria-label="Calculator">
+        <button role="tab" class="@(_dumbbell ? "" : "on")" aria-selected="@(!_dumbbell ? "true" : "false")" @onclick="() => SetMode(false)">Barbell</button>
+        <button role="tab" class="@(_dumbbell ? "on" : "")" aria-selected="@(_dumbbell ? "true" : "false")" @onclick="() => SetMode(true)">Dumbbell</button>
+    </div>
+</div>
+
+@{ var inv = Settings.Inventory; var loading = inv.ToLoading(); }
+
+<div class="calc-wrap">
+    <section class="card col gap16">
+        @if (!_dumbbell)
+        {
+            var bars = Bars(inv);
+            <div class="field">
+                <span>Bar</span>
+                <div class="row gap6 wrap-row">
+                    @foreach (var (name, lb) in bars)
+                    {
+                        <button class="chip @(_bar == lb ? "on" : "")" aria-pressed="@(_bar == lb ? "true" : "false")" @onclick="() => SetBar(lb)">@name · @Format.Lb(lb) lb</button>
+                    }
+                </div>
+            </div>
+        }
+        <div class="field">
+            <span>@(_dumbbell ? "Target per dumbbell" : "Target total")</span>
+            <div class="row gap10 calc-target">
+                <button class="pm-big" aria-label="Decrease target" @onclick="() => Nudge(-Step(loading))"><Icon Name="minus" /></button>
+                <label class="input grow"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Target weight"
+                                                  value="@Format.Lb(_target)" @onchange="e => SetTarget(e.Value?.ToString())" /><span class="muted">lb</span></label>
+                <button class="pm-big" aria-label="Increase target" @onclick="() => Nudge(Step(loading))"><Icon Name="plus" /></button>
+            </div>
+        </div>
+    </section>
+
+    @if (!_dumbbell)
+    {
+        var r = loading.Barbell(_target, _bar);
+        <section class="card col gap14 calc-result" aria-live="polite">
+            @if (loading.PlatesLb.Count == 0)
+            {
+                <div class="muted">You haven't entered any pairs of plates yet.</div>
+            }
+            @if (r.PerSide is { } perSide)
+            {
+                <div class="calc-total"><b class="num">@Format.Lb(r.TargetLb)</b><small>lb</small></div>
+                <BarDiagram PerSide="perSide" />
+                <div class="calc-side">
+                    @if (perSide.Count == 0) { <span>Empty bar</span> }
+                    else { <span class="muted">Per side</span><b class="num" data-test="per-side">@string.Join(" · ", perSide.Select(Format.Lb))</b> }
+                </div>
+            }
+            else
+            {
+                <div class="row gap10"><Icon Name="alert" /><div><b>Can't make @Format.Lb(_target) lb</b> <span class="muted">with your plates on a @Format.Lb(_bar) lb bar.</span></div></div>
+                <Nearest Below="r.BelowLb" Above="r.AboveLb" Pick="PickTarget" />
+            }
+            <div class="muted small">Most you can load: @Format.Lb(r.MaxLb) lb</div>
+        </section>
+    }
+    else
+    {
+        var d = loading.Dumbbell(_target);
+        <section class="card col gap14 calc-result" aria-live="polite">
+            @if (!inv.HasDumbbells)
+            {
+                <div class="muted">No dumbbells in your equipment yet.</div>
+            }
+            else if (d.IsFixed)
+            {
+                <div class="calc-total"><b class="num">@Format.Lb(_target)</b><small>lb</small></div>
+                <div class="calc-side"><Icon Name="check" Class="sm" /><span>Grab the @Format.Lb(_target) lb dumbbell@(inv.Dumbbells.Handles > 1 ? "s" : "") from your set.</span></div>
+            }
+            else if (d.HandlePerSide is { } perSide)
+            {
+                <div class="calc-total"><b class="num">@Format.Lb(_target)</b><small>lb each</small></div>
+                <BarDiagram PerSide="perSide" Dumbbell="true" />
+                <div class="calc-side">
+                    @if (perSide.Count == 0) { <span>Empty handle</span> }
+                    else { <span class="muted">Per side</span><b class="num" data-test="per-side">@string.Join(" · ", perSide.Select(Format.Lb))</b> }
+                    <span class="muted">on a @Format.Lb(inv.Dumbbells.HandleLb!.Value) lb handle</span>
+                </div>
+            }
+            else
+            {
+                <div class="row gap10"><Icon Name="alert" /><div><b>No @Format.Lb(_target) lb dumbbell</b> <span class="muted">in your set or from your handle plates.</span></div></div>
+                <Nearest Below="d.BelowLb" Above="d.AboveLb" Pick="PickTarget" />
+            }
+            @if (inv.HasDumbbells)
+            {
+                var all = inv.Dumbbells.Weights();
+                <div class="muted small">You can make @all.Count weights, @Format.Lb(all[0])–@Format.Lb(all[^1]) lb.</div>
+            }
+        </section>
+    }
+
+    <a class="link small" href="settings?s=equipment"><Icon Name="settings" Class="sm" /> Edit your plates and equipment</a>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "target")] public decimal? Target { get; set; }
+    [SupplyParameterFromQuery(Name = "bar")] public decimal? Bar { get; set; }
+    [SupplyParameterFromQuery(Name = "mode")] public string? Mode { get; set; }
+    [SupplyParameterFromQuery(Name = "from")] public string? From { get; set; }
+
+    private bool _dumbbell;
+    private decimal _target, _bar;
+    private (decimal?, decimal?, string?) _applied = (-1, -1, "?");
+
+    protected override void OnParametersSet()
+    {
+        // Each new link (e.g. from a workout) sets the calculator; typing afterwards is local.
+        if (_applied == (Target, Bar, Mode)) return;
+        _applied = (Target, Bar, Mode);
+        var inv = Settings.Inventory;
+        _dumbbell = Mode == "dumbbell";
+        _bar = Bar is > 0 ? Bar.Value : inv.BarLb;
+        _target = Target is > 0 ? Target.Value : _dumbbell ? 25 : 135;
+    }
+
+    protected override Task OnAppEventAsync(AppEvent e) => Task.CompletedTask; // plates changed elsewhere: re-render
+
+    private IReadOnlyList<(string Name, decimal Lb)> Bars(Inventory inv)
+    {
+        var bars = inv.Bars().ToList();
+        if (!bars.Any(b => b.Lb == _bar)) bars.Add(("Other", _bar));
+        return bars;
+    }
+
+    private void SetMode(bool dumbbell)
+    {
+        if (_dumbbell == dumbbell) return;
+        _dumbbell = dumbbell;
+        _target = dumbbell ? 25 : 135;
+    }
+
+    private void SetBar(decimal lb) => _bar = lb;
+
+    private decimal Step(LoadingProfile l) => _dumbbell ? l.Dumbbells.Step : l.StepFor(Equipment.Barbell);
+
+    private void Nudge(decimal delta) => _target = Math.Clamp(_target + delta, 0, 2000);
+
+    private void PickTarget(decimal v) => _target = v;
+
+    private void SetTarget(string? text)
+    {
+        if (decimal.TryParse(text, NumberStyles.Number, CultureInfo.InvariantCulture, out var v) && v >= 0)
+            _target = Math.Min(Math.Round(v, 2), 2000);
+    }
+}
