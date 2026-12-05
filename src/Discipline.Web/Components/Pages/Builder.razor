@@ -21,8 +21,8 @@ else
     var day = Day;
     <div class="head" style="margin-bottom:14px">
         <div style="min-width:0">
-            <div class="crumbs"><a href="programs">Programs</a><Icon Name="right" Class="sm" /><a href="programs/@_p.Id">@_p.Name</a>@if (day is not null) {<Icon Name="right" Class="sm" /><span class="t2">@day.Name</span>}</div>
-            <h1 style="margin-top:6px">@(day?.Name ?? "Program details")</h1>
+            <Back Href="@($"programs/{_p.Id}")" Label="@_p.Name" />
+            <h1>@(day?.Name ?? "Program details")</h1>
         </div>
         <div class="row gap10 wrap-row">
             @if (day is not null)
@@ -58,8 +58,8 @@ else
                 <div class="sched" style="max-width:420px">
                     @foreach (var (s, i) in Ui.Schedule(_p.Schedule).Select((s, i) => (s, i)))
                     {
-                        <button class="@(s.Length > 0 ? "w" : "")" style="height:44px;border-radius:10px;background:@(s.Length > 0 ? "var(--accent)" : "var(--surface-2)");color:@(s.Length > 0 ? "var(--accent-ink)" : "var(--muted)");font-weight:700"
-                                @onclick="() => ToggleDay(i)">@(new[] { "M", "T", "W", "T", "F", "S", "S" }[i])</button>
+                        <button class="@(s.Length > 0 ? "w" : "") wd-cell" style="height:44px;border-radius:10px;background:@(s.Length > 0 ? "var(--accent)" : "var(--surface-2)");color:@(s.Length > 0 ? "var(--accent-ink)" : "var(--muted)");font-weight:700"
+                                @onclick="() => ToggleDay(i)" aria-label="@Ui.Weekdays[i]: @(s.Length > 0 ? "training day" : "rest day")" aria-pressed="@(s.Length > 0)"><i class="wd">@Ui.Weekdays[i]</i>@(s.Length > 0 ? s.ToUpperInvariant() : "")</button>
                     }
                 </div>
             </div>

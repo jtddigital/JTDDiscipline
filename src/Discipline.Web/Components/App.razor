@@ -22,6 +22,11 @@
 <body>
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
+    @* Shown by Blazor if the live connection fails for good, so the app never sits there silently dead [NF-02]. *@
+    <div id="blazor-error-ui" role="alert" data-nosnippet>
+        <span>Something went wrong. Your data is safe.</span>
+        <button class="btn primary sm" onclick="location.reload()">Reload</button>
+    </div>
     <script src="@Assets["js/app.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>

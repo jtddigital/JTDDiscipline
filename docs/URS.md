@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.3 |
+| **Version** | 0.4 |
 | **Date** | 2026-12-05 |
-| **Status** | Baselined 2026-12-05. v1.0 built: 23 Verified, 49 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.0.1: 23 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -25,6 +25,7 @@
 | **U2** | Your rev-2 direction: HA app, lb, single user, dark + accent color |
 | **U3** | "Verify against the HA docs; track in a URS" |
 | **U4** | Answers to the open items: Pi, public repo, HA integration in v1, more programs, Volt default, all requirements approved |
+| **U5** | Feedback from the first real install: easier back button, weekday labels on day grids, and buttons that stopped responding (programs, filters, Quick workout, Copy to edit) |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -43,6 +44,8 @@
 | GEN-06 | The application **shall** support a single user. There are no in-app accounts or logins. | M | U2 | No user or profile tables. No login screen. | M0 | Verified |
 | GEN-07 | All weights **shall** be in pounds (lb). Weights are stored as decimal lb. | M | U2 | No kg anywhere in the UI. A 2.5 lb increment round-trips exactly. | M1 | Implemented |
 | GEN-08 | The UI **shall** use a dark theme only. | M | U2 | There is no light-mode toggle. All screens render dark. | M0 | Verified |
+| GEN-09 | Every drill-down page (program, program builder, exercise, session) **shall** have a large back button at the top, because inside HA there is no browser back button. | M | U5 | Each of these pages shows a ≥ 40 px back control that returns to its parent list. | M6 | Implemented |
+| GEN-10 | Every day-of-week grid **shall** label its days M, T, W, Th, F, Sa, Su: in the top-left corner of each cell, or beside each row where the cells are too small for text (history heatmap). | M | U5 | Today's week strip, program schedules, the builder schedule and the heatmap all show the labels. | M6 | Implemented |
 
 ## 2. Exercise database
 
@@ -160,6 +163,7 @@ These come from the official docs (`developers.home-assistant/docs/apps/*`) and 
 | NF-03 | Tap targets **should** be at least 44 px, and body text contrast **should** meet WCAG AA. | S | D | Spot-checked on each screen. | all | Implemented |
 | NF-04 | Database migrations **shall** apply automatically at startup without data loss. | M | D | Updating from v1.0 to v1.1 keeps all history. | M0+ | Implemented |
 | NF-05 | Updates **shall** arrive through HA's normal "Update" flow, with changelog notes. | M | HA | Bumping the version makes HA offer the update. | M0 | Implemented |
+| NF-06 | Concurrent use (several devices plus the HA bridge) **shall** never end a user's session. Reading or planning **shall not** write. A failing page **shall** show a recoverable error instead of going silently unresponsive. | M | U5 | 24 concurrent plans right after activating a program, and two simultaneous Finish taps, cause no error. A forced page error shows "Something went wrong" with Try again. | M3 | Implemented |
 
 ## 12. Out of scope for v1
 
@@ -214,3 +218,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.1 | 2026-12-05 | First draft, from U1–U3 and the design review of the official HA docs (PROPOSAL §7). |
 | 0.2 | 2026-12-05 | U4: all requirements Agreed. PRG-02 raised to Must with ≥ 14 programs. INT-* made Must. INT-01 publishes rest *end time* instead of a per-second countdown. Decisions D-08…D-11 recorded. |
 | 0.3 | 2026-12-05 | v1.0 implementation. Statuses moved to Implemented / Verified; no scope change. Evidence: `Discipline.Core.Tests` (50) and `Discipline.Web.Tests` (46: ingress base path and allowlist, seed coverage, every program through two full rotations, backup hook, exports); musl x64 image run behind a simulated ingress proxy (Blazor over WebSockets, start → log → reload-resume → finish, data kept across a restart, 83 MB idle); `linux-musl-arm64` publish. Items that need a real Home Assistant (install, store page, sensors, backup restore, rating) stay Implemented until checked there. |
+| 0.4 | 2026-12-05 | U5 (first use on a real HA install): with the HA integration on, the bridge and the page planned the same workout at once; planning created progression rows, two inserts collided, and the session silently stopped responding. Added NF-06 (concurrency, visible recoverable errors), GEN-09 (back button), GEN-10 (weekday labels). Fixed in 1.0.1. |

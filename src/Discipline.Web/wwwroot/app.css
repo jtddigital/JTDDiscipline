@@ -181,6 +181,10 @@ html:not(.no-glow) .main::before {
 .head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 24px; position: relative; flex-wrap: wrap; }
 .head h1 { font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
 .head .sub { color: var(--muted); margin-top: 4px; font-size: 14px; }
+.back { display: inline-flex; align-items: center; gap: 4px; height: 40px; max-width: 100%; padding: 0 14px 0 8px; margin: 0 0 10px -4px;
+  border-radius: 12px; background: var(--surface-2); color: var(--text-2); font-weight: 600; font-size: 14px; }
+.back:hover { background: var(--surface-3); color: var(--text); }
+.back svg { flex: none; width: 20px; height: 20px; stroke-width: 2.4; }
 .crumbs { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 13px; flex-wrap: wrap; }
 .crumbs a:hover { color: var(--text-2); }
 
@@ -214,7 +218,7 @@ html:not(.no-glow) .main::before {
 
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
 .day { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-.day .b { width: 36px; height: 36px; border-radius: 11px; background: var(--surface-2); display: grid; place-items: center; border: 1px solid var(--line); }
+.day .b { position: relative; width: 36px; height: 36px; border-radius: 11px; background: var(--surface-2); display: grid; place-items: center; border: 1px solid var(--line); }
 .day .b.done { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .day .b.done svg { stroke-width: 2.6; }
 .day .b.today { border: 2px solid var(--accent); background: transparent; color: var(--accent); }
@@ -252,7 +256,7 @@ a.list-row:hover .row-title { color: var(--accent); }
 .prog h3 { font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
 .prog p { color: var(--muted); font-size: 13px; line-height: 1.45; min-height: 38px; }
 .sched { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
-.sched i { height: 26px; border-radius: 7px; background: var(--surface-2); display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); }
+.sched i { position: relative; height: 30px; border-radius: 7px; background: var(--surface-2); display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); }
 .sched i.w { background: var(--surface-3); color: var(--text); }
 .prog.active { border-color: var(--accent-line); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 6%, transparent), var(--surface) 60%); }
 .prog.active .sched i.w { background: var(--accent); color: var(--accent-ink); }
@@ -378,6 +382,16 @@ html.big-numbers .set .v { font-size: 22px; }
 .heat i.l2 { background: color-mix(in srgb, var(--accent) 65%, transparent); }
 .heat i.l3 { background: var(--accent); }
 .heat i.f { background: transparent; }
+/* Weekday labels on every day grid: a small mark in each cell's top-left corner. */
+.wd { position: absolute; top: 3px; left: 4px; font-size: 8.5px; line-height: 1; font-weight: 700; font-style: normal; letter-spacing: .02em;
+  color: currentColor; opacity: .6; pointer-events: none; }
+.day .b .wd { color: var(--muted); opacity: .9; }
+.day .b.done .wd { color: var(--accent-ink); opacity: .65; }
+.day .b.today .wd { color: var(--accent); }
+.wd-cell { position: relative; }
+.wd-cell .wd { top: 5px; left: 6px; font-size: 10px; }
+.heat-days { display: grid; grid-template-rows: repeat(7, 13px); gap: 4px; flex: none; }
+.heat-days i { font-style: normal; font-size: 9px; line-height: 13px; font-weight: 600; color: var(--muted); }
 .heat-scroll { overflow-x: auto; scrollbar-width: none; direction: rtl; }
 .heat-scroll > * { direction: ltr; }
 .sess { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -489,6 +503,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .s .c { width: 36px; height: 36px; }
   .stat .v { font-size: 24px; }
   .week { gap: 4px; }
+  .back { height: 44px; padding-right: 16px; font-size: 15px; }
   .day .b { width: 38px; height: 38px; }
   .lib-grid { grid-template-columns: minmax(0, 1fr); }
   .pgrid { grid-template-columns: minmax(0, 1fr); }
@@ -507,3 +522,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+
+/* ── Failure states [NF-02] ── */
+#blazor-error-ui { display: none; position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 1000;
+  align-items: center; gap: 14px; padding: 10px 10px 10px 16px; border-radius: 14px; background: var(--surface-3); border: 1px solid var(--line);
+  box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 14px; max-width: calc(100vw - 24px); }
+#blazor-error-ui[style*="block"] { display: flex !important; }
+.error-card { border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.error-card svg { stroke: var(--red); }

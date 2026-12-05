@@ -12,8 +12,8 @@
     var editable = _isNew || _e.IsCustom;
     <div class="head">
         <div style="min-width:0">
-            <div class="crumbs"><a href="exercises">Exercises</a><Icon Name="right" Class="sm" /><span class="t2">@(_isNew ? "New" : _e.Name)</span></div>
-            <h1 style="margin-top:6px">@(_isNew ? "New exercise" : _e.Name)</h1>
+            <Back Href="exercises" Label="Exercises" />
+            <h1>@(_isNew ? "New exercise" : _e.Name)</h1>
             @if (!_isNew) { <div class="sub">@_e.Subtitle · @Ui.TrackingText(_e.Tracking)@(_e.IsCustom ? " · custom" : "")</div> }
         </div>
         <div class="row gap10">

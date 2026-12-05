@@ -1,0 +1,7 @@
+@* Large, thumb-sized back button for drill-down pages; inside HA there is no browser back button. *@
+<a class="back" href="@Href" aria-label="Back to @Label"><Icon Name="left" /><span class="ellipsis">@Label</span></a>
+
+@code {
+    [Parameter, EditorRequired] public string Href { get; set; } = "";
+    [Parameter, EditorRequired] public string Label { get; set; } = "";
+}

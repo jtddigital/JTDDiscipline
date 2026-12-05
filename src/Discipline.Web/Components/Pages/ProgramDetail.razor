@@ -12,8 +12,8 @@
     var isActive = _p.Id == Settings.ActiveProgramId;
     <div class="head">
         <div style="min-width:0">
-            <div class="crumbs"><a href="programs">Programs</a><Icon Name="right" Class="sm" /><span class="t2">@_p.Name</span></div>
-            <h1 style="margin-top:6px">@_p.Name</h1>
+            <Back Href="programs" Label="Programs" />
+            <h1>@_p.Name</h1>
             <div class="sub" style="max-width:640px">@_p.Description</div>
         </div>
         <div class="row gap10 wrap-row">
@@ -76,7 +76,7 @@
         <div class="col gap20">
             <section class="card">
                 <div class="row between"><span class="tag @Ui.CategoryTag(_p.Category)">@_p.Category.ToUpperInvariant()</span><span class="muted small">@_p.Level</span></div>
-                <div class="sched" style="margin-top:16px">@foreach (var s in Ui.Schedule(_p.Schedule)) {<i class="@(s.Length > 0 ? "w" : "")">@s</i>}</div>
+                <div class="sched" style="margin-top:16px">@foreach (var (s, i) in Ui.Schedule(_p.Schedule).Select((s, i) => (s, i))) {<i class="@(s.Length > 0 ? "w" : "")"><b class="wd">@Ui.Weekdays[i]</b>@s</i>}</div>
                 <div class="sched" style="margin-top:4px">@foreach (var s in new[] { "M", "T", "W", "T", "F", "S", "S" }) {<span class="muted center" style="font-size:11px">@s</span>}</div>
                 <div class="divider" style="margin:16px 0"></div>
                 <div class="stats3">
@@ -153,7 +153,7 @@
     {
         var state = _tracks.TryGetValue((l.ExerciseId, l.Track), out var t)
             ? t.ToState()
-            : LiftState.Initial(l.ToPrescription(), l.StartWeightLb, l.TrainingMaxLb) with { Seconds = l.Seconds };
+            : WorkoutService.InitialState(l);
         return WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), state, Settings.Loading));
     }
 

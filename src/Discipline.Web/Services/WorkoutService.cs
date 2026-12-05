@@ -23,6 +23,9 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
+    /// <summary>Serializes the only writers of progression state (finish, override), so a track is created once.</summary>
+    private readonly SemaphoreSlim _progressGate = new(1, 1);
+
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
     // ───────────────────────── Planning ─────────────────────────
@@ -38,8 +41,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         var lifts = new List<PlannedLift>();
         foreach (var lift in day.Exercises.OrderBy(e => e.Order))
         {
-            var track = await TrackFor(db, program.Id, lift);
-            var state = track.ToState();
+            var state = await StateFor(db, program.Id, lift);
             var plan = SetPlanner.Plan(lift.ToPrescription(), state, settings.Loading);
             var last = await db.SessionExercises.AsNoTracking()
                 .Where(se => se.Session.ProgramId == program.Id && se.ExerciseId == lift.ExerciseId && se.Track == lift.Track
@@ -47,8 +49,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
                 .OrderByDescending(se => se.Session.FinishedAt).FirstOrDefaultAsync();
             lifts.Add(new(lift, state, plan, Describe(lift.Exercise, plan), last?.Outcome, DeltaLabel(last)));
         }
-        await db.SaveChangesAsync(); // persists any newly created tracks
-        var done = await db.Sessions.CountAsync(s => s.ProgramId == program.Id && s.Status == SessionStatus.Completed
+        var done =await db.Sessions.CountAsync(s => s.ProgramId == program.Id && s.Status == SessionStatus.Completed
                                                      && (settings.ActiveSince == null || s.StartedAt >= settings.ActiveSince));
         var week = done / Math.Max(1, program.DaysPerWeek) + 1;
         return new(program, day, week, lifts);
@@ -60,13 +61,28 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
             .AsSplitQuery()
             .FirstOrDefaultAsync(p => p.Id == id);
 
+    /// <summary>
+    /// Read-only: the lift's current progression state, or its starting state if it has never been finished.
+    /// Planning must not write: Today, the HA bridge and other devices plan concurrently.
+    /// </summary>
+    public static async Task<LiftState> StateFor(AppDb db, int programId, DayExercise lift)
+    {
+        var track = await db.LiftTracks.AsNoTracking()
+            .FirstOrDefaultAsync(t => t.ProgramId == programId && t.ExerciseId == lift.ExerciseId && t.Track == lift.Track);
+        return track?.ToState() ?? InitialState(lift);
+    }
+
+    public static LiftState InitialState(DayExercise lift) =>
+        LiftState.Initial(lift.ToPrescription(), lift.StartWeightLb, lift.TrainingMaxLb) with { Seconds = lift.Seconds };
+
+    /// <summary>The tracked row for a lift, created if missing. Call only inside <see cref="_progressGate"/>.</summary>
     public static async Task<LiftTrack> TrackFor(AppDb db, int programId, DayExercise lift)
     {
         var track = db.LiftTracks.Local.FirstOrDefault(t => t.ProgramId == programId && t.ExerciseId == lift.ExerciseId && t.Track == lift.Track)
                     ?? await db.LiftTracks.FirstOrDefaultAsync(t => t.ProgramId == programId && t.ExerciseId == lift.ExerciseId && t.Track == lift.Track);
         if (track is not null) return track;
         track = new LiftTrack { ProgramId = programId, ExerciseId = lift.ExerciseId, Track = lift.Track };
-        track.Apply(LiftState.Initial(lift.ToPrescription(), lift.StartWeightLb, lift.TrainingMaxLb) with { Seconds = lift.Seconds });
+        track.Apply(InitialState(lift));
         db.LiftTracks.Add(track);
         return track;
     }
@@ -406,6 +422,13 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
     /// <summary>Finishes the session, applies progression and advances the program [PROG-01, PROG-06].</summary>
     public async Task FinishAsync(int sessionId)
     {
+        await _progressGate.WaitAsync();
+        try { await FinishCoreAsync(sessionId); }
+        finally { _progressGate.Release(); }
+    }
+
+    private async Task FinishCoreAsync(int sessionId)
+    {
         await using var db = await dbf.CreateDbContextAsync();
         var session = await db.Sessions
             .Include(s => s.Exercises).ThenInclude(e => e.Sets)
@@ -450,6 +473,13 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
 
     /// <summary>Overrides the next target from the summary screen [PROG-06].</summary>
     public async Task OverrideNextAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds)
+    {
+        await _progressGate.WaitAsync();
+        try { await OverrideNextCoreAsync(sessionExerciseId, weight, reps, seconds); }
+        finally { _progressGate.Release(); }
+    }
+
+    private async Task OverrideNextCoreAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds)
     {
         await using var db = await dbf.CreateDbContextAsync();
         var se = await db.SessionExercises.Include(x => x.Session).FirstAsync(x => x.Id == sessionExerciseId);

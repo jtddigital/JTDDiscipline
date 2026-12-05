@@ -11,8 +11,8 @@
     var local = History.ToLocal(_s.StartedAt);
     <div class="head">
         <div style="min-width:0">
-            <div class="crumbs"><a href="history">History</a><Icon Name="right" Class="sm" /><span class="t2">@Ui.Date(local)</span></div>
-            <h1 style="margin-top:6px">@_s.Name</h1>
+            <Back Href="history" Label="History" />
+            <h1>@_s.Name</h1>
             <div class="sub">@local.ToString("dddd, MMMM d · h:mm tt", CultureInfo.GetCultureInfo("en-US")) · @Ui.Minutes(_s.Duration)</div>
         </div>
         <div class="row gap10">

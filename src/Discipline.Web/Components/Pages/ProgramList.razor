@@ -76,7 +76,7 @@
             <div class="row between"><span class="tag @Ui.CategoryTag(p.Category)">@p.Category.ToUpperInvariant()</span><span class="muted" style="font-size:12px">@p.Level</span></div>
             <h3>@p.Name</h3>
             <p>@p.Description</p>
-            <div class="sched">@foreach (var s in Ui.Schedule(p.Schedule)) {<i class="@(s.Length > 0 ? "w" : "")">@s</i>}</div>
+            <div class="sched">@foreach (var (s, i) in Ui.Schedule(p.Schedule).Select((s, i) => (s, i))) {<i class="@(s.Length > 0 ? "w" : "")"><b class="wd">@Ui.Weekdays[i]</b>@s</i>}</div>
             <div class="meta">
                 <span class="tag">@p.DaysPerWeek days/wk</span><span class="tag">@p.Minutes min</span>
                 @if (p.Weeks is { } w) { <span class="tag">@w wks</span> }

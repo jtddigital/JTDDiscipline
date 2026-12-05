@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.1
+
+- **Fixed:** with the Home Assistant integration on, buttons could stop responding (Use this program, Quick workout, Copy to edit, filters). The sensor publisher and the page both prepared the next workout at once and collided in the database, which ended the session silently.
+- If a page ever fails now, it shows a message with **Try again** instead of going unresponsive, and a lost connection shows a **Reload** banner.
+- Large back button on program, builder, exercise and session pages.
+- Weekday labels (M T W Th F Sa Su) on every day grid: Today's week, program schedules, the builder and the history heatmap.
+
 ## 1.0.0
 
 First release.

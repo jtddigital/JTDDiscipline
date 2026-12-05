@@ -75,6 +75,11 @@ public static class Ui
         _ => "",
     };
 
+    /// <summary>Monday-first weekday labels used on every day grid.</summary>
+    public static readonly string[] Weekdays = ["M", "T", "W", "Th", "F", "Sa", "Su"];
+
+    public static string Weekday(DateOnly date) => Weekdays[((int)date.DayOfWeek + 6) % 7];
+
     /// <summary>Short labels for a 7-day schedule string ("A,-,B,-,A,-,-").</summary>
     public static string[] Schedule(string schedule)
     {

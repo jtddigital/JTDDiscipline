@@ -1,0 +1,28 @@
+@* Keeps one page's failure from ending the whole session: the error is logged, the page shows
+   a recoverable message, and navigating anywhere recovers [NF-02]. *@
+@inject NavigationManager Nav
+
+<ErrorBoundary @ref="_boundary">
+    <ChildContent>@ChildContent</ChildContent>
+    <ErrorContent Context="ex">
+        <section class="card error-card" role="alert">
+            <div class="row gap10"><Icon Name="alert" /><div style="font-weight:650">Something went wrong on this page</div></div>
+            <div class="muted small" style="margin-top:6px">Your data is safe. @ex.GetBaseException().Message</div>
+            <div class="row gap10" style="margin-top:14px">
+                <button class="btn primary" @onclick="Retry"><Icon Name="repeat" />Try again</button>
+                <a class="btn ghost" href="">Go to Today</a>
+            </div>
+        </section>
+    </ErrorContent>
+</ErrorBoundary>
+
+@code {
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    private ErrorBoundary? _boundary;
+
+    // The layout re-renders us on every navigation: leave the error state behind.
+    protected override void OnParametersSet() => _boundary?.Recover();
+
+    private void Retry() => Nav.NavigateTo(Nav.Uri, forceLoad: true);
+}

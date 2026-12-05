@@ -163,22 +163,22 @@
                             @switch (d.State)
                             {
                                 case DayState.Done:
-                                    <div class="b done"><Icon Name="check" Class="sm" /></div>
+                                    <div class="b done"><i class="wd">@Ui.Weekday(d.Date)</i><Icon Name="check" Class="sm" /></div>
                                     break;
                                 case DayState.Today:
-                                    <div class="b today">@if (_next is not null || _active is not null) {<Icon Name="play" Class="sm" />}</div>
+                                    <div class="b today"><i class="wd">@Ui.Weekday(d.Date)</i>@if (_next is not null || _active is not null) {<Icon Name="play" Class="sm" />}</div>
                                     break;
                                 case DayState.Planned:
-                                    <div class="b"></div>
+                                    <div class="b"><i class="wd">@Ui.Weekday(d.Date)</i></div>
                                     break;
                                 case DayState.Missed:
-                                    <div class="b missed"></div>
+                                    <div class="b missed"><i class="wd">@Ui.Weekday(d.Date)</i></div>
                                     break;
                                 default:
-                                    <div class="b rest"></div>
+                                    <div class="b rest"><i class="wd">@Ui.Weekday(d.Date)</i></div>
                                     break;
                             }
-                            <span class="hide-mobile">@d.Label</span><span class="only-mobile">@d.Label[..1]</span>
+                            <span>@d.Date.Day</span>
                         </div>
                     }
                 </div>
