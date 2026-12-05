@@ -4,7 +4,7 @@ name: Discipline
 version: "1.0.0"
 slug: discipline
 description: Workout planner and tracker with auto-progressing programs.
-url: "https://github.com/jtddigital/JTDDiscipline/tree/main/discipline"
+url: "https://github.com/jtddigital/JTDDiscipline"
 arch: # [HA-01]
   - aarch64
   - amd64
