@@ -1,0 +1,73 @@
+{
+  "key": "minimalist-2x",
+  "name": "Minimalist 2×",
+  "description": "Two 35-minute sessions a week covering the essentials. For when life is busy.",
+  "category": "Strength",
+  "level": "All levels",
+  "daysPerWeek": 2,
+  "weeks": null,
+  "minutes": 35,
+  "schedule": "A,-,-,B,-,-,-",
+  "progression": "+5 lb every session",
+  "days": [
+    {
+      "name": "Minimal A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 3,
+          "reps": "5",
+          "weight": 95,
+          "rest": 150,
+          "inc": 5,
+          "warmup": true
+        },
+        {
+          "ex": "bench-press",
+          "sets": 3,
+          "reps": "5",
+          "weight": 75,
+          "rest": 150
+        },
+        {
+          "ex": "chin-up",
+          "sets": 3,
+          "reps": "5-10",
+          "weight": 0,
+          "rest": 90,
+          "rule": "double"
+        }
+      ]
+    },
+    {
+      "name": "Minimal B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "deadlift",
+          "sets": 2,
+          "reps": "5",
+          "weight": 135,
+          "rest": 180,
+          "warmup": true
+        },
+        {
+          "ex": "overhead-press",
+          "sets": 3,
+          "reps": "5",
+          "weight": 55,
+          "rest": 120
+        },
+        {
+          "ex": "barbell-row",
+          "sets": 3,
+          "reps": "6-10",
+          "weight": 75,
+          "rest": 90
+        }
+      ]
+    }
+  ],
+  "order": 10
+}

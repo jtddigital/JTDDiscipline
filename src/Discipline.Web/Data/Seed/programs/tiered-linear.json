@@ -1,0 +1,163 @@
+{
+  "key": "tiered-linear",
+  "name": "Tiered Linear (T1/T2/T3)",
+  "description": "Heavy, medium and light tiers. Each tier has its own fallback when you miss.",
+  "category": "Strength",
+  "level": "Beginner",
+  "daysPerWeek": 4,
+  "weeks": null,
+  "minutes": 60,
+  "schedule": "1,-,2,-,3,-,4",
+  "progression": "Tiered linear",
+  "days": [
+    {
+      "name": "Day 1",
+      "short": "1",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 3,
+          "weight": 135,
+          "rest": 180,
+          "rule": "tiered",
+          "inc": 10,
+          "tier": 1,
+          "track": "T1",
+          "warmup": true
+        },
+        {
+          "ex": "bench-press",
+          "sets": 3,
+          "weight": 85,
+          "rest": 120,
+          "rule": "tiered",
+          "inc": 5,
+          "tier": 2,
+          "track": "T2"
+        },
+        {
+          "ex": "lat-pulldown",
+          "sets": 3,
+          "reps": "15",
+          "weight": 60,
+          "rest": 60,
+          "rule": "tiered",
+          "tier": 3,
+          "track": "T3"
+        }
+      ]
+    },
+    {
+      "name": "Day 2",
+      "short": "2",
+      "exercises": [
+        {
+          "ex": "overhead-press",
+          "sets": 3,
+          "weight": 65,
+          "rest": 180,
+          "rule": "tiered",
+          "inc": 5,
+          "tier": 1,
+          "track": "T1",
+          "warmup": true
+        },
+        {
+          "ex": "deadlift",
+          "sets": 3,
+          "weight": 135,
+          "rest": 120,
+          "rule": "tiered",
+          "inc": 10,
+          "tier": 2,
+          "track": "T2"
+        },
+        {
+          "ex": "dumbbell-row",
+          "sets": 3,
+          "reps": "15",
+          "weight": 25,
+          "rest": 60,
+          "rule": "tiered",
+          "tier": 3,
+          "track": "T3"
+        }
+      ]
+    },
+    {
+      "name": "Day 3",
+      "short": "3",
+      "exercises": [
+        {
+          "ex": "bench-press",
+          "sets": 3,
+          "weight": 115,
+          "rest": 180,
+          "rule": "tiered",
+          "inc": 5,
+          "tier": 1,
+          "track": "T1",
+          "warmup": true
+        },
+        {
+          "ex": "back-squat",
+          "sets": 3,
+          "weight": 95,
+          "rest": 120,
+          "rule": "tiered",
+          "inc": 10,
+          "tier": 2,
+          "track": "T2"
+        },
+        {
+          "ex": "lat-pulldown",
+          "sets": 3,
+          "reps": "15",
+          "weight": 60,
+          "rest": 60,
+          "rule": "tiered",
+          "tier": 3,
+          "track": "T3"
+        }
+      ]
+    },
+    {
+      "name": "Day 4",
+      "short": "4",
+      "exercises": [
+        {
+          "ex": "deadlift",
+          "sets": 3,
+          "weight": 185,
+          "rest": 180,
+          "rule": "tiered",
+          "inc": 10,
+          "tier": 1,
+          "track": "T1",
+          "warmup": true
+        },
+        {
+          "ex": "overhead-press",
+          "sets": 3,
+          "weight": 45,
+          "rest": 120,
+          "rule": "tiered",
+          "inc": 5,
+          "tier": 2,
+          "track": "T2"
+        },
+        {
+          "ex": "dumbbell-row",
+          "sets": 3,
+          "reps": "15",
+          "weight": 25,
+          "rest": 60,
+          "rule": "tiered",
+          "tier": 3,
+          "track": "T3"
+        }
+      ]
+    }
+  ],
+  "order": 4
+}

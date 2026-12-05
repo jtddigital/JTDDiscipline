@@ -1,0 +1,144 @@
+{
+  "key": "dumbbell-only",
+  "name": "Dumbbell Only",
+  "description": "A complete plan with one pair of adjustable dumbbells and a bench.",
+  "category": "Home",
+  "level": "Beginner–Int.",
+  "daysPerWeek": 3,
+  "weeks": 10,
+  "minutes": 45,
+  "schedule": "U,-,L,-,F,-,-",
+  "progression": "Double progression",
+  "days": [
+    {
+      "name": "Upper",
+      "short": "U",
+      "exercises": [
+        {
+          "ex": "dumbbell-bench-press",
+          "sets": 4,
+          "reps": "8-12",
+          "weight": 35,
+          "rest": 90
+        },
+        {
+          "ex": "dumbbell-row",
+          "sets": 4,
+          "reps": "8-12",
+          "weight": 35,
+          "rest": 90
+        },
+        {
+          "ex": "seated-dumbbell-shoulder-press",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 25,
+          "rest": 90
+        },
+        {
+          "ex": "dumbbell-curl",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 20,
+          "rest": 60
+        },
+        {
+          "ex": "dumbbell-overhead-extension",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 25,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Lower",
+      "short": "L",
+      "exercises": [
+        {
+          "ex": "goblet-squat",
+          "sets": 4,
+          "reps": "8-12",
+          "weight": 40,
+          "rest": 90
+        },
+        {
+          "ex": "dumbbell-romanian-deadlift",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 35,
+          "rest": 90
+        },
+        {
+          "ex": "bulgarian-split-squat",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 20,
+          "rest": 90
+        },
+        {
+          "ex": "single-leg-calf-raise",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 15,
+          "rest": 60
+        },
+        {
+          "ex": "dead-bug",
+          "sets": 3,
+          "reps": "10",
+          "rest": 45
+        }
+      ]
+    },
+    {
+      "name": "Full",
+      "short": "F",
+      "exercises": [
+        {
+          "ex": "reverse-lunge",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 25,
+          "rest": 90
+        },
+        {
+          "ex": "incline-dumbbell-press",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 30,
+          "rest": 90
+        },
+        {
+          "ex": "chest-supported-row",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 30,
+          "rest": 90
+        },
+        {
+          "ex": "lateral-raise",
+          "sets": 3,
+          "reps": "12-20",
+          "weight": 12.5,
+          "rest": 60
+        },
+        {
+          "ex": "hammer-curl",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 20,
+          "rest": 60
+        },
+        {
+          "ex": "plank",
+          "sets": 3,
+          "seconds": 40,
+          "rest": 45,
+          "maxSeconds": 120
+        }
+      ]
+    }
+  ],
+  "order": 7
+}

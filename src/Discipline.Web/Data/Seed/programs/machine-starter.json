@@ -1,0 +1,104 @@
+{
+  "key": "machine-starter",
+  "name": "Machine Circuit Starter",
+  "description": "A first plan for the gym floor using guided machines and cables. Easy to learn and safe to push.",
+  "category": "General",
+  "level": "Beginner",
+  "daysPerWeek": 3,
+  "weeks": null,
+  "minutes": 40,
+  "schedule": "A,-,B,-,A,-,-",
+  "progression": "Double progression, 10–15 reps",
+  "days": [
+    {
+      "name": "Machines A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "leg-press",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 120,
+          "rest": 75
+        },
+        {
+          "ex": "machine-chest-press",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 50,
+          "rest": 75
+        },
+        {
+          "ex": "machine-row",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 50,
+          "rest": 75
+        },
+        {
+          "ex": "seated-leg-curl",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 40,
+          "rest": 60
+        },
+        {
+          "ex": "cable-crunch",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 40,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Machines B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "hack-squat",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 90,
+          "rest": 75
+        },
+        {
+          "ex": "lat-pulldown",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 60,
+          "rest": 75
+        },
+        {
+          "ex": "machine-shoulder-press",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 40,
+          "rest": 75
+        },
+        {
+          "ex": "leg-extension",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 50,
+          "rest": 60
+        },
+        {
+          "ex": "pec-deck",
+          "sets": 3,
+          "reps": "12-15",
+          "weight": 40,
+          "rest": 60
+        },
+        {
+          "ex": "machine-curl",
+          "sets": 2,
+          "reps": "12-15",
+          "weight": 30,
+          "rest": 60
+        }
+      ]
+    }
+  ],
+  "order": 11
+}

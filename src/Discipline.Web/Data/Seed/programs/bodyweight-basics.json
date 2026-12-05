@@ -1,0 +1,89 @@
+{
+  "key": "bodyweight-basics",
+  "name": "Bodyweight Basics",
+  "description": "Push-ups, rows, squats and holds. Reps and seconds go up each week. No equipment needed.",
+  "category": "No equipment",
+  "level": "All levels",
+  "daysPerWeek": 3,
+  "weeks": null,
+  "minutes": 30,
+  "schedule": "A,-,B,-,A,-,-",
+  "progression": "+reps and +5 s",
+  "days": [
+    {
+      "name": "Bodyweight A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "push-up",
+          "sets": 3,
+          "reps": "8",
+          "rest": 60
+        },
+        {
+          "ex": "inverted-row",
+          "sets": 3,
+          "reps": "6",
+          "rest": 60
+        },
+        {
+          "ex": "bodyweight-squat",
+          "sets": 3,
+          "reps": "15",
+          "rest": 60
+        },
+        {
+          "ex": "glute-bridge",
+          "sets": 3,
+          "reps": "12",
+          "rest": 45
+        },
+        {
+          "ex": "plank",
+          "sets": 3,
+          "seconds": 30,
+          "rest": 45,
+          "maxSeconds": 120
+        }
+      ]
+    },
+    {
+      "name": "Bodyweight B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "pike-push-up",
+          "sets": 3,
+          "reps": "6",
+          "rest": 60
+        },
+        {
+          "ex": "split-squat",
+          "sets": 3,
+          "reps": "8",
+          "rest": 60
+        },
+        {
+          "ex": "single-leg-glute-bridge",
+          "sets": 3,
+          "reps": "10",
+          "rest": 45
+        },
+        {
+          "ex": "dead-bug",
+          "sets": 3,
+          "reps": "10",
+          "rest": 45
+        },
+        {
+          "ex": "hollow-hold",
+          "sets": 3,
+          "seconds": 20,
+          "rest": 45,
+          "maxSeconds": 60
+        }
+      ]
+    }
+  ],
+  "order": 6
+}

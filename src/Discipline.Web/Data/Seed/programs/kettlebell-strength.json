@@ -1,0 +1,88 @@
+{
+  "key": "kettlebell-strength",
+  "name": "Kettlebell Strength",
+  "description": "Swings, presses, squats and carries with a couple of kettlebells.",
+  "category": "Home",
+  "level": "Beginner–Int.",
+  "daysPerWeek": 3,
+  "weeks": 8,
+  "minutes": 35,
+  "schedule": "A,-,B,-,A,-,-",
+  "progression": "Double progression and longer carries",
+  "days": [
+    {
+      "name": "Kettlebell A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "kettlebell-swing",
+          "sets": 5,
+          "reps": "10-20",
+          "weight": 35,
+          "rest": 60
+        },
+        {
+          "ex": "kettlebell-goblet-squat",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 35,
+          "rest": 90
+        },
+        {
+          "ex": "kettlebell-press",
+          "sets": 3,
+          "reps": "5-8",
+          "weight": 25,
+          "rest": 90
+        },
+        {
+          "ex": "farmers-carry",
+          "sets": 3,
+          "seconds": 40,
+          "weight": 70,
+          "rest": 60,
+          "rule": "time",
+          "maxSeconds": 90
+        }
+      ]
+    },
+    {
+      "name": "Kettlebell B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "turkish-get-up",
+          "sets": 3,
+          "reps": "2",
+          "weight": 0,
+          "rest": 90,
+          "rule": "none"
+        },
+        {
+          "ex": "kettlebell-row",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 35,
+          "rest": 75
+        },
+        {
+          "ex": "kettlebell-clean-and-press",
+          "sets": 3,
+          "reps": "5-8",
+          "weight": 25,
+          "rest": 90
+        },
+        {
+          "ex": "suitcase-carry",
+          "sets": 3,
+          "seconds": 30,
+          "weight": 35,
+          "rest": 60,
+          "rule": "time",
+          "maxSeconds": 75
+        }
+      ]
+    }
+  ],
+  "order": 12
+}

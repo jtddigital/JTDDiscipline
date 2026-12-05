@@ -1,0 +1,288 @@
+namespace Discipline.Core;
+
+/// <summary>The programmed shape of one exercise in a workout day.</summary>
+public sealed record LiftPrescription
+{
+    public TrackingType Tracking { get; init; } = TrackingType.WeightReps;
+    public Equipment Equipment { get; init; } = Equipment.Barbell;
+    public RuleType Rule { get; init; } = RuleType.Linear;
+    public int Sets { get; init; } = 3;
+    public int RepsMin { get; init; } = 5;
+    /// <summary>Top of the rep range; equal to <see cref="RepsMin"/> for fixed reps.</summary>
+    public int RepsMax { get; init; } = 5;
+    public int Seconds { get; init; } = 30;
+    public decimal IncrementLb { get; init; } = 5m;
+    public int RepIncrement { get; init; } = 1;
+    public int SecondsIncrement { get; init; } = 5;
+    public int? MaxSeconds { get; init; }
+    public int MissesBeforeDeload { get; init; } = 3;
+    public int DeloadPercent { get; init; } = 10;
+    /// <summary>Tiered rule only: 1, 2 or 3.</summary>
+    public int Tier { get; init; } = 1;
+    public bool AutoWarmup { get; init; }
+}
+
+/// <summary>Where a lift currently stands: the next target [PROG-01].</summary>
+public sealed record LiftState
+{
+    public decimal WeightLb { get; init; }
+    public int Reps { get; init; }
+    public int Seconds { get; init; }
+    /// <summary>Wave rule: training max.</summary>
+    public decimal TrainingMaxLb { get; init; }
+    public int ConsecutiveMisses { get; init; }
+    /// <summary>Wave rule: week 1-4 of the cycle.</summary>
+    public int CycleWeek { get; init; } = 1;
+    /// <summary>Tiered rule: 0..2 rep-scheme stage.</summary>
+    public int TierStage { get; init; }
+
+    public static LiftState Initial(LiftPrescription p, decimal startWeightLb, decimal? trainingMaxLb = null) => new()
+    {
+        WeightLb = startWeightLb,
+        Reps = p.RepsMin,
+        Seconds = p.Seconds,
+        TrainingMaxLb = trainingMaxLb ?? startWeightLb,
+        CycleWeek = 1,
+    };
+}
+
+public sealed record PlannedSet(SetKind Kind, decimal? WeightLb, int? Reps, int? RepsMax, int? Seconds)
+{
+    public bool IsWorking => Kind != SetKind.Warmup;
+}
+
+public sealed record PerformedSet(
+    SetKind Kind,
+    decimal? TargetWeightLb, int? TargetReps, int? TargetSeconds,
+    decimal? ActualWeightLb, int? ActualReps, int? ActualSeconds,
+    bool Completed);
+
+public sealed record ProgressionResult(LiftState Next, Outcome Outcome, string Reason)
+{
+    public decimal WeightDelta(LiftState before) => Next.WeightLb - before.WeightLb;
+}
+
+/// <summary>Builds the sets for a session from prescription + state.</summary>
+public static class SetPlanner
+{
+    // 5/3/1-style wave: (percent of TM, reps), last set is AMRAP except deload week.
+    private static readonly (decimal Pct, int Reps)[][] Wave =
+    [
+        [(0.65m, 5), (0.75m, 5), (0.85m, 5)],
+        [(0.70m, 3), (0.80m, 3), (0.90m, 3)],
+        [(0.75m, 5), (0.85m, 3), (0.95m, 1)],
+        [(0.40m, 5), (0.50m, 5), (0.60m, 5)],
+    ];
+
+    // Tiered schemes per stage: (sets, reps).
+    private static readonly (int Sets, int Reps)[] Tier1 = [(5, 3), (6, 2), (10, 1)];
+    private static readonly (int Sets, int Reps)[] Tier2 = [(3, 10), (3, 8), (3, 6)];
+
+    public static IReadOnlyList<PlannedSet> Plan(LiftPrescription p, LiftState s, LoadingProfile? loading = null)
+    {
+        loading ??= LoadingProfile.Default;
+        var sets = new List<PlannedSet>();
+        switch (p.Tracking)
+        {
+            case TrackingType.Time:
+                for (var i = 0; i < p.Sets; i++) sets.Add(new(SetKind.Working, null, null, null, s.Seconds));
+                return sets;
+            case TrackingType.WeightTime:
+                for (var i = 0; i < p.Sets; i++) sets.Add(new(SetKind.Working, s.WeightLb, null, null, s.Seconds));
+                return sets;
+            case TrackingType.Reps:
+                for (var i = 0; i < p.Sets; i++)
+                    sets.Add(new(SetKind.Working, s.WeightLb > 0 ? s.WeightLb : null, s.Reps,
+                        p.Rule == RuleType.DoubleProgression ? p.RepsMax : null, null));
+                return sets;
+        }
+
+        // Weight × reps
+        switch (p.Rule)
+        {
+            case RuleType.Wave:
+            {
+                var week = Math.Clamp(s.CycleWeek, 1, 4) - 1;
+                var scheme = Wave[week];
+                for (var i = 0; i < scheme.Length; i++)
+                {
+                    var amrap = week < 3 && i == scheme.Length - 1;
+                    var w = loading.Round(s.TrainingMaxLb * scheme[i].Pct, p.Equipment);
+                    sets.Add(new(amrap ? SetKind.Amrap : SetKind.Working, w, scheme[i].Reps, null, null));
+                }
+                break;
+            }
+            case RuleType.Tiered when p.Tier is 1 or 2:
+            {
+                var (n, reps) = (p.Tier == 1 ? Tier1 : Tier2)[Math.Clamp(s.TierStage, 0, 2)];
+                for (var i = 0; i < n; i++)
+                {
+                    var amrap = p.Tier == 1 && i == n - 1;
+                    sets.Add(new(amrap ? SetKind.Amrap : SetKind.Working, s.WeightLb, reps, null, null));
+                }
+                break;
+            }
+            case RuleType.Tiered:
+                for (var i = 0; i < p.Sets; i++)
+                    sets.Add(new(i == p.Sets - 1 ? SetKind.Amrap : SetKind.Working, s.WeightLb, s.Reps, null, null));
+                break;
+            default:
+                for (var i = 0; i < p.Sets; i++)
+                    sets.Add(new(SetKind.Working, s.WeightLb, s.Reps,
+                        p.Rule == RuleType.DoubleProgression && p.RepsMax > p.RepsMin ? p.RepsMax : null, null));
+                break;
+        }
+
+        if (p.AutoWarmup && p.Equipment == Equipment.Barbell && sets.Count > 0)
+            sets.InsertRange(0, Warmups(sets[0].WeightLb ?? 0, p.Equipment, loading));
+        return sets;
+    }
+
+    /// <summary>Empty bar ×5, then 50/70/85 % of the first working weight [WD-05].</summary>
+    public static IReadOnlyList<PlannedSet> Warmups(decimal workingLb, Equipment equipment, LoadingProfile loading)
+    {
+        var result = new List<PlannedSet>();
+        var bar = loading.BarWeightLb;
+        if (workingLb <= bar) return result;
+        var seen = new HashSet<decimal>();
+        foreach (var (pct, reps) in new[] { (0m, 5), (0.5m, 5), (0.7m, 3), (0.85m, 2) })
+        {
+            var w = pct == 0 ? bar : loading.Round(workingLb * pct, equipment);
+            if (w >= workingLb || w < bar || !seen.Add(w)) continue;
+            result.Add(new(SetKind.Warmup, w, reps, null, null));
+        }
+        return result;
+    }
+}
+
+/// <summary>Decides the next target after a session [PROG-01..07]. Pure and deterministic.</summary>
+public static class ProgressionEngine
+{
+    public static ProgressionResult Evaluate(
+        LiftPrescription p, LiftState s, IReadOnlyList<PerformedSet> performed, LoadingProfile? loading = null)
+    {
+        loading ??= LoadingProfile.Default;
+        var working = performed.Where(x => x.Kind != SetKind.Warmup).ToList();
+        var done = working.Where(x => x.Completed).ToList();
+        if (done.Count == 0) return new(s, Outcome.None, "Skipped. No change");
+
+        var success = done.Count == working.Count && working.All(Hit);
+        var usesWeight = p.Tracking is TrackingType.WeightReps or TrackingType.WeightTime
+                         || (p.Tracking == TrackingType.Reps && p.Rule == RuleType.DoubleProgression);
+        var targetWeight = working.Select(x => x.TargetWeightLb ?? 0).DefaultIfEmpty(0).Min();
+        var usedWeight = done.Select(x => x.ActualWeightLb ?? x.TargetWeightLb ?? 0).Min();
+        var round = (decimal w) => p.Tracking == TrackingType.Reps && w <= 0 ? 0 : loading.Round(w, p.Equipment);
+
+        switch (p.Rule)
+        {
+            case RuleType.None:
+                return new(s with { WeightLb = usesWeight ? usedWeight : s.WeightLb }, Outcome.None, "Manual. Set your own targets");
+
+            case RuleType.Wave:
+                return Wave(p, s, success, loading);
+
+            case RuleType.Tiered:
+                return Tiered(p, s, success, usedWeight, working, round);
+        }
+
+        // Linear, DoubleProgression and Time
+        // Seconds progress for timed holds, and for loaded holds only when the rule says Time.
+        var time = p.Tracking == TrackingType.Time
+                   || (p.Tracking == TrackingType.WeightTime && p.Rule == RuleType.Time);
+        if (success)
+        {
+            if (time)
+            {
+                if (p.MaxSeconds is { } cap && s.Seconds >= cap)
+                    return new(s with { ConsecutiveMisses = 0 }, Outcome.AtCap, $"At {cap} s cap. Try a harder variation");
+                var next = p.MaxSeconds is { } c ? Math.Min(c, s.Seconds + p.SecondsIncrement) : s.Seconds + p.SecondsIncrement;
+                return new(s with { Seconds = next, ConsecutiveMisses = 0 }, Outcome.TimeUp, $"+{next - s.Seconds} s");
+            }
+            if (p.Rule == RuleType.DoubleProgression)
+            {
+                if (s.Reps >= p.RepsMax)
+                {
+                    var w = round(usedWeight + p.IncrementLb);
+                    return new(s with { WeightLb = w, Reps = p.RepsMin, ConsecutiveMisses = 0 }, Outcome.Increase,
+                        $"Top of range: +{Format.Lb(w - usedWeight)} lb, back to {p.RepsMin} reps");
+                }
+                return new(s with { WeightLb = usesWeight ? usedWeight : s.WeightLb, Reps = s.Reps + 1, ConsecutiveMisses = 0 },
+                    Outcome.RepUp, "+1 rep");
+            }
+            if (p.Tracking == TrackingType.Reps)
+                return new(s with { Reps = s.Reps + p.RepIncrement, ConsecutiveMisses = 0 }, Outcome.RepUp,
+                    $"+{p.RepIncrement} rep{(p.RepIncrement == 1 ? "" : "s")}");
+            var nw = round(usedWeight + p.IncrementLb);
+            return new(s with { WeightLb = nw, ConsecutiveMisses = 0 }, Outcome.Increase, $"+{Format.Lb(nw - usedWeight)} lb");
+        }
+
+        // Missed. If the lifter deliberately went lighter, just adopt what they used.
+        if (usesWeight && !time && usedWeight < targetWeight)
+            return new(s with { WeightLb = round(usedWeight) }, Outcome.Hold, "Lighter than planned. Holding");
+
+        var misses = s.ConsecutiveMisses + 1;
+        if (misses >= p.MissesBeforeDeload)
+        {
+            var f = 1m - p.DeloadPercent / 100m;
+            if (time)
+                return new(s with { Seconds = Math.Max(5, (int)Math.Round(s.Seconds * f)), ConsecutiveMisses = 0 },
+                    Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
+            if (!usesWeight)
+                return new(s with { Reps = Math.Max(1, (int)Math.Round(s.Reps * f)), ConsecutiveMisses = 0 },
+                    Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
+            var dw = round(Math.Max(usedWeight, targetWeight) * f);
+            return new(s with { WeightLb = dw, Reps = p.Rule == RuleType.DoubleProgression ? p.RepsMin : s.Reps, ConsecutiveMisses = 0 },
+                Outcome.Deload, $"{misses} misses: deload {p.DeloadPercent}%");
+        }
+        return new(s with { ConsecutiveMisses = misses }, Outcome.Retry,
+            $"Miss {misses} of {p.MissesBeforeDeload}. Same target");
+    }
+
+    private static bool Hit(PerformedSet x)
+    {
+        if (!x.Completed) return false;
+        if (x.TargetSeconds is { } ts) return (x.ActualSeconds ?? 0) >= ts;
+        if (x.TargetReps is { } tr) return (x.ActualReps ?? 0) >= tr;
+        return true;
+    }
+
+    private static ProgressionResult Wave(LiftPrescription p, LiftState s, bool success, LoadingProfile loading)
+    {
+        var misses = s.ConsecutiveMisses + (success ? 0 : 1);
+        if (s.CycleWeek < 4)
+            return new(s with { CycleWeek = s.CycleWeek + 1, ConsecutiveMisses = misses }, Outcome.CycleAdvance,
+                $"Week {s.CycleWeek + 1} of the cycle next{(success ? "" : " (missed a set)")}");
+        if (misses == 0)
+        {
+            var tm = s.TrainingMaxLb + p.IncrementLb;
+            return new(s with { CycleWeek = 1, ConsecutiveMisses = 0, TrainingMaxLb = tm }, Outcome.Increase,
+                $"New cycle: training max +{Format.Lb(p.IncrementLb)} lb");
+        }
+        return new(s with { CycleWeek = 1, ConsecutiveMisses = 0 }, Outcome.Hold,
+            "New cycle: training max held (missed sets this cycle)");
+    }
+
+    private static ProgressionResult Tiered(LiftPrescription p, LiftState s, bool success, decimal used,
+        List<PerformedSet> working, Func<decimal, decimal> round)
+    {
+        if (p.Tier == 3)
+        {
+            var last = working.LastOrDefault();
+            if (success && (last?.ActualReps ?? 0) >= 25)
+            {
+                var w = round(used + p.IncrementLb);
+                return new(s with { WeightLb = w }, Outcome.Increase, $"25+ on the last set: +{Format.Lb(w - used)} lb");
+            }
+            return new(s with { WeightLb = round(used) }, Outcome.Hold, "Hit 25 reps on the last set to move up");
+        }
+        if (success)
+        {
+            var w = round(used + p.IncrementLb);
+            return new(s with { WeightLb = w }, Outcome.Increase, $"+{Format.Lb(w - used)} lb");
+        }
+        if (s.TierStage < 2)
+            return new(s with { TierStage = s.TierStage + 1 }, Outcome.StageDown, "Missed: same weight, next rep scheme");
+        var reset = round(Math.Max(used, s.WeightLb) * 0.85m);
+        return new(s with { TierStage = 0, WeightLb = reset }, Outcome.Deload, "Missed final scheme: reset to 85%");
+    }
+}

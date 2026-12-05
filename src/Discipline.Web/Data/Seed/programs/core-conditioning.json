@@ -1,0 +1,114 @@
+{
+  "key": "core-conditioning",
+  "name": "Core & Conditioning",
+  "description": "Timed circuits for the trunk and engine. Every hold and interval gets 5 seconds longer.",
+  "category": "Conditioning",
+  "level": "All levels",
+  "daysPerWeek": 3,
+  "weeks": null,
+  "minutes": 25,
+  "schedule": "A,-,B,-,C,-,-",
+  "progression": "+5 s per session",
+  "days": [
+    {
+      "name": "Core A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "plank",
+          "sets": 3,
+          "seconds": 40,
+          "rest": 30,
+          "maxSeconds": 120
+        },
+        {
+          "ex": "side-plank",
+          "sets": 2,
+          "seconds": 30,
+          "rest": 30,
+          "maxSeconds": 75
+        },
+        {
+          "ex": "dead-bug",
+          "sets": 3,
+          "reps": "10",
+          "rest": 30
+        },
+        {
+          "ex": "mountain-climber",
+          "sets": 3,
+          "seconds": 30,
+          "rest": 30,
+          "maxSeconds": 60
+        }
+      ]
+    },
+    {
+      "name": "Conditioning B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "jump-rope",
+          "sets": 5,
+          "seconds": 45,
+          "rest": 30,
+          "inc": 5,
+          "maxSeconds": 90
+        },
+        {
+          "ex": "burpee",
+          "sets": 3,
+          "reps": "8",
+          "rest": 45
+        },
+        {
+          "ex": "high-knees",
+          "sets": 3,
+          "seconds": 30,
+          "rest": 30,
+          "maxSeconds": 60
+        },
+        {
+          "ex": "bear-crawl",
+          "sets": 3,
+          "seconds": 30,
+          "rest": 45,
+          "maxSeconds": 60
+        }
+      ]
+    },
+    {
+      "name": "Core C",
+      "short": "C",
+      "exercises": [
+        {
+          "ex": "hollow-hold",
+          "sets": 3,
+          "seconds": 25,
+          "rest": 30,
+          "maxSeconds": 60
+        },
+        {
+          "ex": "bird-dog",
+          "sets": 3,
+          "reps": "10",
+          "rest": 30
+        },
+        {
+          "ex": "russian-twist",
+          "sets": 3,
+          "reps": "20",
+          "rest": 30
+        },
+        {
+          "ex": "copenhagen-plank",
+          "sets": 2,
+          "seconds": 20,
+          "rest": 30,
+          "maxSeconds": 45
+        }
+      ]
+    }
+  ],
+  "order": 13
+}

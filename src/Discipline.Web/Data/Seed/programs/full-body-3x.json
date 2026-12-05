@@ -1,0 +1,127 @@
+{
+  "key": "full-body-3x",
+  "name": "Full Body 3×",
+  "description": "Three short full-body sessions. Good for busy weeks and for getting back in.",
+  "category": "General",
+  "level": "Beginner",
+  "daysPerWeek": 3,
+  "weeks": 8,
+  "minutes": 40,
+  "schedule": "A,-,B,-,C,-,-",
+  "progression": "Linear, small jumps",
+  "days": [
+    {
+      "name": "Full Body A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 3,
+          "reps": "5",
+          "weight": 95,
+          "rest": 150,
+          "inc": 5,
+          "warmup": true
+        },
+        {
+          "ex": "bench-press",
+          "sets": 3,
+          "reps": "5",
+          "weight": 75,
+          "rest": 150
+        },
+        {
+          "ex": "lat-pulldown",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 70,
+          "rest": 90
+        },
+        {
+          "ex": "plank",
+          "sets": 3,
+          "seconds": 30,
+          "rest": 60,
+          "maxSeconds": 90
+        }
+      ]
+    },
+    {
+      "name": "Full Body B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "romanian-deadlift",
+          "sets": 3,
+          "reps": "8",
+          "weight": 95,
+          "rest": 120
+        },
+        {
+          "ex": "overhead-press",
+          "sets": 3,
+          "reps": "5",
+          "weight": 55,
+          "rest": 120
+        },
+        {
+          "ex": "dumbbell-row",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 30,
+          "rest": 90
+        },
+        {
+          "ex": "hanging-knee-raise",
+          "sets": 3,
+          "reps": "8-15",
+          "weight": 0,
+          "rest": 60,
+          "rule": "double"
+        }
+      ]
+    },
+    {
+      "name": "Full Body C",
+      "short": "C",
+      "exercises": [
+        {
+          "ex": "goblet-squat",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 35,
+          "rest": 90
+        },
+        {
+          "ex": "incline-dumbbell-press",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 30,
+          "rest": 90
+        },
+        {
+          "ex": "chest-supported-row",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 25,
+          "rest": 90
+        },
+        {
+          "ex": "hip-thrust",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 95,
+          "rest": 90
+        },
+        {
+          "ex": "side-plank",
+          "sets": 2,
+          "seconds": 30,
+          "rest": 45,
+          "maxSeconds": 75
+        }
+      ]
+    }
+  ],
+  "order": 5
+}

@@ -1,0 +1,455 @@
+using System.Text.Json;
+using Discipline.Core;
+using Discipline.Web.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Discipline.Web.Services;
+
+public sealed record PlannedLift(DayExercise Lift, LiftState State, IReadOnlyList<PlannedSet> Sets, string Scheme,
+    Outcome? LastOutcome, string? LastDelta)
+{
+    public Exercise Exercise => Lift.Exercise;
+}
+
+public sealed record NextWorkout(WorkoutProgram Program, WorkoutDay Day, int Week, IReadOnlyList<PlannedLift> Lifts)
+{
+    public int TotalSets => Lifts.Sum(l => l.Sets.Count(s => s.IsWorking));
+    public int WentUp => Lifts.Count(l => l.LastOutcome is Outcome.Increase or Outcome.RepUp or Outcome.TimeUp);
+    public int Minutes => Program.Minutes;
+}
+
+/// <summary>Everything about running a session: plan, start, log, rest, finish [LOG-*, PROG-*].</summary>
+public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService settings, AppEvents events, TimeProvider clock)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+
+    private DateTime Now => clock.GetUtcNow().UtcDateTime;
+
+    // ───────────────────────── Planning ─────────────────────────
+
+    public async Task<NextWorkout?> GetNextAsync(int? dayId = null)
+    {
+        if (settings.ActiveProgramId is not { } pid) return null;
+        await using var db = await dbf.CreateDbContextAsync();
+        var program = await LoadProgram(db, pid);
+        if (program is null || program.Days.Count == 0) return null;
+        var day = dayId is { } d ? program.Days.FirstOrDefault(x => x.Id == d) : null;
+        day ??= program.Days[Math.Clamp(settings.ActiveNextDay, 0, program.Days.Count - 1)];
+        var lifts = new List<PlannedLift>();
+        foreach (var lift in day.Exercises.OrderBy(e => e.Order))
+        {
+            var track = await TrackFor(db, program.Id, lift);
+            var state = track.ToState();
+            var plan = SetPlanner.Plan(lift.ToPrescription(), state, settings.Loading);
+            var last = await db.SessionExercises.AsNoTracking()
+                .Where(se => se.Session.ProgramId == program.Id && se.ExerciseId == lift.ExerciseId && se.Track == lift.Track
+                             && se.Session.Status == SessionStatus.Completed && se.Outcome != null)
+                .OrderByDescending(se => se.Session.FinishedAt).FirstOrDefaultAsync();
+            lifts.Add(new(lift, state, plan, Describe(lift.Exercise, plan), last?.Outcome, DeltaLabel(last)));
+        }
+        await db.SaveChangesAsync(); // persists any newly created tracks
+        var done = await db.Sessions.CountAsync(s => s.ProgramId == program.Id && s.Status == SessionStatus.Completed
+                                                     && (settings.ActiveSince == null || s.StartedAt >= settings.ActiveSince));
+        var week = done / Math.Max(1, program.DaysPerWeek) + 1;
+        return new(program, day, week, lifts);
+    }
+
+    public static async Task<WorkoutProgram?> LoadProgram(AppDb db, int id) =>
+        await db.Programs
+            .Include(p => p.Days.OrderBy(d => d.Order)).ThenInclude(d => d.Exercises.OrderBy(e => e.Order)).ThenInclude(e => e.Exercise)
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+    public static async Task<LiftTrack> TrackFor(AppDb db, int programId, DayExercise lift)
+    {
+        var track = db.LiftTracks.Local.FirstOrDefault(t => t.ProgramId == programId && t.ExerciseId == lift.ExerciseId && t.Track == lift.Track)
+                    ?? await db.LiftTracks.FirstOrDefaultAsync(t => t.ProgramId == programId && t.ExerciseId == lift.ExerciseId && t.Track == lift.Track);
+        if (track is not null) return track;
+        track = new LiftTrack { ProgramId = programId, ExerciseId = lift.ExerciseId, Track = lift.Track };
+        track.Apply(LiftState.Initial(lift.ToPrescription(), lift.StartWeightLb, lift.TrainingMaxLb) with { Seconds = lift.Seconds });
+        db.LiftTracks.Add(track);
+        return track;
+    }
+
+    public static string Describe(Exercise ex, IReadOnlyList<PlannedSet> plan)
+    {
+        var w = plan.Where(s => s.IsWorking).ToList();
+        if (w.Count == 0) return "";
+        var amrap = w[^1].Kind == SetKind.Amrap ? "+" : "";
+        switch (ex.Tracking)
+        {
+            case TrackingType.Time:
+                return $"{w.Count} × {Format.Seconds(w[0].Seconds ?? 0)}";
+            case TrackingType.WeightTime:
+                return $"{w.Count} × {Format.Seconds(w[0].Seconds ?? 0)} @ {Format.Lb(w[0].WeightLb ?? 0)} lb";
+            case TrackingType.Reps:
+                var added = w[0].WeightLb is > 0 ? $" +{Format.Lb(w[0].WeightLb!.Value)} lb" : "";
+                return $"{w.Count} × {w[0].Reps}{amrap}{added}";
+        }
+        var uniform = w.All(s => s.WeightLb == w[0].WeightLb && s.Reps == w[0].Reps);
+        if (uniform) return $"{w.Count} × {w[0].Reps}{amrap} @ {Format.Lb(w[0].WeightLb ?? 0)} lb";
+        var top = w.MaxBy(s => s.WeightLb)!;
+        return $"{w.Count} sets · top {Format.Lb(top.WeightLb ?? 0)} × {top.Reps}{(top.Kind == SetKind.Amrap ? "+" : "")}";
+    }
+
+    public static string? DeltaLabel(SessionExercise? se)
+    {
+        if (se?.Outcome is null) return null;
+        var before = Deserialize(se.StateBeforeJson);
+        var after = Deserialize(se.StateAfterJson);
+        return se.Outcome switch
+        {
+            Outcome.Increase when before is not null && after is not null && after.TrainingMaxLb != before.TrainingMaxLb && se.Rule == RuleType.Wave
+                => $"TM +{Format.Lb(after.TrainingMaxLb - before.TrainingMaxLb)}",
+            Outcome.Increase when before is not null && after is not null && after.WeightLb > before.WeightLb
+                => $"+{Format.Lb(after.WeightLb - before.WeightLb)} lb",
+            Outcome.Increase => "up",
+            Outcome.RepUp => "+1 rep",
+            Outcome.TimeUp when before is not null && after is not null => $"+{after.Seconds - before.Seconds} s",
+            Outcome.TimeUp => "+time",
+            Outcome.Retry => "retry",
+            Outcome.Deload => "deload",
+            Outcome.StageDown => "new scheme",
+            Outcome.CycleAdvance when after is not null => $"week {after.CycleWeek}",
+            Outcome.AtCap => "at cap",
+            _ => null,
+        };
+    }
+
+    public static LiftState? Deserialize(string? json) => json is null ? null : JsonSerializer.Deserialize<LiftState>(json, Json);
+    private static string Serialize(LiftState s) => JsonSerializer.Serialize(s, Json);
+
+    // ───────────────────────── Session lifecycle ─────────────────────────
+
+    public async Task<Session?> GetActiveAsync()
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var id = await db.Sessions.Where(s => s.Status == SessionStatus.InProgress)
+            .OrderByDescending(s => s.StartedAt).Select(s => (int?)s.Id).FirstOrDefaultAsync();
+        return id is null ? null : await LoadSession(db, id.Value);
+    }
+
+    public async Task<Session?> GetSessionAsync(int id)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        return await LoadSession(db, id);
+    }
+
+    private static Task<Session?> LoadSession(AppDb db, int id) =>
+        db.Sessions.AsNoTracking()
+            .Include(s => s.Exercises.OrderBy(e => e.Order)).ThenInclude(e => e.Exercise)
+            .Include(s => s.Exercises).ThenInclude(e => e.Sets.OrderBy(x => x.Index))
+            .AsSplitQuery()
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+    /// <summary>Starts the next (or a chosen) day of the active program. Returns the in-progress session if one exists.</summary>
+    public async Task<int> StartAsync(int? dayId = null)
+    {
+        if (await GetActiveAsync() is { } existing) return existing.Id;
+        var next = await GetNextAsync(dayId) ?? throw new InvalidOperationException("No active program");
+        await using var db = await dbf.CreateDbContextAsync();
+        var session = new Session
+        {
+            ProgramId = next.Program.Id,
+            WorkoutDayId = next.Day.Id,
+            Name = next.Day.Name,
+            StartedAt = Now,
+        };
+        var order = 0;
+        foreach (var l in next.Lifts)
+        {
+            session.Exercises.Add(new SessionExercise
+            {
+                ExerciseId = l.Lift.ExerciseId,
+                Order = order++,
+                DayExerciseId = l.Lift.Id,
+                Track = l.Lift.Track,
+                Rule = l.Lift.Rule,
+                RestSeconds = l.Lift.RestSeconds,
+                Sets = l.Sets.Select((p, i) => ToSet(p, i)).ToList(),
+            });
+        }
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.WorkoutStarted, session.Id, session.Name));
+        return session.Id;
+    }
+
+    /// <summary>An ad-hoc session with no program [WD-06].</summary>
+    public async Task<int> StartQuickAsync()
+    {
+        if (await GetActiveAsync() is { } existing) return existing.Id;
+        await using var db = await dbf.CreateDbContextAsync();
+        var session = new Session { Name = "Quick workout", StartedAt = Now };
+        db.Sessions.Add(session);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.WorkoutStarted, session.Id, session.Name));
+        return session.Id;
+    }
+
+    private static SessionSet ToSet(PlannedSet p, int index) => new()
+    {
+        Index = index,
+        Kind = p.Kind,
+        TargetWeightLb = p.WeightLb,
+        TargetReps = p.Reps,
+        TargetRepsMax = p.RepsMax,
+        TargetSeconds = p.Seconds,
+    };
+
+    /// <summary>Logs (or re-logs) a set and saves immediately [LOG-02, LOG-05].</summary>
+    public async Task LogSetAsync(int setId, decimal? weight, int? reps, int? seconds)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var set = await db.SessionSets.Include(s => s.SessionExercise).ThenInclude(se => se.Session)
+            .FirstAsync(s => s.Id == setId);
+        var firstTime = !set.Completed;
+        set.ActualWeightLb = weight ?? set.ActualWeightLb ?? set.TargetWeightLb;
+        set.ActualReps = reps ?? set.ActualReps ?? set.TargetReps;
+        set.ActualSeconds = seconds ?? set.ActualSeconds ?? set.TargetSeconds;
+        set.CompletedAt ??= Now;
+        var session = set.SessionExercise.Session;
+        if (firstTime && settings.AutoRest)
+        {
+            var remaining = await db.SessionSets.AnyAsync(s => s.SessionExercise.SessionId == session.Id
+                                                              && !s.SessionExercise.Skipped && s.CompletedAt == null && s.Id != setId);
+            if (remaining)
+            {
+                var rest = set.Kind == SetKind.Warmup ? Math.Min(60, set.SessionExercise.RestSeconds) : set.SessionExercise.RestSeconds;
+                session.RestTotalSeconds = rest;
+                session.RestEndsAt = Now.AddSeconds(rest);
+            }
+            else
+            {
+                session.RestEndsAt = null;
+            }
+        }
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SetLogged, session.Id, new { set.SessionExercise.ExerciseId, set.ActualWeightLb, set.ActualReps, set.ActualSeconds }));
+        events.Raise(new(AppEventKind.RestChanged, session.Id, session.RestEndsAt));
+    }
+
+    public async Task UndoSetAsync(int setId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var set = await db.SessionSets.Include(s => s.SessionExercise).FirstAsync(s => s.Id == setId);
+        set.CompletedAt = null;
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, set.SessionExercise.SessionId));
+    }
+
+    public async Task AdjustRestAsync(int sessionId, int? addSeconds)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var s = await db.Sessions.FirstAsync(x => x.Id == sessionId);
+        if (addSeconds is { } add && s.RestEndsAt is { } ends)
+        {
+            s.RestEndsAt = (ends < Now ? Now : ends).AddSeconds(add);
+            s.RestTotalSeconds = (int)Math.Max(s.RestTotalSeconds ?? 0, (s.RestEndsAt.Value - Now).TotalSeconds);
+        }
+        else
+        {
+            s.RestEndsAt = null;
+        }
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.RestChanged, sessionId, s.RestEndsAt));
+    }
+
+    public async Task SkipExerciseAsync(int sessionExerciseId, bool skipped)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var se = await db.SessionExercises.FirstAsync(x => x.Id == sessionExerciseId);
+        se.Skipped = skipped;
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, se.SessionId));
+    }
+
+    public async Task AddSetAsync(int sessionExerciseId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var se = await db.SessionExercises.Include(x => x.Sets).Include(x => x.Exercise).FirstAsync(x => x.Id == sessionExerciseId);
+        var last = se.Sets.Where(s => s.Kind != SetKind.Warmup).OrderBy(s => s.Index).LastOrDefault();
+        se.Sets.Add(new SessionSet
+        {
+            Index = se.Sets.Count == 0 ? 0 : se.Sets.Max(s => s.Index) + 1,
+            Kind = SetKind.Working,
+            TargetWeightLb = last?.ActualWeightLb ?? last?.TargetWeightLb ?? DefaultsFor(se.Exercise).Weight,
+            TargetReps = last?.TargetReps ?? DefaultsFor(se.Exercise).Reps,
+            TargetSeconds = last?.TargetSeconds ?? DefaultsFor(se.Exercise).Seconds,
+        });
+        se.Skipped = false;
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, se.SessionId));
+    }
+
+    public async Task RemoveSetAsync(int setId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var set = await db.SessionSets.Include(s => s.SessionExercise).FirstAsync(s => s.Id == setId);
+        db.SessionSets.Remove(set);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, set.SessionExercise.SessionId));
+    }
+
+    /// <summary>Adds an exercise mid-session, seeded from the last time it was done [LOG-07].</summary>
+    public async Task AddExerciseAsync(int sessionId, int exerciseId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var ex = await db.Exercises.FirstAsync(e => e.Id == exerciseId);
+        var order = await db.SessionExercises.Where(x => x.SessionId == sessionId).Select(x => (int?)x.Order).MaxAsync() ?? -1;
+        var (w, r, s) = await LastPerformance(db, exerciseId) ?? DefaultsFor(ex);
+        db.SessionExercises.Add(new SessionExercise
+        {
+            SessionId = sessionId,
+            ExerciseId = exerciseId,
+            Order = order + 1,
+            RestSeconds = 90,
+            Sets = Enumerable.Range(0, 3).Select(i => new SessionSet
+            {
+                Index = i, Kind = SetKind.Working, TargetWeightLb = w, TargetReps = r, TargetSeconds = s,
+            }).ToList(),
+        });
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, sessionId));
+    }
+
+    /// <summary>Replaces the exercise; progression is not applied to a swapped lift [LOG-07].</summary>
+    public async Task SwapExerciseAsync(int sessionExerciseId, int exerciseId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var se = await db.SessionExercises.Include(x => x.Sets).FirstAsync(x => x.Id == sessionExerciseId);
+        var ex = await db.Exercises.FirstAsync(e => e.Id == exerciseId);
+        var (w, r, s) = await LastPerformance(db, exerciseId) ?? DefaultsFor(ex);
+        se.ExerciseId = exerciseId;
+        se.DayExerciseId = null;
+        se.Rule = RuleType.None;
+        foreach (var set in se.Sets.Where(x => !x.Completed))
+        {
+            set.TargetWeightLb = w;
+            set.TargetReps = r;
+            set.TargetSeconds = s;
+            set.Kind = set.Kind == SetKind.Warmup ? SetKind.Warmup : SetKind.Working;
+        }
+        se.Sets.RemoveAll(x => x.Kind == SetKind.Warmup && !x.Completed);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, se.SessionId));
+    }
+
+    public async Task SetNotesAsync(int sessionId, string? notes)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var s = await db.Sessions.FirstAsync(x => x.Id == sessionId);
+        s.Notes = string.IsNullOrWhiteSpace(notes) ? null : notes.Trim();
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<(decimal?, int?, int?)?> LastPerformance(AppDb db, int exerciseId)
+    {
+        var last = await db.SessionSets.AsNoTracking()
+            .Where(s => s.SessionExercise.ExerciseId == exerciseId && s.CompletedAt != null && s.Kind != SetKind.Warmup)
+            .OrderByDescending(s => s.CompletedAt).FirstOrDefaultAsync();
+        return last is null ? null : (last.ActualWeightLb, last.ActualReps, last.ActualSeconds);
+    }
+
+    public static (decimal? Weight, int? Reps, int? Seconds) DefaultsFor(Exercise ex) => ex.Tracking switch
+    {
+        TrackingType.Time => (null, null, 30),
+        TrackingType.WeightTime => (Seeder.DefaultWeight(ex), null, 30),
+        TrackingType.Reps => (null, 8, null),
+        _ => (Seeder.DefaultWeight(ex), 10, null),
+    };
+
+    /// <summary>Discards an in-progress session entirely.</summary>
+    public async Task DiscardAsync(int sessionId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var s = await db.Sessions.FirstAsync(x => x.Id == sessionId);
+        db.Sessions.Remove(s);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.WorkoutDiscarded, sessionId));
+    }
+
+    /// <summary>Finishes the session, applies progression and advances the program [PROG-01, PROG-06].</summary>
+    public async Task FinishAsync(int sessionId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var session = await db.Sessions
+            .Include(s => s.Exercises).ThenInclude(e => e.Sets)
+            .Include(s => s.Exercises).ThenInclude(e => e.Exercise)
+            .AsSplitQuery()
+            .FirstAsync(s => s.Id == sessionId);
+        if (session.Status != SessionStatus.InProgress) return;
+
+        session.Status = SessionStatus.Completed;
+        session.FinishedAt = Now;
+        session.RestEndsAt = null;
+
+        if (session.ProgramId is { } pid)
+        {
+            var loading = settings.Loading;
+            foreach (var se in session.Exercises.Where(e => e.DayExerciseId != null).OrderBy(e => e.Order))
+            {
+                var lift = await db.DayExercises.Include(d => d.Exercise).FirstOrDefaultAsync(d => d.Id == se.DayExerciseId);
+                if (lift is null) continue;
+                var track = await TrackFor(db, pid, lift);
+                var before = track.ToState();
+                var performed = se.Skipped ? [] : se.Sets.OrderBy(s => s.Index).Select(s => s.ToPerformed()).ToList();
+                var result = ProgressionEngine.Evaluate(lift.ToPrescription(), before, performed, loading);
+                track.Apply(result.Next);
+                se.Outcome = result.Outcome;
+                se.OutcomeReason = result.Reason;
+                se.StateBeforeJson = Serialize(before);
+                se.StateAfterJson = Serialize(result.Next);
+            }
+
+            if (pid == settings.ActiveProgramId && session.WorkoutDayId is { } dayId)
+            {
+                var days = await db.Days.Where(d => d.ProgramId == pid).OrderBy(d => d.Order).Select(d => d.Id).ToListAsync();
+                var idx = days.IndexOf(dayId);
+                await db.SaveChangesAsync();
+                await settings.SetAsync(SettingsService.Keys.ActiveNextDay, (idx + 1) % Math.Max(1, days.Count));
+            }
+        }
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.WorkoutFinished, sessionId, session.Name));
+    }
+
+    /// <summary>Overrides the next target from the summary screen [PROG-06].</summary>
+    public async Task OverrideNextAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var se = await db.SessionExercises.Include(x => x.Session).FirstAsync(x => x.Id == sessionExerciseId);
+        if (se.Session.ProgramId is not { } pid || se.DayExerciseId is null) return;
+        var lift = await db.DayExercises.Include(d => d.Exercise).FirstAsync(d => d.Id == se.DayExerciseId);
+        var track = await TrackFor(db, pid, lift);
+        var s = track.ToState();
+        s = se.Rule == RuleType.Wave
+            ? s with { TrainingMaxLb = weight ?? s.TrainingMaxLb }
+            : s with { WeightLb = weight ?? s.WeightLb, Reps = reps ?? s.Reps, Seconds = seconds ?? s.Seconds };
+        track.Apply(s);
+        se.StateAfterJson = Serialize(s);
+        se.OutcomeReason = "Adjusted by you";
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, se.SessionId));
+    }
+
+    /// <summary>Deletes a finished session; rolls back its progression if nothing has changed it since.</summary>
+    public async Task DeleteSessionAsync(int sessionId)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var session = await db.Sessions.Include(s => s.Exercises).FirstAsync(s => s.Id == sessionId);
+        if (session.ProgramId is { } pid)
+        {
+            foreach (var se in session.Exercises.Where(e => e.StateBeforeJson != null))
+            {
+                var track = await db.LiftTracks.FirstOrDefaultAsync(t => t.ProgramId == pid && t.ExerciseId == se.ExerciseId && t.Track == se.Track);
+                if (track is null) continue;
+                if (Deserialize(se.StateAfterJson) == track.ToState() && Deserialize(se.StateBeforeJson) is { } before)
+                    track.Apply(before);
+            }
+        }
+        db.Sessions.Remove(session);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, sessionId));
+    }
+}

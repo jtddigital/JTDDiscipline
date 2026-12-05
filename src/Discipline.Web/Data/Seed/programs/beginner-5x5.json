@@ -1,0 +1,77 @@
+{
+  "key": "beginner-5x5",
+  "name": "Beginner 5×5",
+  "description": "Two alternating full-body days built on the big barbell lifts. Add weight every session.",
+  "category": "Strength",
+  "level": "Beginner",
+  "daysPerWeek": 3,
+  "weeks": 12,
+  "minutes": 45,
+  "schedule": "A,-,B,-,A,-,-",
+  "progression": "+5 lb every session",
+  "days": [
+    {
+      "name": "Workout A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 5,
+          "reps": "5",
+          "weight": 45,
+          "rest": 180,
+          "inc": 5,
+          "warmup": true
+        },
+        {
+          "ex": "bench-press",
+          "sets": 5,
+          "reps": "5",
+          "weight": 45,
+          "rest": 180,
+          "warmup": true
+        },
+        {
+          "ex": "barbell-row",
+          "sets": 5,
+          "reps": "5",
+          "weight": 65,
+          "rest": 180
+        }
+      ]
+    },
+    {
+      "name": "Workout B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 5,
+          "reps": "5",
+          "weight": 45,
+          "rest": 180,
+          "inc": 5,
+          "warmup": true
+        },
+        {
+          "ex": "overhead-press",
+          "sets": 5,
+          "reps": "5",
+          "weight": 45,
+          "rest": 180,
+          "warmup": true
+        },
+        {
+          "ex": "deadlift",
+          "sets": 1,
+          "reps": "5",
+          "weight": 95,
+          "rest": 180,
+          "inc": 10,
+          "warmup": true
+        }
+      ]
+    }
+  ],
+  "order": 0
+}

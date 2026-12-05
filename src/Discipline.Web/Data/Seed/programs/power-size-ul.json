@@ -1,0 +1,203 @@
+{
+  "key": "power-size-ul",
+  "name": "Power & Size Upper/Lower",
+  "description": "Two heavy power days and two higher-rep size days each week.",
+  "category": "Strength + Size",
+  "level": "Intermediate",
+  "daysPerWeek": 4,
+  "weeks": 12,
+  "minutes": 65,
+  "schedule": "UP,LP,-,US,LS,-,-",
+  "progression": "Double progression with heavy and light ranges",
+  "days": [
+    {
+      "name": "Upper Power",
+      "short": "UP",
+      "exercises": [
+        {
+          "ex": "bench-press",
+          "sets": 4,
+          "reps": "3-5",
+          "weight": 135,
+          "rest": 180,
+          "warmup": true
+        },
+        {
+          "ex": "barbell-row",
+          "sets": 4,
+          "reps": "3-5",
+          "weight": 115,
+          "rest": 150
+        },
+        {
+          "ex": "overhead-press",
+          "sets": 3,
+          "reps": "5-8",
+          "weight": 75,
+          "rest": 120
+        },
+        {
+          "ex": "pull-up",
+          "sets": 3,
+          "reps": "5-8",
+          "weight": 0,
+          "rest": 120
+        },
+        {
+          "ex": "barbell-curl",
+          "sets": 2,
+          "reps": "6-10",
+          "weight": 55,
+          "rest": 60
+        },
+        {
+          "ex": "skull-crusher",
+          "sets": 2,
+          "reps": "6-10",
+          "weight": 45,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Lower Power",
+      "short": "LP",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 4,
+          "reps": "3-5",
+          "weight": 165,
+          "rest": 180,
+          "warmup": true
+        },
+        {
+          "ex": "deadlift",
+          "sets": 3,
+          "reps": "3-5",
+          "weight": 205,
+          "rest": 180,
+          "warmup": true
+        },
+        {
+          "ex": "leg-press",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 200,
+          "rest": 90
+        },
+        {
+          "ex": "lying-leg-curl",
+          "sets": 3,
+          "reps": "6-10",
+          "weight": 70,
+          "rest": 75
+        },
+        {
+          "ex": "standing-calf-raise",
+          "sets": 4,
+          "reps": "6-10",
+          "weight": 120,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Upper Size",
+      "short": "US",
+      "exercises": [
+        {
+          "ex": "incline-dumbbell-press",
+          "sets": 4,
+          "reps": "8-12",
+          "weight": 40,
+          "rest": 90
+        },
+        {
+          "ex": "dumbbell-fly",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 20,
+          "rest": 60
+        },
+        {
+          "ex": "seated-cable-row",
+          "sets": 4,
+          "reps": "8-12",
+          "weight": 90,
+          "rest": 90
+        },
+        {
+          "ex": "lat-pulldown",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 80,
+          "rest": 75
+        },
+        {
+          "ex": "lateral-raise",
+          "sets": 3,
+          "reps": "12-20",
+          "weight": 15,
+          "rest": 60
+        },
+        {
+          "ex": "incline-dumbbell-curl",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 15,
+          "rest": 60
+        },
+        {
+          "ex": "rope-pushdown",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 40,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Lower Size",
+      "short": "LS",
+      "exercises": [
+        {
+          "ex": "front-squat",
+          "sets": 4,
+          "reps": "8-12",
+          "weight": 95,
+          "rest": 120
+        },
+        {
+          "ex": "bulgarian-split-squat",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 25,
+          "rest": 90
+        },
+        {
+          "ex": "leg-extension",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 70,
+          "rest": 60
+        },
+        {
+          "ex": "seated-leg-curl",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 60,
+          "rest": 60
+        },
+        {
+          "ex": "seated-calf-raise",
+          "sets": 4,
+          "reps": "10-15",
+          "weight": 70,
+          "rest": 60
+        }
+      ]
+    }
+  ],
+  "order": 8
+}

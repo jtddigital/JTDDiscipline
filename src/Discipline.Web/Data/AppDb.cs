@@ -1,0 +1,56 @@
+using Microsoft.EntityFrameworkCore;
+
+namespace Discipline.Web.Data;
+
+public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
+{
+    public DbSet<Exercise> Exercises => Set<Exercise>();
+    public DbSet<WorkoutProgram> Programs => Set<WorkoutProgram>();
+    public DbSet<WorkoutDay> Days => Set<WorkoutDay>();
+    public DbSet<DayExercise> DayExercises => Set<DayExercise>();
+    public DbSet<LiftTrack> LiftTracks => Set<LiftTrack>();
+    public DbSet<Session> Sessions => Set<Session>();
+    public DbSet<SessionExercise> SessionExercises => Set<SessionExercise>();
+    public DbSet<SessionSet> SessionSets => Set<SessionSet>();
+    public DbSet<AppSetting> Settings => Set<AppSetting>();
+
+    protected override void OnModelCreating(ModelBuilder b)
+    {
+        b.Entity<Exercise>(e =>
+        {
+            e.HasIndex(x => x.Key).IsUnique();
+            e.Property(x => x.PrimaryMuscle).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Equipment).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Tracking).HasConversion<string>().HasMaxLength(20);
+        });
+        b.Entity<WorkoutProgram>(e =>
+        {
+            e.ToTable("Programs");
+            e.HasIndex(x => x.Key).IsUnique();
+            e.HasMany(x => x.Days).WithOne(x => x.Program).HasForeignKey(x => x.ProgramId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<WorkoutDay>(e =>
+            e.HasMany(x => x.Exercises).WithOne(x => x.WorkoutDay).HasForeignKey(x => x.WorkoutDayId).OnDelete(DeleteBehavior.Cascade));
+        b.Entity<DayExercise>(e =>
+        {
+            e.Property(x => x.Rule).HasConversion<string>().HasMaxLength(20);
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+        });
+        b.Entity<LiftTrack>(e => e.HasIndex(x => new { x.ProgramId, x.ExerciseId, x.Track }).IsUnique());
+        b.Entity<Session>(e =>
+        {
+            e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
+            e.HasIndex(x => x.StartedAt);
+            e.HasMany(x => x.Exercises).WithOne(x => x.Session).HasForeignKey(x => x.SessionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SessionExercise>(e =>
+        {
+            e.Property(x => x.Rule).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(20);
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
+            e.HasMany(x => x.Sets).WithOne(x => x.SessionExercise).HasForeignKey(x => x.SessionExerciseId).OnDelete(DeleteBehavior.Cascade);
+        });
+        b.Entity<SessionSet>(e => e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10));
+        b.Entity<AppSetting>(e => e.HasKey(x => x.Key));
+    }
+}

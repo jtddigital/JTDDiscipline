@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Discipline.Core/Discipline.Core.csproj" />
+    <Project Path="src/Discipline.Web/Discipline.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Discipline.Core.Tests/Discipline.Core.Tests.csproj" />
+    <Project Path="tests/Discipline.Web.Tests/Discipline.Web.Tests.csproj" />
+  </Folder>
+</Solution>

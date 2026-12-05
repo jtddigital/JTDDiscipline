@@ -1,0 +1,69 @@
+{
+  "key": "pull-up-builder",
+  "name": "Pull-up Builder",
+  "description": "From your first pull-up to sets of ten. Hangs, rows and rep ladders.",
+  "category": "Skill",
+  "level": "Beginner",
+  "daysPerWeek": 3,
+  "weeks": null,
+  "minutes": 30,
+  "schedule": "A,-,B,-,A,-,-",
+  "progression": "+1 rep per session",
+  "days": [
+    {
+      "name": "Pull A",
+      "short": "A",
+      "exercises": [
+        {
+          "ex": "pull-up",
+          "sets": 5,
+          "reps": "3",
+          "weight": 0,
+          "rest": 120,
+          "rule": "linear"
+        },
+        {
+          "ex": "inverted-row",
+          "sets": 3,
+          "reps": "8",
+          "rest": 75
+        },
+        {
+          "ex": "dead-hang",
+          "sets": 3,
+          "seconds": 30,
+          "rest": 60,
+          "maxSeconds": 90
+        }
+      ]
+    },
+    {
+      "name": "Pull B",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "chin-up",
+          "sets": 5,
+          "reps": "3",
+          "weight": 0,
+          "rest": 120,
+          "rule": "linear"
+        },
+        {
+          "ex": "band-pull-apart",
+          "sets": 3,
+          "reps": "15",
+          "rest": 45
+        },
+        {
+          "ex": "hollow-hold",
+          "sets": 3,
+          "seconds": 20,
+          "rest": 45,
+          "maxSeconds": 60
+        }
+      ]
+    }
+  ],
+  "order": 14
+}

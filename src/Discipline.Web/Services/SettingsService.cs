@@ -1,0 +1,108 @@
+using System.Collections.Concurrent;
+using System.Globalization;
+using Discipline.Core;
+using Discipline.Web.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Discipline.Web.Services;
+
+/// <summary>Key/value settings with an in-memory cache, loaded once at startup.</summary>
+public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents events)
+{
+    private readonly ConcurrentDictionary<string, string> _cache = new();
+
+    public static class Keys
+    {
+        public const string Accent = "theme.accent";
+        public const string Glow = "theme.glow";
+        public const string ChartAccent = "theme.chartAccent";
+        public const string Haptics = "ui.haptics";
+        public const string BigNumbers = "ui.bigNumbers";
+        public const string BarWeight = "load.bar";
+        public const string Plates = "load.plates";
+        public const string DumbbellStep = "load.dumbbellStep";
+        public const string MachineStep = "load.machineStep";
+        public const string CableStep = "load.cableStep";
+        public const string KettlebellStep = "load.kettlebellStep";
+        public const string AutoRest = "rest.auto";
+        public const string HaEnabled = "ha.enabled";
+        public const string ActiveProgram = "active.programId";
+        public const string ActiveNextDay = "active.nextDay";
+        public const string ActiveSince = "active.since";
+    }
+
+    public async Task LoadAsync(CancellationToken ct = default)
+    {
+        await using var db = await dbf.CreateDbContextAsync(ct);
+        foreach (var s in await db.Settings.AsNoTracking().ToListAsync(ct)) _cache[s.Key] = s.Value;
+    }
+
+    public string? Get(string key) => _cache.TryGetValue(key, out var v) ? v : null;
+
+    public async Task SetAsync(string key, string? value)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var row = await db.Settings.FindAsync(key);
+        if (value is null)
+        {
+            if (row is not null) db.Settings.Remove(row);
+            _cache.TryRemove(key, out _);
+        }
+        else
+        {
+            if (row is null) db.Settings.Add(new AppSetting { Key = key, Value = value });
+            else row.Value = value;
+            _cache[key] = value;
+        }
+        await db.SaveChangesAsync();
+        events.Raise(new AppEvent(AppEventKind.SettingsChanged));
+    }
+
+    public Task SetAsync(string key, bool value) => SetAsync(key, value ? "true" : "false");
+    public Task SetAsync(string key, decimal value) => SetAsync(key, value.ToString(CultureInfo.InvariantCulture));
+    public Task SetAsync(string key, int value) => SetAsync(key, value.ToString(CultureInfo.InvariantCulture));
+
+    private bool Bool(string key, bool fallback) => Get(key) is { } v ? v == "true" : fallback;
+    private decimal Dec(string key, decimal fallback) =>
+        decimal.TryParse(Get(key), NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : fallback;
+
+    // Appearance [TH-*]
+    public string Accent => Theme.Normalize(Get(Keys.Accent)) ?? Theme.DefaultAccent;
+    public string AccentInk => Theme.InkFor(Accent);
+    public bool Glow => Bool(Keys.Glow, true);
+    public bool ChartAccent => Bool(Keys.ChartAccent, true);
+    public bool Haptics => Bool(Keys.Haptics, true);
+    public bool BigNumbers => Bool(Keys.BigNumbers, false);
+    public bool AutoRest => Bool(Keys.AutoRest, true);
+    public bool HaEnabled => Bool(Keys.HaEnabled, true);
+
+    /// <summary>Inline style for the root element so the accent is right on the first frame [TH-04].</summary>
+    public string ThemeStyle => $"--accent:{Accent};--accent-ink:{AccentInk}";
+
+    // Loading [PROG-05]
+    public LoadingProfile Loading
+    {
+        get
+        {
+            var plates = (Get(Keys.Plates) ?? "45,35,25,10,5,2.5")
+                .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(p => decimal.TryParse(p, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : 0)
+                .Where(p => p > 0).OrderByDescending(p => p).ToList();
+            return new LoadingProfile
+            {
+                BarWeightLb = Dec(Keys.BarWeight, 45),
+                PlatesLb = plates.Count > 0 ? plates : [45, 35, 25, 10, 5, 2.5m],
+                DumbbellStepLb = Dec(Keys.DumbbellStep, 5),
+                MachineStepLb = Dec(Keys.MachineStep, 5),
+                CableStepLb = Dec(Keys.CableStep, 5),
+                KettlebellStepLb = Dec(Keys.KettlebellStep, 5),
+            };
+        }
+    }
+
+    // Active program
+    public int? ActiveProgramId => int.TryParse(Get(Keys.ActiveProgram), out var i) ? i : null;
+    public int ActiveNextDay => int.TryParse(Get(Keys.ActiveNextDay), out var i) ? i : 0;
+    public DateTime? ActiveSince => DateTime.TryParse(Get(Keys.ActiveSince), CultureInfo.InvariantCulture,
+        DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var d) ? d : null;
+}

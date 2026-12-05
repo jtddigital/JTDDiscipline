@@ -1,0 +1,211 @@
+using Discipline.Core;
+
+namespace Discipline.Web.Data;
+
+public class Exercise
+{
+    public int Id { get; set; }
+    /// <summary>Stable seed key (slug). Custom exercises get "custom-{guid}".</summary>
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "";
+    public Muscle PrimaryMuscle { get; set; }
+    /// <summary>Comma-separated <see cref="Muscle"/> names.</summary>
+    public string SecondaryMuscles { get; set; } = "";
+    public Equipment Equipment { get; set; }
+    public TrackingType Tracking { get; set; }
+    public decimal DefaultIncrement { get; set; } = 5;
+    public bool Unilateral { get; set; }
+    public bool IsCustom { get; set; }
+    public bool IsHidden { get; set; }
+    public string? Notes { get; set; }
+
+    public IEnumerable<Muscle> Secondary => SecondaryMuscles
+        .Split(',', StringSplitOptions.RemoveEmptyEntries)
+        .Select(s => Enum.TryParse<Muscle>(s, out var m) ? m : (Muscle?)null)
+        .Where(m => m is not null).Select(m => m!.Value);
+
+    public string Subtitle => string.Join(" · ", new[] { Equipment.Label(), PrimaryMuscle.Label() }
+        .Concat(Secondary.Take(1).Select(m => m.Label())));
+}
+
+public class WorkoutProgram
+{
+    public int Id { get; set; }
+    /// <summary>Seed key for built-ins; null for custom programs.</summary>
+    public string? Key { get; set; }
+    public string Name { get; set; } = "";
+    public string Description { get; set; } = "";
+    public string Category { get; set; } = "General";
+    public string Level { get; set; } = "All levels";
+    public int DaysPerWeek { get; set; } = 3;
+    public int? Weeks { get; set; }
+    public int Minutes { get; set; } = 45;
+    /// <summary>Seven comma-separated day labels Mon..Sun, "-" for rest.</summary>
+    public string Schedule { get; set; } = "";
+    public string ProgressionSummary { get; set; } = "";
+    public bool IsBuiltIn { get; set; }
+    public int Order { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public List<WorkoutDay> Days { get; set; } = [];
+}
+
+public class WorkoutDay
+{
+    public int Id { get; set; }
+    public int ProgramId { get; set; }
+    public WorkoutProgram Program { get; set; } = null!;
+    public string Name { get; set; } = "";
+    public string Short { get; set; } = "";
+    public int Order { get; set; }
+    public List<DayExercise> Exercises { get; set; } = [];
+}
+
+public class DayExercise
+{
+    public int Id { get; set; }
+    public int WorkoutDayId { get; set; }
+    public WorkoutDay WorkoutDay { get; set; } = null!;
+    public int ExerciseId { get; set; }
+    public Exercise Exercise { get; set; } = null!;
+    public int Order { get; set; }
+    public int Sets { get; set; } = 3;
+    public int RepsMin { get; set; } = 5;
+    public int RepsMax { get; set; } = 5;
+    public int Seconds { get; set; } = 30;
+    public decimal StartWeightLb { get; set; }
+    public decimal? TrainingMaxLb { get; set; }
+    public int RestSeconds { get; set; } = 90;
+    public RuleType Rule { get; set; } = RuleType.Linear;
+    public decimal IncrementLb { get; set; } = 5;
+    public int RepIncrement { get; set; } = 1;
+    public int SecondsIncrement { get; set; } = 5;
+    public int? MaxSeconds { get; set; }
+    public int MissesBeforeDeload { get; set; } = 3;
+    public int DeloadPercent { get; set; } = 10;
+    public int Tier { get; set; } = 1;
+    public bool AutoWarmup { get; set; }
+    /// <summary>Lifts in the same program with the same exercise and track share progression.</summary>
+    public string Track { get; set; } = "";
+
+    public LiftPrescription ToPrescription() => new()
+    {
+        Tracking = Exercise.Tracking,
+        Equipment = Exercise.Equipment,
+        Rule = Rule,
+        Sets = Sets,
+        RepsMin = RepsMin,
+        RepsMax = Math.Max(RepsMin, RepsMax),
+        Seconds = Seconds,
+        IncrementLb = IncrementLb,
+        RepIncrement = RepIncrement,
+        SecondsIncrement = SecondsIncrement,
+        MaxSeconds = MaxSeconds,
+        MissesBeforeDeload = MissesBeforeDeload,
+        DeloadPercent = DeloadPercent,
+        Tier = Tier,
+        AutoWarmup = AutoWarmup,
+    };
+}
+
+/// <summary>Current progression state for one lift track in one program [PROG-01].</summary>
+public class LiftTrack
+{
+    public int Id { get; set; }
+    public int ProgramId { get; set; }
+    public int ExerciseId { get; set; }
+    public string Track { get; set; } = "";
+    public decimal WeightLb { get; set; }
+    public int Reps { get; set; }
+    public int Seconds { get; set; }
+    public decimal TrainingMaxLb { get; set; }
+    public int ConsecutiveMisses { get; set; }
+    public int CycleWeek { get; set; } = 1;
+    public int TierStage { get; set; }
+    public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
+
+    public LiftState ToState() => new()
+    {
+        WeightLb = WeightLb, Reps = Reps, Seconds = Seconds, TrainingMaxLb = TrainingMaxLb,
+        ConsecutiveMisses = ConsecutiveMisses, CycleWeek = CycleWeek, TierStage = TierStage,
+    };
+
+    public void Apply(LiftState s)
+    {
+        WeightLb = s.WeightLb; Reps = s.Reps; Seconds = s.Seconds; TrainingMaxLb = s.TrainingMaxLb;
+        ConsecutiveMisses = s.ConsecutiveMisses; CycleWeek = s.CycleWeek; TierStage = s.TierStage;
+        UpdatedAt = DateTime.UtcNow;
+    }
+}
+
+public enum SessionStatus { InProgress, Completed, Discarded }
+
+public class Session
+{
+    public int Id { get; set; }
+    public int? ProgramId { get; set; }
+    public int? WorkoutDayId { get; set; }
+    public string Name { get; set; } = "";
+    public DateTime StartedAt { get; set; } = DateTime.UtcNow;
+    public DateTime? FinishedAt { get; set; }
+    public SessionStatus Status { get; set; } = SessionStatus.InProgress;
+    public string? Notes { get; set; }
+    /// <summary>Persisted so the rest timer survives reloads [LOG-05].</summary>
+    public DateTime? RestEndsAt { get; set; }
+    public int? RestTotalSeconds { get; set; }
+    public List<SessionExercise> Exercises { get; set; } = [];
+
+    public TimeSpan Duration => (FinishedAt ?? DateTime.UtcNow) - StartedAt;
+}
+
+public class SessionExercise
+{
+    public int Id { get; set; }
+    public int SessionId { get; set; }
+    public Session Session { get; set; } = null!;
+    public int ExerciseId { get; set; }
+    public Exercise Exercise { get; set; } = null!;
+    public int Order { get; set; }
+    public int? DayExerciseId { get; set; }
+    public string Track { get; set; } = "";
+    public RuleType Rule { get; set; } = RuleType.None;
+    public int RestSeconds { get; set; } = 90;
+    public bool Skipped { get; set; }
+    public string? Notes { get; set; }
+    /// <summary>Progression decided at finish [PROG-06].</summary>
+    public Outcome? Outcome { get; set; }
+    public string? OutcomeReason { get; set; }
+    public string? StateBeforeJson { get; set; }
+    public string? StateAfterJson { get; set; }
+    public List<SessionSet> Sets { get; set; } = [];
+}
+
+public class SessionSet
+{
+    public int Id { get; set; }
+    public int SessionExerciseId { get; set; }
+    public SessionExercise SessionExercise { get; set; } = null!;
+    public int Index { get; set; }
+    public SetKind Kind { get; set; }
+    public decimal? TargetWeightLb { get; set; }
+    public int? TargetReps { get; set; }
+    public int? TargetRepsMax { get; set; }
+    public int? TargetSeconds { get; set; }
+    public decimal? ActualWeightLb { get; set; }
+    public int? ActualReps { get; set; }
+    public int? ActualSeconds { get; set; }
+    public DateTime? CompletedAt { get; set; }
+
+    public bool Completed => CompletedAt is not null;
+
+    public PerformedSet ToPerformed() => new(Kind, TargetWeightLb, TargetReps, TargetSeconds,
+        ActualWeightLb, ActualReps, ActualSeconds, Completed);
+
+    /// <summary>Volume in lb (weight × reps) for completed sets.</summary>
+    public decimal Volume => Completed && ActualWeightLb is { } w && ActualReps is { } r ? w * r : 0;
+}
+
+public class AppSetting
+{
+    public string Key { get; set; } = "";
+    public string Value { get; set; } = "";
+}

@@ -1,0 +1,237 @@
+using Discipline.Core;
+using Discipline.Web.Data;
+using Microsoft.EntityFrameworkCore;
+
+namespace Discipline.Web.Services;
+
+public sealed record SessionSummary(int Id, string Name, int? ProgramId, DateTime StartedUtc, DateTime StartedLocal,
+    TimeSpan Duration, decimal Volume, int SetsDone, int SetsPlanned, int Prs, int Exercises);
+
+public sealed record PersonalRecord(int ExerciseId, string Exercise, TrackingType Tracking, int SessionId, DateTime Local,
+    decimal? Weight, int? Reps, int? Seconds, decimal Score)
+{
+    public string Display => Tracking switch
+    {
+        TrackingType.Time => Format.Seconds(Seconds ?? 0),
+        TrackingType.WeightTime => $"{Format.Lb(Weight ?? 0)} × {Format.Seconds(Seconds ?? 0)}",
+        TrackingType.Reps when Weight is > 0 => $"+{Format.Lb(Weight.Value)} × {Reps}",
+        TrackingType.Reps => $"{Reps} reps",
+        _ => $"{Format.Lb(Weight ?? 0)} × {Reps}",
+    };
+
+    public string Detail => Tracking switch
+    {
+        TrackingType.WeightReps => $"e1RM {Format.Lb(Score)} lb",
+        TrackingType.Reps when Weight is > 0 => "Bodyweight +" + Format.Lb(Weight.Value),
+        TrackingType.Reps => "Bodyweight",
+        _ => "Longest hold",
+    };
+}
+
+public sealed record SeriesPoint(DateTime Local, decimal Value, int SessionId);
+
+public sealed record LiftSeries(int ExerciseId, string Name, TrackingType Tracking, string Unit, IReadOnlyList<SeriesPoint> Points);
+
+public enum DayState { Rest, Planned, Done, Today, Missed }
+
+public sealed record WeekDay(DateOnly Date, string Label, DayState State, bool IsToday);
+
+/// <summary>Immutable history view, rebuilt when sessions change [HIS-01..05].</summary>
+public sealed class HistorySnapshot
+{
+    public required IReadOnlyList<SessionSummary> Sessions { get; init; } // newest first
+    public required IReadOnlyList<PersonalRecord> Records { get; init; }  // every PR, newest first
+    public required IReadOnlyDictionary<int, PersonalRecord> Best { get; init; }
+    public required IReadOnlyDictionary<int, LiftSeries> Series { get; init; }
+    public required IReadOnlyList<(int ExerciseId, string Name, int Count)> Frequent { get; init; }
+
+    public IEnumerable<SessionSummary> Between(DateOnly from, DateOnly toExclusive) =>
+        Sessions.Where(s => DateOnly.FromDateTime(s.StartedLocal) >= from && DateOnly.FromDateTime(s.StartedLocal) < toExclusive);
+
+    public static DateOnly WeekStart(DateOnly d) => d.AddDays(-(((int)d.DayOfWeek + 6) % 7));
+
+    /// <summary>Consecutive weeks (ending this week, or last week if this one is still empty) with at least one session.</summary>
+    public int StreakWeeks(DateOnly today)
+    {
+        var weeks = Sessions.Select(s => WeekStart(DateOnly.FromDateTime(s.StartedLocal))).ToHashSet();
+        var w = WeekStart(today);
+        if (!weeks.Contains(w)) w = w.AddDays(-7);
+        var n = 0;
+        while (weeks.Contains(w)) { n++; w = w.AddDays(-7); }
+        return n;
+    }
+
+    /// <summary>Sessions per day for the last <paramref name="weeks"/> weeks, Monday-first columns [HIS-04].</summary>
+    public int[,] Heatmap(DateOnly today, int weeks)
+    {
+        var grid = new int[weeks, 7];
+        var start = WeekStart(today).AddDays(-7 * (weeks - 1));
+        foreach (var s in Sessions)
+        {
+            var d = DateOnly.FromDateTime(s.StartedLocal);
+            var offset = d.DayNumber - start.DayNumber;
+            if (offset < 0 || offset >= weeks * 7) continue;
+            grid[offset / 7, offset % 7]++;
+        }
+        return grid;
+    }
+
+    public IReadOnlyList<WeekDay> Week(DateOnly today, string? schedule)
+    {
+        var start = WeekStart(today);
+        var plan = (schedule ?? "").Split(',', StringSplitOptions.TrimEntries);
+        var done = Between(start, start.AddDays(7)).Select(s => DateOnly.FromDateTime(s.StartedLocal)).ToHashSet();
+        return Enumerable.Range(0, 7).Select(i =>
+        {
+            var d = start.AddDays(i);
+            var planned = i < plan.Length && plan[i] is { Length: > 0 } p && p != "-";
+            var state = done.Contains(d) ? DayState.Done
+                : d == today ? DayState.Today
+                : planned && d < today ? DayState.Missed
+                : planned ? DayState.Planned
+                : DayState.Rest;
+            return new WeekDay(d, d.DayOfWeek.ToString()[..3], state, d == today);
+        }).ToList();
+    }
+}
+
+public sealed class HistoryService : IDisposable
+{
+    private readonly IDbContextFactory<AppDb> _dbf;
+    private readonly AppEvents _events;
+    private readonly TimeProvider _clock;
+    private readonly SemaphoreSlim _lock = new(1, 1);
+    private HistorySnapshot? _snapshot;
+
+    public HistoryService(IDbContextFactory<AppDb> dbf, AppEvents events, TimeProvider clock)
+    {
+        _dbf = dbf;
+        _events = events;
+        _clock = clock;
+        _events.Raised += OnEvent;
+    }
+
+    public void Dispose() => _events.Raised -= OnEvent;
+
+    private void OnEvent(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.WorkoutFinished or AppEventKind.SessionChanged or AppEventKind.WorkoutDiscarded
+            or AppEventKind.ProgramsChanged)
+            _snapshot = null;
+    }
+
+    public TimeZoneInfo Zone => _clock.LocalTimeZone;
+    public DateTime ToLocal(DateTime utc) => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone);
+    public DateOnly Today => DateOnly.FromDateTime(ToLocal(_clock.GetUtcNow().UtcDateTime));
+
+    public async Task<HistorySnapshot> GetAsync()
+    {
+        if (_snapshot is { } s) return s;
+        await _lock.WaitAsync();
+        try
+        {
+            return _snapshot ??= await BuildAsync();
+        }
+        finally { _lock.Release(); }
+    }
+
+    /// <summary>Score used to rank sets of one exercise; higher is better.</summary>
+    public static decimal? Score(TrackingType t, decimal? w, int? r, int? s) => t switch
+    {
+        TrackingType.WeightReps when w is > 0 && r is > 0 => Strength.EstimatedOneRepMax(w.Value, r.Value),
+        TrackingType.Reps when r is > 0 => (w ?? 0) * 1000 + r.Value,
+        TrackingType.Time when s is > 0 => s.Value,
+        TrackingType.WeightTime when s is > 0 => (w ?? 0) * 10000 + s.Value,
+        _ => null,
+    };
+
+    private async Task<HistorySnapshot> BuildAsync()
+    {
+        await using var db = await _dbf.CreateDbContextAsync();
+        var sessions = await db.Sessions.AsNoTracking()
+            .Where(s => s.Status == SessionStatus.Completed)
+            .Include(s => s.Exercises).ThenInclude(e => e.Exercise)
+            .Include(s => s.Exercises).ThenInclude(e => e.Sets)
+            .AsSplitQuery()
+            .OrderBy(s => s.StartedAt)
+            .ToListAsync();
+
+        var best = new Dictionary<int, PersonalRecord>();
+        var records = new List<PersonalRecord>();
+        var series = new Dictionary<int, List<SeriesPoint>>();
+        var summaries = new List<SessionSummary>();
+
+        foreach (var s in sessions)
+        {
+            var local = ToLocal(s.StartedAt);
+            var prs = 0;
+            foreach (var se in s.Exercises)
+            {
+                var ex = se.Exercise;
+                var working = se.Sets.Where(x => x.Completed && x.Kind != SetKind.Warmup).ToList();
+                if (working.Count == 0) continue;
+
+                // PRs: the best set of this session vs the best before it. A first attempt is a baseline, not a PR.
+                var top = working.Select(x => (Set: x, Score: Score(ex.Tracking, x.ActualWeightLb, x.ActualReps, x.ActualSeconds)))
+                    .Where(x => x.Score is not null).MaxBy(x => x.Score);
+                if (top.Set is not null)
+                {
+                    var rec = new PersonalRecord(ex.Id, ex.Name, ex.Tracking, s.Id, local, top.Set.ActualWeightLb,
+                        top.Set.ActualReps, top.Set.ActualSeconds, top.Score!.Value);
+                    if (!best.TryGetValue(ex.Id, out var prev)) best[ex.Id] = rec;
+                    else if (rec.Score > prev.Score)
+                    {
+                        best[ex.Id] = rec;
+                        records.Add(rec);
+                        prs++;
+                    }
+                }
+
+                // Progress series: heaviest working weight, or most reps / longest time.
+                decimal? value = ex.Tracking switch
+                {
+                    TrackingType.WeightReps or TrackingType.WeightTime => working.Max(x => x.ActualWeightLb),
+                    TrackingType.Reps => working.Max(x => x.ActualReps),
+                    TrackingType.Time => working.Max(x => x.ActualSeconds),
+                    _ => null,
+                };
+                if (value is { } v)
+                {
+                    if (!series.TryGetValue(ex.Id, out var list)) series[ex.Id] = list = [];
+                    list.Add(new SeriesPoint(local, v, s.Id));
+                }
+            }
+
+            var active = s.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Where(x => x.Kind != SetKind.Warmup).ToList();
+            summaries.Add(new SessionSummary(s.Id, s.Name, s.ProgramId, s.StartedAt, local,
+                (s.FinishedAt ?? s.StartedAt) - s.StartedAt,
+                s.Exercises.SelectMany(e => e.Sets).Where(x => x.Kind != SetKind.Warmup).Sum(x => x.Volume),
+                active.Count(x => x.Completed), active.Count, prs, s.Exercises.Count(e => e.Sets.Any(x => x.Completed))));
+        }
+
+        var exercises = sessions.SelectMany(s => s.Exercises).Select(e => e.Exercise).DistinctBy(e => e.Id).ToDictionary(e => e.Id);
+        var since = _clock.GetUtcNow().UtcDateTime.AddDays(-120);
+        var frequent = sessions.Where(s => s.StartedAt >= since)
+            .SelectMany(s => s.Exercises.Where(e => e.Sets.Any(x => x.Completed)))
+            .GroupBy(e => e.ExerciseId)
+            .Select(g => (g.Key, exercises[g.Key].Name, g.Count()))
+            .OrderByDescending(x => x.Item3).ThenBy(x => x.Name)
+            .ToList();
+
+        records.Reverse();
+        summaries.Reverse();
+        return new HistorySnapshot
+        {
+            Sessions = summaries,
+            Records = records,
+            Best = best,
+            Series = series.ToDictionary(kv => kv.Key, kv =>
+            {
+                var ex = exercises[kv.Key];
+                var unit = ex.Tracking switch { TrackingType.Reps => "reps", TrackingType.Time => "s", _ => "lb" };
+                return new LiftSeries(ex.Id, ex.Name, ex.Tracking, unit, kv.Value);
+            }),
+            Frequent = frequent,
+        };
+    }
+}

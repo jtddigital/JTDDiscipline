@@ -1,0 +1,73 @@
+using Discipline.Web;
+using Discipline.Web.Components;
+using Discipline.Web.Data;
+using Discipline.Web.Services;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// Storage: /data inside Home Assistant, ./App_Data when run locally [HA-05, GEN-04].
+var dataDir = builder.Configuration["Discipline:DataDir"]
+              ?? Environment.GetEnvironmentVariable("DISCIPLINE_DATA_DIR")
+              ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data");
+Directory.CreateDirectory(dataDir);
+var dbPath = Path.Combine(dataDir, "discipline.db");
+
+builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite($"Data Source={dbPath}"));
+builder.Services.AddDataProtection()
+    .SetApplicationName("Discipline")
+    .PersistKeysToFileSystem(new DirectoryInfo(Path.Combine(dataDir, "keys")));
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<AppEvents>();
+builder.Services.AddSingleton<SettingsService>();
+builder.Services.AddSingleton<WorkoutService>();
+builder.Services.AddSingleton<HistoryService>();
+builder.Services.AddSingleton<ProgramService>();
+builder.Services.AddSingleton<ExportService>();
+builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
+{
+    c.BaseAddress = new Uri(builder.Configuration["Discipline:SupervisorUrl"] ?? "http://supervisor/");
+    c.Timeout = TimeSpan.FromSeconds(10);
+});
+builder.Services.AddSingleton<HaBridge>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<HaBridge>());
+
+var app = builder.Build();
+
+await Startup.InitializeDatabaseAsync(app.Services);
+
+app.UseExceptionHandler("/Error", createScopeForErrors: true);
+// Plain HTTP only: TLS is terminated by Home Assistant [HA-03]. No HSTS, no HTTPS redirect.
+app.UseMiddleware<IngressMiddleware>(app.Configuration.GetValue("Discipline:RestrictToIngress", false));
+app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
+app.UseAntiforgery();
+
+app.MapGet("/healthz", () => Results.Text("ok"));
+app.MapGet("/internal/backup-prepare", async (IDbContextFactory<AppDb> dbf) =>
+{
+    // Called by backup_pre so the hot backup gets a consistent single-file database [HA-09].
+    await using var db = await dbf.CreateDbContextAsync();
+    await db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);");
+    return Results.Text("ok");
+});
+app.MapGet("/export/sets.csv", async (ExportService export, HttpContext ctx) =>
+{
+    ctx.Response.ContentType = "text/csv; charset=utf-8";
+    ctx.Response.Headers.ContentDisposition = $"attachment; filename=\"discipline-sets-{DateTime.Now:yyyyMMdd}.csv\"";
+    await export.WriteSetsCsvAsync(ctx.Response.Body, ctx.RequestAborted);
+});
+app.MapGet("/export/discipline.db", async (ExportService export, HttpContext ctx) =>
+{
+    var copy = await export.SnapshotDatabaseAsync(dbPath);
+    ctx.Response.RegisterForDispose(new TempFile(copy));
+    return Results.File(copy, "application/vnd.sqlite3", $"discipline-{DateTime.Now:yyyyMMdd}.db");
+});
+
+app.MapStaticAssets();
+app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+
+app.Run();
+
+public partial class Program;

@@ -1,0 +1,131 @@
+{
+  "key": "wave-531",
+  "name": "5·3·1 Wave",
+  "description": "Monthly percentage waves off a training max, with an all-out last set. Assistance work uses double progression.",
+  "category": "Strength",
+  "level": "Intermediate",
+  "daysPerWeek": 4,
+  "weeks": null,
+  "minutes": 50,
+  "schedule": "P,-,D,-,B,S,-",
+  "progression": "Training max +5 / +10 lb per 4-week cycle",
+  "days": [
+    {
+      "name": "Press day",
+      "short": "P",
+      "exercises": [
+        {
+          "ex": "overhead-press",
+          "sets": 3,
+          "rest": 180,
+          "rule": "wave",
+          "inc": 5,
+          "tm": 95,
+          "warmup": true
+        },
+        {
+          "ex": "chin-up",
+          "sets": 5,
+          "reps": "5-10",
+          "weight": 0,
+          "rest": 90
+        },
+        {
+          "ex": "dip",
+          "sets": 5,
+          "reps": "8-15",
+          "weight": 0,
+          "rest": 90
+        }
+      ]
+    },
+    {
+      "name": "Deadlift day",
+      "short": "D",
+      "exercises": [
+        {
+          "ex": "deadlift",
+          "sets": 3,
+          "rest": 180,
+          "rule": "wave",
+          "inc": 10,
+          "tm": 225,
+          "warmup": true
+        },
+        {
+          "ex": "good-morning",
+          "sets": 3,
+          "reps": "8-12",
+          "weight": 65,
+          "rest": 90
+        },
+        {
+          "ex": "hanging-leg-raise",
+          "sets": 5,
+          "reps": "10-15",
+          "weight": 0,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Bench day",
+      "short": "B",
+      "exercises": [
+        {
+          "ex": "bench-press",
+          "sets": 3,
+          "rest": 180,
+          "rule": "wave",
+          "inc": 5,
+          "tm": 155,
+          "warmup": true
+        },
+        {
+          "ex": "dumbbell-row",
+          "sets": 5,
+          "reps": "8-12",
+          "weight": 40,
+          "rest": 90
+        },
+        {
+          "ex": "face-pull",
+          "sets": 3,
+          "reps": "12-20",
+          "weight": 30,
+          "rest": 60
+        }
+      ]
+    },
+    {
+      "name": "Squat day",
+      "short": "S",
+      "exercises": [
+        {
+          "ex": "back-squat",
+          "sets": 3,
+          "rest": 180,
+          "rule": "wave",
+          "inc": 10,
+          "tm": 205,
+          "warmup": true
+        },
+        {
+          "ex": "leg-press",
+          "sets": 3,
+          "reps": "10-15",
+          "weight": 180,
+          "rest": 90
+        },
+        {
+          "ex": "ab-wheel-rollout",
+          "sets": 3,
+          "reps": "8-15",
+          "weight": 0,
+          "rest": 60
+        }
+      ]
+    }
+  ],
+  "order": 3
+}
