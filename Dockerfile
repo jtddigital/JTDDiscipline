@@ -18,13 +18,17 @@ RUN \
         arm64) echo linux-musl-arm64 ;; \
         *) echo "Unsupported TARGETARCH: ${TARGETARCH}" >&2 && exit 1 ;; \
     esac > /rid
-COPY src/Discipline.Core/Discipline.Core.csproj src/Discipline.Core/
-COPY src/Discipline.Web/Discipline.Web.csproj src/Discipline.Web/
-RUN dotnet restore src/Discipline.Web/Discipline.Web.csproj -r "$(cat /rid)" -p:PublishReadyToRun=true
+# Restore with the full source: the SDK adds the package that carries _framework/blazor.web.js only
+# when it sees the .razor files. Restoring from the .csproj files alone dropped that script, so no
+# button worked (fixed in 1.1.4) [NF-02].
 COPY src/ src/
+RUN dotnet restore src/Discipline.Web/Discipline.Web.csproj -r "$(cat /rid)" -p:PublishReadyToRun=true
 RUN dotnet publish src/Discipline.Web/Discipline.Web.csproj --no-restore -c Release -r "$(cat /rid)" \
         --self-contained -p:PublishReadyToRun=true -p:Version="${BUILD_VERSION}" -o /app \
-    && rm -f /app/*.pdb
+    && rm -f /app/*.pdb \
+    && test -f /app/wwwroot/_framework/blazor.web.js \
+    && grep -q '"Route":"_framework/blazor.web.js"' /app/Discipline.Web.staticwebassets.endpoints.json \
+    || { echo "The Blazor script is missing from the publish output" >&2; exit 1; }
 
 # --- Runtime: Home Assistant Alpine base ---
 FROM ${BUILD_FROM}

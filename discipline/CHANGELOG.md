@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.4
+
+- **Fixed: buttons, filters and dropdowns now work.** Every earlier image was missing the script that makes them work. The way the image was built left it out, so this affected every device, not just the iPhone app. Links worked because they don't need it.
+- The image build now fails if that script is ever missing, and every published image is started and checked before release.
+
 ## 1.1.3
 
 - **Fixed (iPhone Home Assistant app):** buttons, filters and dropdowns did nothing because the app's main script never ran. The page now notices, downloads the script fresh and starts normally. Links worked all along, which is why only buttons seemed broken.
