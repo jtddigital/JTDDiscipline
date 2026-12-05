@@ -1,8 +1,14 @@
-# Discipline: workout app proposal
+# Discipline: workout app proposal (rev 2)
 
-A self-hosted workout tracker written in C#. It runs on your laptop and you use it from the laptop browser or from your phone over home Wi-Fi. You plan on the big screen and log sets on the phone at the rack.
+A workout planner and tracker written in C# that runs as a **Home Assistant app**. Home Assistant renamed "add-ons" to "apps" in 2026.2; this doc uses both terms. Discipline appears as a **Discipline** entry in the HA sidebar on the laptop and in the HA Companion app on the phone. You plan on the big screen and log sets on the phone.
 
 ![Overview](screenshots/overview.png)
+
+> **What changed from rev 1**
+> - It is hosted as a Home Assistant app instead of a standalone program on the laptop. The QR code and firewall setup are gone, and login, remote access and backups now come from Home Assistant.
+> - Units are **lb only**, there is **one user**, and the UI is **dark only**.
+> - New: **accent color themes**, with 8 presets plus a custom color, in a new Settings screen.
+> - New (optional): Home Assistant **sensors and events**, such as "workout started" or "rest over", that you can use in automations.
 
 ---
 
@@ -10,184 +16,251 @@ A self-hosted workout tracker written in C#. It runs on your laptop and you use 
 
 | Goal | What it means in practice |
 |---|---|
-| **Dead simple** | Open the app and one tap starts today's workout. One tap logs a set. The rest timer starts on its own. Nothing to set up before your first session. |
-| **Automatic progression** | When you finish a session, each lift's next target is worked out from what you actually did. You never have to remember to add 5 lb. |
-| **Pretty and modern** | Dark UI with one accent color, big numbers, smooth charts. Layouts are built for a phone first and spread out to a laptop. |
-| **Local and private** | One process on the laptop with one SQLite file. No cloud, no accounts. |
-| **Fast to build** | One solution, mainstream .NET, nothing unusual to maintain. |
+| **Dead simple** | Open Discipline from the HA sidebar and one tap starts today's workout. One tap logs a set. The rest timer starts on its own. |
+| **Automatic progression** | When you finish a session, each lift's next target is worked out from what you actually did. |
+| **Pretty and modern** | Dark UI, big numbers, smooth charts, and an accent color you pick. |
+| **Lives in Home Assistant** | It installs, updates, backs up and authenticates the same way as every other HA app. Nothing runs on the laptop. |
+| **Fast to build** | One .NET solution and one container image. |
 
-**Not in v1:** multiple users or logins, cloud sync, social features, nutrition, wearables.
+**Not in v1:** multiple users, light theme, kg, cloud sync, nutrition, wearables.
 
 ---
 
 ## 2. Screens (mockups)
 
-All mockups are static HTML in [`docs/mockups/`](mockups/), rendered to PNG in [`docs/screenshots/`](screenshots/). They use the real proposed design tokens, so they double as the starting style guide.
+Static HTML mockups live in [`docs/mockups/`](mockups/) and are rendered to [`docs/screenshots/`](screenshots/). They use the real proposed design tokens, and theming works in them: add `?accent=ember` to any mockup URL to see a different accent.
 
-### Laptop
+### Laptop (inside the HA sidebar panel)
 
 | Today | Programs |
 |---|---|
 | ![Today](screenshots/desktop-today.png) | ![Programs](screenshots/desktop-programs.png) |
-| The next workout with every target already calculated. Arrows mark what went up. One big **Start**. Week strip, streak, recent sessions, PRs. | Prebuilt programs as cards, each with its weekly pattern. The active program shows progress and a shortcut to the next day. |
+| The next workout with every target already calculated. Arrows mark what went up. One big **Start**. | Prebuilt programs as cards. The active program shows progress and a shortcut to the next day. |
 
 | Workout builder | History |
 |---|---|
 | ![Builder](screenshots/desktop-builder.png) | ![History](screenshots/desktop-history.png) |
-| Each exercise is a block: type (weight × reps, reps only, time), sets, reps or rep range, start weight, rest, and a progression rule in plain English. The library is searchable in a side panel. | Consistency heatmap, working-weight trends per lift, a session log, and best sets with estimated 1RM. CSV export. |
+| Each exercise is a block: type, sets, reps or rep range, start weight, rest, and a progression rule in plain English. The library is searchable in a side panel. | Consistency heatmap, lift trends, a session log, and best sets with estimated 1RM. CSV export. |
 
-### Phone
+| Settings › Appearance *(new)* |
+|---|
+| ![Settings](screenshots/desktop-settings.png) |
+| Pick the accent color from 8 presets or enter any hex color. The live preview updates as you choose, and a contrast check keeps button text readable. Shown here in **Ember**. |
+
+### Phone (HA Companion app or mobile browser)
 
 | Today | Active workout | Session complete | Exercises |
 |---|---|---|---|
 | ![](screenshots/phone-today.png) | ![](screenshots/phone-workout.png) | ![](screenshots/phone-summary.png) | ![](screenshots/phone-library.png) |
-| One-thumb **Start**. | Big +/- steppers, **Log set**, plate math, and a rest timer that starts on its own. | Shows exactly what changes next time and why. | Grouped by muscle and filterable. Shows your current weight for each exercise. |
+
+### Accent themes
+
+![Themes](screenshots/themes.png)
 
 ---
 
-## 3. Core features
+## 3. Features
 
 ### 3.1 Exercise database
-- About 200 seeded exercises, shipped as a JSON file and loaded into the database on first run. Each one has a name, primary and secondary muscles, equipment, a **tracking type**, a default increment, and optional notes or cues.
-- **Tracking types:** `WeightReps` (squat), `Reps` (push-up, or pull-up with optional added weight), `Time` (plank), `WeightTime` (farmer carry). The logging UI changes with the type.
-- You can add custom exercises. Seeded ones can be hidden but not deleted.
-- *Option:* the public-domain [free-exercise-db](https://github.com/yuhonas/free-exercise-db) dataset could supply the base list plus instructions. Check its license before importing.
+- About 200 seeded exercises, shipped as JSON and loaded into the database on first start. Each has a name, muscles, equipment, a **tracking type**, a default increment and cues.
+- **Tracking types:** `WeightReps`, `Reps` (bodyweight, with optional added weight), `Time` (plank), `WeightTime` (carries).
+- You can add custom exercises. Seeded ones can be hidden.
 
-### 3.2 Workout design (builder)
-- A **program** has one or more **workout days** (Upper A, Lower A…). Each day is an ordered list of exercises.
-- For each exercise you set: sets, reps (fixed or a range like 8–12) **or** seconds, start weight, rest time, and a **progression rule**.
-- Advanced but tucked away: per-set customization (warm-ups, AMRAP last set, percentage sets) and automatic warm-up sets.
-- "Quick workout": a one-off session with no program, logged straight into history.
+### 3.2 Workout design
+- A **program** has one or more **workout days**, and each day is an ordered list of exercises.
+- For each exercise you set: sets, reps (fixed or a range) **or** seconds, start weight, rest time, and a **progression rule**.
+- Tucked away for advanced use: per-set overrides (warm-ups, AMRAP, percentage sets) and automatic warm-up sets.
+- **Quick workout:** a one-off session with no program.
 
 ### 3.3 Automatic progression
-The engine runs when a session finishes. It decides each exercise's next target and shows it on the summary screen, where you can override it. It is pure C# with no UI, so it is easy to unit test.
+The engine runs when a session finishes. It decides each exercise's next target and shows it on the summary screen, where you can override it. It is pure C# and unit-tested.
 
 | Rule | Behavior | Used by |
 |---|---|---|
-| **Linear** | All working sets hit target → `+increment` (default 5 lb upper / 10 lb lower). Miss → retry same weight. *N* misses in a row (default 3) → deload *X*% (default 10%). | Beginner 5×5, Upper/Lower, Full Body |
-| **Double progression** | Work within a rep range. When every set hits the top of the range → `+increment` and reset to the bottom. Otherwise aim for +1 rep. | PPL, accessories, Dumbbell Only |
-| **Time** | All holds completed → `+N s` (default 5) up to a cap, then suggest a harder variation. | Planks, wall sits, Bodyweight Basics |
-| **Percentage wave** | Sets come from % of a training max on a 3–4 week cycle. The training max goes up at the end of each cycle (+5 / +10 lb). | 5·3·1 Wave |
-| **Tiered** | Each tier (T1/T2/T3) changes its rep scheme on failure before it deloads. | Tiered Linear |
+| **Linear** | All working sets hit target → `+increment` (5 lb upper / 10 lb lower). Miss → retry the same weight. 3 misses in a row → deload 10%. | 5×5, Upper/Lower, Full Body |
+| **Double progression** | Work within a rep range. When every set hits the top of the range → `+increment` and reset to the bottom. | PPL, accessories, Dumbbell Only |
+| **Time** | All holds completed → `+5 s` up to a cap. | Planks, Bodyweight Basics |
+| **Percentage wave** | Sets come from % of a training max. The max goes up +5 / +10 lb at the end of each cycle. | 5·3·1 Wave |
+| **Tiered** | Each tier (T1/T2/T3) changes its rep scheme before it deloads. | Tiered Linear |
 | **None** | Manual. | Anything |
 
-Other details:
-- Weights round to what you can actually load: smallest plate pair, dumbbell steps, machine stack steps. You configure these per equipment type in Settings.
-- Units are **lb** or **kg** (global setting). Weights are stored in kg internally so you can switch units without losing precision.
-- Estimated 1RM uses the Epley formula, for PRs and charts.
+Weights round to what you can actually load, using your bar weight, plate pairs, dumbbell steps and machine steps (set in Settings › Units & plates). The plate breakdown for each set is shown during the workout. Estimated 1RM uses the Epley formula.
 
-### 3.4 Logging a session
-- Today → **Start** creates a session from the next day in the program. Targets are pre-filled.
-- Tap **Log set** to accept the target. Use the steppers first if you did something different. The rest timer starts automatically, with vibration where the phone supports it.
-- Every tap is saved to the server right away. If the phone locks, the browser reloads, or you switch devices, nothing is lost and you can pick up on either screen.
-- You can swap or skip exercises, add an extra set, or add notes during the session.
+### 3.4 Logging
+- **Start** pre-fills every target. Tap **Log set** to accept it, or adjust with the steppers first. The rest timer starts automatically, with haptics where the phone supports them.
+- **Every tap is saved to the server immediately.** If the phone locks or the HA app reloads, the in-progress session resumes exactly where it was, on either device.
+- You can swap or skip exercises, add a set, and add notes.
 
 ### 3.5 History
-- Every session and set is kept forever. The views are a calendar heatmap, a session list and detail, per-exercise charts (working weight, e1RM, volume), and PR tracking.
-- CSV export and a one-click database backup (copy of the `.db` file).
+- Every session and set is kept. Views: heatmap, session list and detail, per-lift charts (weight, e1RM, volume), and PRs.
+- CSV export. The database is also included in every Home Assistant backup (see §4.5).
 
-### 3.6 Prebuilt programs (seeded, read-only, "Copy to edit")
-Beginner 5×5 · Upper / Lower · Push / Pull / Legs · 5·3·1 Wave · Tiered Linear (T1/T2/T3) · Full Body 3× · Bodyweight Basics · Dumbbell Only.
-These use generic names for well-known training patterns and are defined in a seed JSON file, so adding more is just data.
+### 3.6 Prebuilt programs
+Beginner 5×5 · Upper / Lower · Push / Pull / Legs · 5·3·1 Wave · Tiered Linear · Full Body 3× · Bodyweight Basics · Dumbbell Only. They are seed data, read-only, and you copy one to edit it.
+
+### 3.7 Accent color theming *(new)*
+- **Dark only.** The only thing a theme changes is a single `--accent` color. The soft fills, borders, glows, focus rings and chart fills are all derived from it with CSS `color-mix()`, so any color you pick looks consistent everywhere.
+- **8 presets:** Volt, Electric, Ember, Violet, Rose, Mint, Gold, Ice. You can also enter a custom hex color.
+- **Auto contrast:** the text color on accent buttons switches between near-black and white automatically based on WCAG contrast. Settings shows the ratio so you can't pick a color that makes buttons unreadable.
+- **Status colors stay fixed:** PR = violet, retry/miss = amber, failure = red. Their meaning doesn't change with the theme.
+- The theme is saved in the database and rendered by the server on the root element, so the color is correct on the first frame with no flash. It applies to the laptop and phone alike.
+- Toggles: glow effects, accent-colored charts, haptics, big workout numbers.
+
+### 3.8 Home Assistant integration *(optional, M7)*
+The app can talk to HA through the Supervisor API (`homeassistant_api: true`), so your workouts can drive automations.
+
+**Entities**, republished on startup and whenever something changes:
+
+| Entity | Value |
+|---|---|
+| `binary_sensor.discipline_workout_active` | on during a session |
+| `sensor.discipline_next_workout` | `Lower A` |
+| `sensor.discipline_last_workout` | timestamp, with duration and volume as attributes |
+| `sensor.discipline_streak_weeks` | `9` |
+| `sensor.discipline_rest_remaining` | seconds, updated only while a rest timer runs |
+
+**Events:** `discipline_workout_started`, `discipline_set_logged`, `discipline_rest_finished`, `discipline_workout_finished` (with a summary payload) and `discipline_pr` (new PR).
+
+Example automations:
+- Workout started → turn on the garage gym lights and heater, and start a playlist.
+- Rest finished → announce "Set 4, 235" on the gym speaker.
+- PR → flash the lights.
+- No workout for 3 days → send a phone notification.
+
+*Note:* entities created through the REST states API are not registry entities, which is why they are republished. If you run an MQTT broker (Mosquitto), MQTT discovery would give proper devices and entities instead. Decide later.
 
 ---
 
 ## 4. Architecture
 
 ```
-┌──────────── Laptop ────────────────────────────────────────┐
-│  Discipline.Web  (ASP.NET Core, Kestrel on 0.0.0.0:5080)    │
-│   ├─ Blazor Web App (Interactive Server render mode)        │
-│   ├─ Minimal API  /api/*   (export, backup, health)         │
-│   ├─ Discipline.Core  (domain + progression engine)         │
-│   └─ EF Core  →  SQLite  discipline.db                      │
-└──────────────────────────────▲──────────────────────────────┘
-                               │ home Wi-Fi (http://192.168.x.x:5080)
-                 laptop browser │ phone browser
+┌────────── Home Assistant host (HAOS) ───────────────────────────────┐
+│                                                                     │
+│  HA Core ──(ingress proxy, HA login)──┐                             │
+│     ▲                                 ▼                             │
+│     │                ┌──── Discipline app container ────────────┐   │
+│     │                │  ASP.NET Core (.NET 10) on :8099         │   │
+│     │  Supervisor    │   ├─ Blazor Web App (Interactive Server) │   │
+│     └──── API ───────│   ├─ Discipline.Core (progression, etc.) │   │
+│   (sensors/events)   │   ├─ HA bridge (Supervisor API client)   │   │
+│                      │   └─ EF Core → SQLite /data/discipline.db│   │
+│                      └──────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────────────────┘
+        ▲ laptop browser (HA sidebar)        ▲ phone (Companion app)
+        └────────── local network, or HA remote access ─────────┘
 ```
 
-### Stack
+### 4.1 Stack
 | Concern | Choice | Why |
 |---|---|---|
-| Runtime | **.NET 10 (LTS)** | Current long-term support release. |
-| UI | **Blazor Web App, Interactive Server** | All C#, no JS build chain, and a single process. On a LAN the SignalR round-trip is a few milliseconds, so taps feel instant. |
-| Styling | **Hand-written CSS with design tokens** (the mockups' `styles.css`), scoped `.razor.css` per component | Gets the look in the mockups without fighting a component library's theme. No Bootstrap. |
-| Charts | Small custom SVG components (line, sparkline, heatmap) | Lightweight and matches the style. A charting package can be added later if needed. |
-| Data | **EF Core + SQLite** | Zero setup. One file is easy to back up. Migrations run on startup. |
-| Tests | xUnit for `Discipline.Core` (progression rules, plate rounding, e1RM) | The logic that has to be right is isolated and easy to test. |
+| Runtime | **.NET 10 (LTS)** on `mcr.microsoft.com/dotnet/aspnet:10.0-alpine` | Microsoft-maintained base image built for both 64-bit architectures HA supports (`amd64`, `aarch64`). Small, about 110 MB. |
+| UI | **Blazor Web App, Interactive Server** | All C#, one process, and no API layer to keep in sync. Its SignalR websocket works through HA ingress, which supports websockets. |
+| Styling | Hand-written CSS design tokens (from the mockups), scoped `.razor.css` | Gives the look in the mockups and makes theming a single CSS variable. |
+| Charts | Small custom SVG components | Lightweight and use the theme colors. |
+| Data | **EF Core + SQLite** at `/data/discipline.db` | `/data` is the app's persistent volume and is included in HA backups. |
+| Tests | xUnit on `Discipline.Core` | Progression, plate rounding, e1RM, contrast math. |
 
-**Why Interactive Server rather than WebAssembly?** It's simpler: one project, no API layer to keep in sync, and instant startup on the phone. The risk is that a phone drops the SignalR connection when the screen locks. Two things cover that: every action is saved immediately, and the app reconnects and resumes the in-progress session on wake. .NET 10's circuit-state persistence helps too. If that ever feels clunky, the UI components can move to the WebAssembly render mode with little rework.
+### 4.2 Running behind HA ingress
+Ingress is how HA shows an app inside its own UI with HA's login. The app has to handle three things:
+1. **Dynamic base path.** HA proxies `/api/hassio_ingress/<token>/…` to the app and sends `X-Ingress-Path`. A small middleware sets `Request.PathBase` from that header, and `App.razor` renders `<base href="@ingressPath/">`. All links, static assets and the Blazor websocket then resolve correctly.
+2. **Trust only the ingress proxy.** HA's login is the security. The app accepts requests on port 8099 only from the Supervisor's ingress address (`172.30.32.2`) and does not publish a host port by default.
+3. **Reconnects.** Ingress sessions and phone screen locks can drop the Blazor circuit. Saving every action immediately and resuming on reconnect covers it.
 
-### Projects
+Because the same app also runs with no ingress header, **day-to-day development happens on the laptop** with `dotnet watch` at `http://localhost:5080`. Only packaging needs HA.
+
+### 4.3 Packaging and distribution
 ```
-src/
-  Discipline.Web/          ASP.NET Core host, Blazor components, EF Core, seed data
-    Components/            Pages (Today, Workout, Programs, Builder, Exercises, History, Settings)
-    Data/                  DbContext, migrations, Seed/*.json (exercises, programs)
-    wwwroot/css/app.css    design tokens (from docs/mockups/styles.css)
-  Discipline.Core/         Entities, progression engine, unit conversion, plate math
-tests/
-  Discipline.Core.Tests/
+repository.yaml                 HA app repository manifest
+discipline/                     the HA app definition
+  config.yaml                   name, version, arch, ingress, image, options
+  DOCS.md  CHANGELOG.md  icon.png  logo.png
+  translations/en.yaml
+src/  tests/                    .NET solution
+Dockerfile                      multi-stage: sdk → publish → aspnet-alpine
+.github/workflows/publish.yml   on tag: build amd64 + aarch64 → GHCR
 ```
 
-### Data model (first cut)
+`discipline/config.yaml` (sketch):
+```yaml
+name: Discipline
+version: "1.0.0"
+slug: discipline
+description: Workout planner and tracker with automatic progression
+arch: [amd64, aarch64]
+image: ghcr.io/jtddigital/discipline-{arch}
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:dumbbell
+panel_title: Discipline
+homeassistant_api: true          # only needed for §3.8
+backup: hot
+backup_pre: wget -qO- http://127.0.0.1:8099/internal/backup-prepare   # SQLite checkpoint
+options:
+  log_level: info
+schema:
+  log_level: list(debug|info|warning|error)
 ```
-Exercise         Id, Name, PrimaryMuscle, SecondaryMuscles, Equipment, TrackingType,
-                 DefaultIncrementKg, IsCustom, IsHidden, Notes
-Program          Id, Name, Description, Goal, Level, DaysPerWeek, IsBuiltIn, ProgressionStyle
-WorkoutDay       Id, ProgramId, Name, Order
-DayExercise      Id, WorkoutDayId, ExerciseId, Order, Sets, RepsMin, RepsMax, Seconds,
-                 RestSeconds, ProgressionRule (type + JSON params), AutoWarmup
-SetTemplate      Id, DayExerciseId, Index, Kind (Warmup/Working/AMRAP), Reps, Seconds, PercentOfTM   -- optional per-set overrides
-ExerciseState    Id, DayExerciseId, CurrentWeightKg, CurrentReps, CurrentSeconds,
-                 TrainingMaxKg, ConsecutiveMisses, CycleWeek                 -- the "next target"
-ActiveProgram    ProgramId, StartedOn, NextWorkoutDayId
-Session          Id, WorkoutDayId?, StartedAt, FinishedAt, Notes, BodyweightKg?
-SessionSet       Id, SessionId, ExerciseId, Order, SetIndex, Kind,
-                 TargetWeightKg, TargetReps, TargetSeconds,
-                 ActualWeightKg, ActualReps, ActualSeconds, CompletedAt
-Setting          Key, Value   (units, plate inventory, bar weight, default rest, theme)
+
+**Release flow:** push a tag → GitHub Actions builds both architectures and pushes the images to GHCR → bump `version` in `config.yaml` → HA shows **Update** like any other app.
+
+**Prebuilt images rather than building on the HA box:** building .NET on a Raspberry Pi-class device is slow and memory-hungry. With prebuilt images, an install or update is just a download.
+
+### 4.4 Data model (first cut)
 ```
-Copying a built-in program creates a full copy, so editing your version never changes the original template.
+Exercise      Id, Name, PrimaryMuscle, SecondaryMuscles, Equipment, TrackingType,
+              DefaultIncrementLb, IsCustom, IsHidden, Notes
+Program       Id, Name, Description, Goal, Level, DaysPerWeek, IsBuiltIn
+WorkoutDay    Id, ProgramId, Name, Order
+DayExercise   Id, WorkoutDayId, ExerciseId, Order, Sets, RepsMin, RepsMax, Seconds,
+              RestSeconds, ProgressionRule (type + JSON params), AutoWarmup
+SetTemplate   Id, DayExerciseId, Index, Kind (Warmup/Working/AMRAP), Reps, Seconds, PercentOfTM
+ExerciseState Id, DayExerciseId, WeightLb, Reps, Seconds, TrainingMaxLb,
+              ConsecutiveMisses, CycleWeek                        -- the "next target"
+ActiveProgram ProgramId, StartedOn, NextWorkoutDayId
+Session       Id, WorkoutDayId?, StartedAt, FinishedAt, Notes, BodyweightLb?
+SessionSet    Id, SessionId, ExerciseId, Order, SetIndex, Kind,
+              TargetWeightLb, TargetReps, TargetSeconds,
+              ActualWeightLb, ActualReps, ActualSeconds, CompletedAt
+Setting       Key, Value   (accent, glow, haptics, bar weight, plate inventory,
+                            rest defaults, HA integration toggles)
+```
+There is one user and units are lb, so there is no profile table and no unit conversion. Weights are stored as `decimal` lb so 2.5 lb plates stay exact.
+
+### 4.5 Security, access and backups
+- **Login:** Home Assistant's own, through ingress. There is no separate password and the app port is not exposed. This is light to maintain and is stronger than rev 1.
+- **Remote access** works with whatever HA remote access you already have (Nabu Casa or your own proxy), so you can log a workout at a commercial gym as well as at home.
+- **Backups:** HA backups include `/data`, so your full history is in every HA backup. `backup_pre` checkpoints SQLite first so the copy is consistent.
+- **Screen wake lock:** browsers only allow it over HTTPS. If you reach HA over HTTPS (Nabu Casa or your own certificate), the app keeps the screen awake during workouts. Otherwise your phone's auto-lock applies, and nothing is lost because every tap is saved.
+
+### 4.6 Resource use
+About 100–150 MB RAM while idle and negligible CPU. Fine on HA Green / Yellow, Pi 4/5 (64-bit) or any x86 box.
 
 ---
 
-## 5. Running it on the laptop and phone
-
-- `dotnet run` (or a published self-contained `Discipline.exe`) listens on `http://0.0.0.0:5080`.
-- On first run the app:
-  - finds the laptop's LAN IP and shows it on screen with a **QR code** (bottom of the sidebar) for the phone to scan;
-  - prints the firewall command to allow port 5080 on private networks (Windows: `New-NetFirewallRule -DisplayName Discipline -Direction Inbound -LocalPort 5080 -Protocol TCP -Profile Private -Action Allow`).
-- On the phone, use **Add to Home Screen** for an app-like icon and full-screen view (web manifest plus icons).
-- *Optional:* start automatically with Windows via Task Scheduler, or install as a Windows Service using `UseWindowsService()`.
-
-### Security (deliberately light)
-- No login. Binding to the LAN plus a Windows firewall rule scoped to the **Private** profile only.
-- *Later, if wanted:* a 4-digit PIN cookie, or HTTPS with a local CA (mkcert). HTTPS is also what unlocks the browser's **screen wake-lock** API and an offline-capable PWA on the phone. Over plain HTTP, the phone's own auto-lock setting applies during workouts.
-
----
-
-## 6. Milestones
+## 5. Milestones
 
 | # | Deliverable | Rough size |
 |---|---|---|
-| M0 | Solution skeleton, design tokens, app shell (sidebar / tab bar), LAN hosting + QR, SQLite + migrations | 1 day |
-| M1 | Exercise library: seed ~200, browse/search/filter, custom exercises | 1 day |
-| M2 | Programs + builder: days, exercise blocks, set/rep/time config, progression rule picker, seed 8 programs, copy-to-edit | 2–3 days |
-| M3 | Active workout: start from Today, log sets, steppers, rest timer, plate math, resume after disconnect | 2 days |
-| M4 | Progression engine + session summary (unit-tested), override next targets | 1–2 days |
-| M5 | History: session list/detail, heatmap, lift charts, PRs, CSV export, backup | 2 days |
-| M6 | Polish: animations, empty states, settings (units, plates, bar, rest defaults), home-screen icon | 1–2 days |
+| **M0** | **Packaging spike first:** a skeleton Blazor app running in HA behind ingress (base path, websocket, phone Companion app), multi-arch Dockerfile, `config.yaml`, GitHub Actions → GHCR, installed on your HA. Plus design tokens and the app shell. | 1–2 days |
+| M1 | Exercise library: seed data, browse/search/filter, custom exercises | 1 day |
+| M2 | Programs + builder: days, blocks, set/rep/time, progression picker, 8 seeded programs, copy-to-edit | 2–3 days |
+| M3 | Active workout: log sets, steppers, rest timer, plate math, resume after reconnect | 2 days |
+| M4 | Progression engine + session summary (unit-tested), overrides | 1–2 days |
+| M5 | History: list/detail, heatmap, charts, PRs, CSV export | 2 days |
+| M6 | Settings + **accent theming** + polish (units & plates, rest defaults, empty states, motion) | 1–2 days |
+| M7 | *(optional)* HA bridge: sensors and events for automations | 1 day |
 
-Each milestone ends with something usable. After M4 you can train with it for real.
+M0 tackles the main technical risk (Blazor behind ingress) before any feature work. After M4 you can train with the app for real.
 
 ---
 
-## 7. Decisions for you
+## 6. Decisions for you
 
-1. **Units:** lb by default (as mocked), or kg?
-2. **One user or a household?** v1 assumes one person. Adding simple profiles (no passwords) is cheap if done early.
-3. **Laptop OS:** I'm assuming Windows (firewall and autostart notes). Say if it's macOS or Linux.
-4. **Program list:** are the 8 programs above the right set? Any specific plan you already follow that you want included exactly?
-5. **Theme:** dark only (as mocked), or dark + light?
-6. **Accent color:** volt green as shown, or something else? It's a single CSS variable.
+1. **What does your HA run on?** HA Green/Yellow, a Pi, or an x86 box? This confirms the `aarch64` and/or `amd64` images.
+2. **Repository visibility.** HA installs apps by cloning a repository URL and pulling the image, and neither step can use credentials. Options:
+   - **a)** Make `JTDDiscipline` public. Simplest.
+   - **b)** Keep the code private. A tiny public repo holds only `repository.yaml` and `config.yaml`, pointing at a public GHCR image.
+   - **c)** Copy the app folder into HA's `/addons` share (Samba/SSH) as a *local app*. HA then builds it on-device, which is slow but fully private.
+3. **HA integration (M7):** do you want it in v1? If yes, do you run an MQTT broker (better entities) or should I use the simple REST approach?
+4. **Program list:** are the 8 programs right? Is there a specific plan you follow that you want included exactly?
+5. **Default accent:** keep Volt as the out-of-the-box color?

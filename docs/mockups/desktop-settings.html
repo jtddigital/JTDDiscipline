@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Settings · Appearance</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  .wrap { display: grid; grid-template-columns: 210px minmax(0, 1fr) 340px; gap: 24px; position: relative; }
+  .sub a { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border-radius: 10px; color: var(--text-2); font-weight: 500; }
+  .sub a.on { background: var(--surface-2); color: var(--text); }
+  .sub a.on svg { color: var(--accent); }
+  .sw { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .s { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 16px 8px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--bg-2); }
+  .s .c { width: 44px; height: 44px; border-radius: 50%; position: relative; box-shadow: inset 0 -6px 12px rgba(0,0,0,.18); }
+  .s span { font-size: 13px; font-weight: 500; color: var(--text-2); }
+  .s.on { border-color: var(--accent-line); background: var(--accent-soft); }
+  .s.on .c { box-shadow: 0 0 0 3px var(--bg), 0 0 0 5px var(--accent), 0 0 24px var(--accent); }
+  .s.on span { color: var(--text); }
+  .opt { display: flex; align-items: center; gap: 14px; padding: 14px 0; border-top: 1px solid var(--line); }
+  .opt:first-of-type { border-top: 0; }
+  .tog { width: 44px; height: 26px; border-radius: 99px; background: var(--surface-3); position: relative; flex: none; }
+  .tog::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--text-2); }
+  .tog.on { background: var(--accent); }
+  .tog.on::after { left: 21px; background: var(--accent-ink); }
+  .pv { background: var(--bg); border: 1px solid var(--line-2); border-radius: 26px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  .pset { display: grid; grid-template-columns: 22px 1fr 1fr 36px; align-items: center; gap: 8px; height: 46px; padding: 0 8px 0 12px; border-radius: 12px; background: var(--surface); font-family: "Inter Display"; font-weight: 600; }
+  .pset .ck { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+  .pset .ck svg { stroke-width: 2.8; }
+  .hex { display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); font-family: "JetBrains Mono"; font-size: 13px; }
+</style></head>
+<body>
+<div class="app">
+  <aside class="side" data-on="settings"></aside>
+  <main class="main">
+    <div class="head">
+      <div><h1>Settings</h1><div class="sub">Saved instantly. Your phone picks up changes on its next tap.</div></div>
+    </div>
+    <div class="wrap">
+      <nav class="sub col gap4">
+        <a class="on"><i data-i="sparkle"></i>Appearance</a>
+        <a><i data-i="dumbbell"></i>Units &amp; plates</a>
+        <a><i data-i="timer"></i>Rest timer</a>
+        <a><i data-i="trend"></i>Progression defaults</a>
+        <a><i data-i="home"></i>Home Assistant</a>
+        <a><i data-i="note"></i>Data &amp; export</a>
+      </nav>
+
+      <div class="col gap20">
+        <section class="card" style="padding:22px 24px">
+          <div class="row between">
+            <div>
+              <div style="font-weight:650;font-size:17px">Accent color</div>
+              <div class="muted" style="margin-top:4px;font-size:13px">Buttons, checkmarks, progress, highlights and charts. The background stays dark.</div>
+            </div>
+            <span class="tag up">Ember</span>
+          </div>
+          <div class="sw" style="margin-top:18px">
+            <div class="s"><div class="c" style="background:#C8FF3D"></div><span>Volt</span></div>
+            <div class="s"><div class="c" style="background:#4DA8FF"></div><span>Electric</span></div>
+            <div class="s on"><div class="c" style="background:#FF7A3D"></div><span>Ember</span></div>
+            <div class="s"><div class="c" style="background:#A98BFF"></div><span>Violet</span></div>
+            <div class="s"><div class="c" style="background:#FF5C8D"></div><span>Rose</span></div>
+            <div class="s"><div class="c" style="background:#3DFFC5"></div><span>Mint</span></div>
+            <div class="s"><div class="c" style="background:#FFC93D"></div><span>Gold</span></div>
+            <div class="s"><div class="c" style="background:#E6EEF7"></div><span>Ice</span></div>
+          </div>
+          <div class="row gap12" style="margin-top:16px">
+            <div class="hex grow"><span style="width:18px;height:18px;border-radius:6px;background:var(--accent)"></span><span class="t2">Custom</span><span>#FF7A3D</span></div>
+            <span class="tag" style="height:30px;padding:0 10px"><i data-i="check" class="sm"></i>Text contrast 7.5 : 1</span>
+          </div>
+        </section>
+
+        <section class="card" style="padding:8px 24px">
+          <div class="opt"><div class="grow"><div style="font-weight:600">Glow effects</div><div class="muted" style="font-size:13px">Soft accent glow behind cards and the Start button</div></div><div class="tog on"></div></div>
+          <div class="opt"><div class="grow"><div style="font-weight:600">Color the charts</div><div class="muted" style="font-size:13px">Your main lift's line uses the accent color</div></div><div class="tog on"></div></div>
+          <div class="opt"><div class="grow"><div style="font-weight:600">Haptics on Log set</div><div class="muted" style="font-size:13px">Short vibration on phones that support it</div></div><div class="tog on"></div></div>
+          <div class="opt"><div class="grow"><div style="font-weight:600">Big numbers in workouts</div><div class="muted" style="font-size:13px">Larger weight and rep text on the phone</div></div><div class="tog"></div></div>
+        </section>
+      </div>
+
+      <aside class="col gap10">
+        <div class="label">Live preview</div>
+        <div class="pv">
+          <div class="row between"><span class="tag up"><i data-i="bolt" class="sm"></i>UP NEXT</span><span class="muted" style="font-size:12px">W3 · D2</span></div>
+          <div style="font-family:'Inter Display';font-size:24px;font-weight:700;letter-spacing:-.02em">Lower A</div>
+          <div class="progress"><i style="width:62%"></i></div>
+          <div class="pset"><span class="muted" style="font-size:12px">1</span><span>235 <small class="muted">lb</small></span><span>5 <small class="muted">reps</small></span><span class="ck"><i data-i="check" class="sm"></i></span></div>
+          <div class="pset" style="background:var(--surface-2);border:1px solid var(--accent-line)"><span class="muted" style="font-size:12px">2</span><span>235 <small class="muted">lb</small></span><span>5 <small class="muted">reps</small></span><span class="ck" style="background:transparent;border:1.5px solid var(--line-2)"></span></div>
+          <div class="row gap6"><span class="chip on">Legs</span><span class="chip">Back</span><span class="tag up"><i data-i="arrowup" class="sm"></i>+5 lb</span></div>
+          <svg id="pvc" width="302" height="70" style="display:block;overflow:visible"></svg>
+          <span class="btn primary big" style="width:100%"><i data-i="play"></i>Start workout</span>
+        </div>
+      </aside>
+    </div>
+  </main>
+</div>
+<script>
+window.draw = () => lineChart(document.getElementById('pvc'),
+  [{ data: [195,200,205,205,215,220,225,235], color: accent(), area: true }], { pad: { t: 8, b: 8, l: 4, r: 8 } });
+</script>
+</body></html>

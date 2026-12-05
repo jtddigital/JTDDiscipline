@@ -1,3 +1,7 @@
+// Theme: ?accent=ember etc. Must sit on <html> so derived custom properties recompute.
+document.documentElement.dataset.accent = new URLSearchParams(location.search).get('accent') || 'volt';
+function accent() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }
+
 // Tiny helpers for the static mockups: icons, charts, fake QR. Not production code.
 const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/>',
@@ -139,19 +143,19 @@ function sidebar(el) {
     ['library', 'book', 'Exercises', '214'],
     ['history', 'history', 'History', '87'],
   ];
+  const foot = [['settings', 'settings', 'Settings']];
   el.innerHTML = `
     <div class="logo"><div class="mark">${icon('dumbbell', 'sm')}</div><div class="word">DISCIPLINE</div></div>
     <nav class="nav col gap4">
       ${items.map(([k, ic, t, c]) => `<a class="${k === on ? 'on' : ''}">${icon(ic)}${t}${c ? `<span class="count">${c}</span>` : ''}</a>`).join('')}
     </nav>
     <div class="foot col gap12">
-      <nav class="nav"><a>${icon('settings')}Settings</a></nav>
+      <nav class="nav">${foot.map(([k, ic, t]) => `<a class="${k === on ? 'on' : ''}">${icon(ic)}${t}</a>`).join('')}</nav>
       <div class="lan">
-        <div class="qr"></div>
+        <div class="ico-tile acc" style="width:40px;height:40px">${icon('home')}</div>
         <div class="col gap4" style="min-width:0">
-          <div class="row gap6" style="font-size:12px;font-weight:600">${icon('phone', 'sm')}Open on phone</div>
-          <div class="muted num" style="font-size:12px">192.168.1.42:5080</div>
-          <div class="row gap6" style="font-size:11px;color:var(--accent)"><span class="dot" style="background:var(--accent)"></span>Server running</div>
+          <div style="font-size:12.5px;font-weight:600">Home Assistant app</div>
+          <div class="row gap6 muted" style="font-size:11.5px"><span class="dot" style="background:var(--accent)"></span>Running · v1.0</div>
         </div>
       </div>
     </div>`;

@@ -15,7 +15,7 @@
   .ck { width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center; border: 1.5px solid var(--line-2); }
   .set.done .ck { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
   .set.done .ck svg { stroke-width: 2.8; }
-  .cur { background: var(--surface-2); border: 1px solid var(--accent-line); border-radius: 18px; padding: 14px; box-shadow: 0 0 0 4px rgba(200,255,61,.05); }
+  .cur { background: var(--surface-2); border: 1px solid var(--accent-line); border-radius: 18px; padding: 14px; box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 5%, transparent); }
   .bigstep { display: flex; align-items: center; justify-content: space-between; height: 64px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--line); padding: 0 8px; }
   .bigstep .pm { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--surface-3); color: var(--text); }
   .bigstep b { font-family: "Inter Display"; font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
@@ -74,7 +74,7 @@
 
   <div class="rest">
     <div class="ring">
-      <svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="23" stroke="#2A2E38" stroke-width="5" fill="none"/><circle cx="27" cy="27" r="23" stroke="#C8FF3D" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="62"/></svg>
+      <svg width="54" height="54" viewBox="0 0 54 54"><circle cx="27" cy="27" r="23" stroke="#2A2E38" stroke-width="5" fill="none"/><circle cx="27" cy="27" r="23" stroke="var(--accent)" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="62"/></svg>
       <b>1:42</b>
     </div>
     <div class="grow">

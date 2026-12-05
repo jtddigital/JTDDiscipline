@@ -12,8 +12,8 @@
   --muted: #7B8292;
   --accent: #C8FF3D;
   --accent-ink: #0C1004;
-  --accent-soft: rgba(200, 255, 61, .12);
-  --accent-line: rgba(200, 255, 61, .35);
+  --accent-soft: color-mix(in srgb, var(--accent) 13%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 38%, transparent);
   --violet: #9B8CFF;
   --amber: #FFB648;
   --red: #FF6B6B;
@@ -25,6 +25,16 @@
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { background: var(--bg); }
+
+/* Accent themes: the only thing a theme changes. Everything else derives via color-mix(). */
+[data-accent="volt"]     { --accent: #C8FF3D; }
+[data-accent="electric"] { --accent: #4DA8FF; }
+[data-accent="ember"]    { --accent: #FF7A3D; }
+[data-accent="violet"]   { --accent: #A98BFF; }
+[data-accent="rose"]     { --accent: #FF5C8D; }
+[data-accent="mint"]     { --accent: #3DFFC5; }
+[data-accent="gold"]     { --accent: #FFC93D; }
+[data-accent="ice"]      { --accent: #E6EEF7; }
 body {
   color: var(--text);
   font-family: "Inter", system-ui, sans-serif;
@@ -64,7 +74,7 @@ svg.i.lg { width: 22px; height: 22px; }
   height: 42px; padding: 0 18px; border-radius: 12px; font-weight: 600; font-size: 14px;
   border: 1px solid var(--line-2); color: var(--text); background: var(--surface-2); white-space: nowrap;
 }
-.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: 0 8px 30px -8px rgba(200,255,61,.45); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: 0 8px 30px -8px color-mix(in srgb, var(--accent) 45%, transparent); }
 .btn.ghost { background: transparent; }
 .btn.big { height: 54px; font-size: 16px; border-radius: 16px; padding: 0 24px; }
 .btn.icon { width: 42px; padding: 0; }
@@ -88,7 +98,7 @@ svg.i.lg { width: 22px; height: 22px; }
   display: flex; align-items: center; gap: 10px; height: 42px; padding: 0 14px; border-radius: 12px;
   background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); font-size: 14px;
 }
-.input.focus { border-color: var(--accent-line); box-shadow: 0 0 0 4px rgba(200,255,61,.08); color: var(--text); }
+.input.focus { border-color: var(--accent-line); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 8%, transparent); color: var(--text); }
 
 .divider { height: 1px; background: var(--line); }
 .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); display: inline-block; }
@@ -125,7 +135,7 @@ svg.i.lg { width: 22px; height: 22px; }
 .main { padding: 28px 40px; overflow: hidden; position: relative; }
 .main::before {
   content: ""; position: absolute; inset: -200px -200px auto auto; width: 700px; height: 500px;
-  background: radial-gradient(closest-side, rgba(200,255,61,.07), transparent); pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 7%, transparent), transparent); pointer-events: none;
 }
 .head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 24px; position: relative; }
 .head h1 { font-family: "Inter Display"; font-size: 30px; font-weight: 650; letter-spacing: -.02em; }
@@ -135,7 +145,7 @@ svg.i.lg { width: 22px; height: 22px; }
 .hero {
   position: relative; overflow: hidden;
   background:
-    radial-gradient(600px 280px at 100% 0%, rgba(200,255,61,.13), transparent 60%),
+    radial-gradient(600px 280px at 100% 0%, color-mix(in srgb, var(--accent) 13%, transparent), transparent 60%),
     linear-gradient(180deg, #171A20, #121419);
   border: 1px solid var(--line-2);
 }
@@ -181,7 +191,7 @@ svg.i.lg { width: 22px; height: 22px; }
 .phone { width: 390px; height: 844px; overflow: hidden; position: relative; background: var(--bg); }
 .phone::before {
   content: ""; position: absolute; inset: -120px -160px auto auto; width: 480px; height: 380px;
-  background: radial-gradient(closest-side, rgba(200,255,61,.08), transparent); pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 8%, transparent), transparent); pointer-events: none;
 }
 .status { height: 50px; display: flex; align-items: center; justify-content: space-between; padding: 6px 30px 0 34px; font-weight: 600; font-size: 15px; position: relative; z-index: 2; }
 .status .icons { display: flex; gap: 6px; align-items: center; }

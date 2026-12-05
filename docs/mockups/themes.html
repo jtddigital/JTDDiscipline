@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Themes</title>
+<link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
+<style>
+  body { width: 1600px; height: 1000px; overflow: hidden; background: #08090B; }
+  .title { position: absolute; left: 80px; top: 60px; }
+  .title h1 { font-family: "Inter Display"; font-size: 42px; font-weight: 700; letter-spacing: -.03em; }
+  .row4 { position: absolute; left: 80px; right: 80px; top: 200px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; }
+  .dev { padding: 9px; border-radius: 48px; background: #1A1C21; border: 1px solid rgba(255,255,255,.14); box-shadow: 0 40px 80px -20px rgba(0,0,0,.8), inset 0 0 0 2px #000; position: relative; }
+  .dev img { display: block; width: 100%; border-radius: 39px; }
+  .dev::after { content: ""; position: absolute; top: 19px; left: 50%; transform: translateX(-50%); width: 84px; height: 24px; border-radius: 13px; background: #000; }
+  .cap { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 18px; font-weight: 600; color: var(--text-2); }
+  .cap i { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+</style></head>
+<body>
+  <div class="title">
+    <span class="label" style="color:var(--accent)">Settings › Appearance</span>
+    <h1 style="margin-top:10px">One dark UI. Your color.</h1>
+  </div>
+  <div class="row4">
+    <div><div class="dev"><img src="../screenshots/theme-volt.png"></div><div class="cap"><i style="background:#C8FF3D"></i>Volt</div></div>
+    <div><div class="dev"><img src="../screenshots/theme-electric.png"></div><div class="cap"><i style="background:#4DA8FF"></i>Electric</div></div>
+    <div><div class="dev"><img src="../screenshots/theme-ember.png"></div><div class="cap"><i style="background:#FF7A3D"></i>Ember</div></div>
+    <div><div class="dev"><img src="../screenshots/theme-rose.png"></div><div class="cap"><i style="background:#FF5C8D"></i>Rose</div></div>
+  </div>
+</body></html>

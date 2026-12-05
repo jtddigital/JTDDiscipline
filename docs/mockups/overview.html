@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="styles.css"><script src="kit.js"></script>
 <style>
   body { width: 1600px; height: 1000px; overflow: hidden;
-    background: radial-gradient(900px 600px at 80% 10%, rgba(200,255,61,.10), transparent 60%),
+    background: radial-gradient(900px 600px at 80% 10%, color-mix(in srgb, var(--accent) 10%, transparent), transparent 60%),
                 radial-gradient(800px 600px at 0% 100%, rgba(155,140,255,.08), transparent 60%), #08090B; }
   .title { position: absolute; left: 80px; top: 64px; }
   .title h1 { font-family: "Inter Display"; font-size: 46px; font-weight: 700; letter-spacing: -.03em; }
@@ -21,9 +21,9 @@
 <body>
   <div class="title">
     <div class="row gap10"><div class="logo" style="padding:0"><div class="mark">${''}</div></div><span class="label" style="color:var(--accent)">Discipline · proposal mockups</span></div>
-    <h1 style="margin-top:10px">Plan it on the laptop. Lift with the phone.</h1>
+    <h1 style="margin-top:10px">Your training log, inside Home Assistant.</h1>
   </div>
-  <div class="win"><div class="bar"><i></i><i></i><i></i><span class="url">192.168.1.42:5080</span></div><img src="../screenshots/desktop-today.png"></div>
+  <div class="win"><div class="bar"><i></i><i></i><i></i><span class="url">homeassistant.local:8123 · Discipline</span></div><img src="../screenshots/desktop-today.png"></div>
   <div class="dev" style="left:1010px;top:300px;transform:rotate(-3deg)"><img src="../screenshots/phone-summary.png"></div>
   <div class="dev" style="left:1240px;top:170px;transform:rotate(3deg)"><img src="../screenshots/phone-workout.png"></div>
 <script>document.querySelector('.mark').innerHTML = icon('dumbbell','sm');</script>
