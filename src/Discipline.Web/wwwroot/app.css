@@ -566,3 +566,11 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .plate-key .plate { width: 10px; height: 10px; border-radius: 3px; }
 .plate-row { font-size: 12.5px; margin: 12px 0 14px; align-items: center; text-decoration: none; border-radius: 8px; }
 .plate-row:hover { color: var(--text-2); }
+
+/* Live-connection failure notice [NF-02] */
+#live-fail { position: fixed; left: 50%; transform: translateX(-50%); top: calc(12px + env(safe-area-inset-top)); z-index: 1001; display: flex;
+  align-items: center; gap: 14px; padding: 12px 12px 12px 16px; border-radius: 14px; background: var(--surface-3);
+  border: 1px solid color-mix(in srgb, var(--red) 45%, var(--line)); box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 14px;
+  width: min(560px, calc(100vw - 24px)); }
+#live-fail[hidden] { display: none; }
+#live-fail-detail { margin-top: 4px; overflow-wrap: anywhere; }

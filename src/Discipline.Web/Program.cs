@@ -15,6 +15,7 @@ Directory.CreateDirectory(dataDir);
 var dbPath = Path.Combine(dataDir, "discipline.db");
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
+builder.Services.AddScoped<Microsoft.AspNetCore.Components.Server.Circuits.CircuitHandler, LoggingCircuitHandler>();
 builder.Services.AddDbContextFactory<AppDb>(o => o.UseSqlite($"Data Source={dbPath}"));
 builder.Services.AddDataProtection()
     .SetApplicationName("Discipline")
@@ -35,6 +36,8 @@ builder.Services.AddSingleton<HaBridge>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HaBridge>());
 
 var app = builder.Build();
+app.Logger.LogInformation("Discipline {Version} starting; data in {DataDir}; ingress only: {Restrict}; Home Assistant integration: {Ha}",
+    AppInfo.Version, dataDir, app.Configuration.GetValue("Discipline:RestrictToIngress", false), HaBridge.Available);
 
 await Startup.InitializeDatabaseAsync(app.Services);
 if (app.Environment.IsDevelopment() && args.Contains("--demo")) await DemoData.GenerateAsync(app.Services);
@@ -42,6 +45,7 @@ if (app.Environment.IsDevelopment() && args.Contains("--demo")) await DemoData.G
 app.UseExceptionHandler("/Error", createScopeForErrors: true);
 // Plain HTTP only: TLS is terminated by Home Assistant [HA-07]. No HSTS, no HTTPS redirect.
 app.UseMiddleware<IngressMiddleware>(app.Configuration.GetValue("Discipline:RestrictToIngress", false));
+app.UseMiddleware<HubRequestLogging>();
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();
 
@@ -66,6 +70,7 @@ app.MapGet("/export/discipline.db", async (ExportService export, HttpContext ctx
     return Results.File(copy, "application/vnd.sqlite3", $"discipline-{DateTime.Now:yyyyMMdd}.db");
 });
 
+app.MapDiagnostics();
 app.MapStaticAssets();
 app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
 

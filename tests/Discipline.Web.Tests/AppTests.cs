@@ -30,6 +30,17 @@ public class AppTests : IClassFixture<AppFactory>
         Assert.All(Enum.GetValues<Discipline.Core.TrackingType>(), t => Assert.Contains(ex, e => e.Tracking == t));
     }
 
+    [Fact] // NF-02: browsers can report connection problems to the app log
+    public async Task Browser_reports_are_accepted()
+    {
+        var c = _app.CreateClient();
+        var ok = await c.PostAsync("/diag/client", new StringContent("""{"kind":"timeout","detail":"test","page":"/","ms":15000,"ua":"test"}""",
+            System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(System.Net.HttpStatusCode.NoContent, ok.StatusCode);
+        var bad = await c.PostAsync("/diag/client", new StringContent("not json", System.Text.Encoding.UTF8, "application/json"));
+        Assert.Equal(System.Net.HttpStatusCode.BadRequest, bad.StatusCode);
+    }
+
     [Fact]
     public void Database_lives_in_the_data_directory() =>
         Assert.True(File.Exists(Path.Combine(_app.DataDir, "discipline.db")));

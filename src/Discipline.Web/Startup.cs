@@ -29,8 +29,10 @@ public static class Startup
 /// With <c>restrictToIngress</c>, only the Supervisor's ingress proxy (172.30.32.2) and loopback
 /// (watchdog, backup hook) may connect.
 /// </summary>
-public sealed partial class IngressMiddleware(RequestDelegate next, bool restrictToIngress)
+public sealed partial class IngressMiddleware(RequestDelegate next, bool restrictToIngress, ILogger<IngressMiddleware> log)
 {
+    private static int _rejected;
+
     public static readonly IPAddress IngressProxy = IPAddress.Parse("172.30.32.2");
 
     [GeneratedRegex(@"^/api/hassio_ingress/[A-Za-z0-9_\-]+$")]
@@ -46,6 +48,10 @@ public sealed partial class IngressMiddleware(RequestDelegate next, bool restric
             var internalPath = ctx.Request.Path.StartsWithSegments("/internal") || ctx.Request.Path.StartsWithSegments("/healthz");
             if (!fromProxy && !(loopback && internalPath))
             {
+                // A few lines are enough to spot a proxy coming from an unexpected address.
+                if (Interlocked.Increment(ref _rejected) <= 20)
+                    log.LogWarning("Refused {Method} {Path} from {Remote}: only Home Assistant ingress ({Proxy}) may connect",
+                        ctx.Request.Method, ctx.Request.Path, remote, IngressProxy);
                 ctx.Response.StatusCode = StatusCodes.Status403Forbidden;
                 return Task.CompletedTask;
             }

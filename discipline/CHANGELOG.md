@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.1
+
+- If the page's live connection to the app can't start, a notice now says so (with the reason and a **Reload** button) instead of the buttons silently doing nothing.
+- Connection diagnostics in the app's **Log** tab: when live connections open and drop, whether WebSockets work through ingress, and any errors your browser reports. This is to track down buttons that don't respond on some installs.
+
 ## 1.1.0
 
 - **Plate calculator** for barbells and dumbbells: enter a weight to see what goes on each side, with a picture of the loaded bar. If your plates can't make that exact weight, it offers the nearest weights above and below. Open it from Exercises, from Settings, from the sidebar, or by tapping the plate line during a workout.

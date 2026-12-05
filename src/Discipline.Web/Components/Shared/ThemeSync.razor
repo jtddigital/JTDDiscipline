@@ -7,7 +7,9 @@
 @code {
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (firstRender) await ApplyAsync();
+        if (!firstRender) return;
+        await ApplyAsync();
+        try { await JS.InvokeVoidAsync("discipline.live"); } catch (JSDisconnectedException) { }
     }
 
     protected override async Task OnAppEventAsync(AppEvent e)

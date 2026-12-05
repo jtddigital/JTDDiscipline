@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.6 |
+| **Version** | 0.7 |
 | **Date** | 2026-12-05 |
-| **Status** | Baselined 2026-12-05. v1.1.0: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.1.1: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -237,3 +237,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.4 | 2026-12-05 | U5 (first use on a real HA install): with the HA integration on, the bridge and the page planned the same workout at once; planning created progression rows, two inserts collided, and the session silently stopped responding. Added NF-06 (concurrency, visible recoverable errors), GEN-09 (back button), GEN-10 (weekday labels). Fixed in 1.0.1. |
 | 0.5 | 2026-12-05 | U6: added §13 Equipment and plate math (EQ-01…06) and milestone M8. PROG-05 and LOG-06 now round and break down against the equipment owned (EQ-05). |
 | 0.6 | 2026-12-05 | v1.1.0 implements EQ-01…06; all Verified, no scope change. Evidence: `Discipline.Core.Tests` (EQ-02, -03, -05 acceptance examples, plate counts, kettlebells, landmine) and `Discipline.Web.Tests` `EquipmentTests` (inventory survives a restart, 1.0 settings carry over, rounding through settings, the "My equipment" filter, the calculator page). Browser run on desktop and phone: plate counts, accessories, kettlebells and handles saved and kept after a reload; calculator exact and nearest loads; filter hides Pull-up with no pull-up bar; calculator opened from Exercises, Settings and the workout plate row. |
+| 0.7 | 2026-12-05 | U7 (real HA install, 1.1.0): "Use this program" and the Exercises filters still don't respond. Not reproducible through the two-hop ingress replica, now also with the Supervisor's Home Assistant API answering. 1.1.1 adds diagnostics under NF-02: a visible notice when the live connection fails to start, browser error reports in the app log, and connection logging. No scope change. |

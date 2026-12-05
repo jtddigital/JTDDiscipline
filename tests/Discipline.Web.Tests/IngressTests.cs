@@ -60,7 +60,8 @@ public class IngressTests : IClassFixture<AppFactory>
         ctx.Connection.RemoteIpAddress = IPAddress.Parse(ip);
         ctx.Request.Path = path;
         var reached = false;
-        await new IngressMiddleware(_ => { reached = true; return Task.CompletedTask; }, restrict).InvokeAsync(ctx);
+        await new IngressMiddleware(_ => { reached = true; return Task.CompletedTask; }, restrict,
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<IngressMiddleware>.Instance).InvokeAsync(ctx);
         return reached ? 200 : ctx.Response.StatusCode;
     }
 

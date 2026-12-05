@@ -27,8 +27,17 @@
         <span>Something went wrong. Your data is safe.</span>
         <button class="btn primary sm" onclick="location.reload()">Reload</button>
     </div>
+    @* Shown when the live connection never starts, so the page never looks fine while its buttons are dead [NF-02]. *@
+    <div id="live-fail" role="alert" hidden data-nosnippet>
+        <div class="grow" style="min-width:0">
+            <div style="font-weight:650">Buttons won't respond: the live connection didn't start.</div>
+            <div class="muted small" id="live-fail-detail"></div>
+        </div>
+        <button class="btn primary sm" onclick="location.reload()">Reload</button>
+    </div>
     <script src="@Assets["js/app.js"]"></script>
-    <script src="@Assets["_framework/blazor.web.js"]"></script>
+    @* Started from app.js so a failed start is reported instead of silent. *@
+    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
 </body>
 
 </html>

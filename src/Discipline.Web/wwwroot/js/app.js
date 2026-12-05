@@ -66,5 +66,52 @@
     awake(on) { wantAwake = on; return keepAwake(on); },
     focus(sel) { const el = document.querySelector(sel); if (el) { el.focus(); if (el.select) el.select(); } },
     scrollTo(sel) { const el = document.querySelector(sel); if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
+    live() { isLive = true; hideFail(); },
+    report,
   };
+
+  // Connection diagnostics [NF-02]: problems go to the app's log in Home Assistant, and a page
+  // whose live connection never starts says so instead of quietly ignoring every tap.
+  const t0 = Date.now();
+  let isLive = false, lastError = '', sent = 0;
+  function report(kind, detail) {
+    if (sent++ > 40) return;
+    const page = location.pathname.replace(/^.*\/hassio_ingress\/[^/]+/, '') || '/';
+    try {
+      fetch('diag/client', {
+        method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ kind, detail: String(detail ?? '').slice(0, 1500), page, ms: Date.now() - t0, ua: navigator.userAgent }),
+      }).catch(() => { });
+    } catch { }
+  }
+  const remember = (kind, detail) => { lastError = String(detail ?? ''); report(kind, detail); };
+  window.addEventListener('error', e => remember('error', `${e.message} @ ${e.filename}:${e.lineno}`));
+  window.addEventListener('unhandledrejection', e => remember('rejection', e.reason?.stack || e.reason));
+
+  function showFail(why) {
+    const box = document.getElementById('live-fail');
+    if (!box || isLive) return;
+    document.getElementById('live-fail-detail').textContent = why;
+    box.hidden = false;
+  }
+  function hideFail() { const box = document.getElementById('live-fail'); if (box) box.hidden = true; }
+
+  // Forwards SignalR warnings and errors (failed transports, closed connections) to the app log.
+  const signalRLog = {
+    log(level, message) {
+      if (level >= 3) { remember('signalr', message); console.warn(message); }
+      else if (level >= 2) console.info(message);
+    },
+  };
+
+  document.addEventListener('DOMContentLoaded', () => {
+    if (!window.Blazor) { remember('start', 'blazor.web.js did not load'); showFail('The app script did not load.'); return; }
+    Blazor.start({ circuit: { configureSignalR: b => b.configureLogging(signalRLog) } })
+      .catch(e => { remember('start', e?.stack || e); showFail(String(e?.message || e)); });
+    setTimeout(() => {
+      if (isLive) return;
+      report('timeout', `No live connection after 15 s. Last error: ${lastError || 'none'}`);
+      showFail(lastError ? `Last error: ${lastError}` : 'Nothing came back from the app within 15 seconds.');
+    }, 15000);
+  });
 })();

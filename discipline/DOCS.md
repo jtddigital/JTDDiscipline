@@ -67,3 +67,7 @@ The database lives in the app's `/data` folder and is included in Home Assistant
 ## Support
 
 Report problems at <https://github.com/jtddigital/JTDDiscipline/issues>.
+
+## Troubleshooting
+
+**Buttons or filters don't respond.** Discipline's buttons work over a live connection between your browser and the app. If that connection can't start, a notice appears at the top of the page with the reason. Open **Settings → Apps → Discipline → Log** (in older versions, **Settings → Add-ons**). It shows a line each time a page connects (`Live connection … opened`), how it connected (`Hub WebSocket opening`), and any errors the browser reported (`Browser …`). Copy those lines into an issue on GitHub.
