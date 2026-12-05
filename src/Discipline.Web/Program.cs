@@ -6,6 +6,8 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+// One line per entry with the time, so the app log in Home Assistant reads as a timeline [NF-02].
+builder.Logging.AddSimpleConsole(o => { o.SingleLine = true; o.TimestampFormat = "HH:mm:ss "; });
 
 // Storage: /data inside Home Assistant, ./App_Data when run locally [HA-08].
 var dataDir = builder.Configuration["Discipline:DataDir"]

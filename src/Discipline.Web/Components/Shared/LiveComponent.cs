@@ -10,6 +10,7 @@ namespace Discipline.Web.Components.Shared;
 public abstract class LiveComponent : ComponentBase, IDisposable
 {
     [Inject] protected AppEvents Events { get; set; } = null!;
+    [Inject] private ILoggerFactory Logs { get; set; } = null!;
 
     protected override void OnInitialized() => Events.Raised += Handle;
 
@@ -21,6 +22,10 @@ public abstract class LiveComponent : ComponentBase, IDisposable
             StateHasChanged();
         }
         catch (ObjectDisposedException) { }
+        catch (Exception ex)
+        {
+            Logs.CreateLogger(GetType()).LogWarning(ex, "{Screen} failed to refresh after {Kind}", GetType().Name, e.Kind);
+        }
     });
 
     protected virtual Task OnAppEventAsync(AppEvent e) => Task.CompletedTask;

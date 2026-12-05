@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.2
+
+- The app log is easier to read: one line per entry with the time, without the Home Assistant API chatter.
+- The log now shows each change you make (`Change: …`), how many messages each page has sent, and any errors from your browser, including failed screen updates. This is to find out why some buttons don't respond on some installs.
+
 ## 1.1.1
 
 - If the page's live connection to the app can't start, a notice now says so (with the reason and a **Reload** button) instead of the buttons silently doing nothing.

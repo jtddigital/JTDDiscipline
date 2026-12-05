@@ -86,6 +86,14 @@
   }
   const remember = (kind, detail) => { lastError = String(detail ?? ''); report(kind, detail); };
   window.addEventListener('error', e => remember('error', `${e.message} @ ${e.filename}:${e.lineno}`));
+  // Blazor reports failed render batches and circuit errors on the console, not as window errors.
+  for (const level of ['error', 'warn']) {
+    const original = console[level].bind(console);
+    console[level] = (...args) => {
+      original(...args);
+      try { remember('console-' + level, args.map(a => a?.stack || a?.message || (typeof a === 'object' ? JSON.stringify(a) : String(a))).join(' ')); } catch { }
+    };
+  }
   window.addEventListener('unhandledrejection', e => remember('rejection', e.reason?.stack || e.reason));
 
   function showFail(why) {
@@ -99,7 +107,7 @@
   // Forwards SignalR warnings and errors (failed transports, closed connections) to the app log.
   const signalRLog = {
     log(level, message) {
-      if (level >= 3) { remember('signalr', message); console.warn(message); }
+      if (level >= 3) console.warn('[SignalR] ' + message); // reported by the console hook above
       else if (level >= 2) console.info(message);
     },
   };

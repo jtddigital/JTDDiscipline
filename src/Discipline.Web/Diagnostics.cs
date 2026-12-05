@@ -69,6 +69,25 @@ public sealed class LoggingCircuitHandler(ILogger<LoggingCircuitHandler> log) : 
         return Task.CompletedTask;
     }
 
+    // Messages from the browser (taps, input, render acknowledgements). Logged at 1, 10, 100, 1000…
+    // so the log shows whether a page's taps arrive at all, without a line per tap.
+    public override Func<CircuitInboundActivityContext, Task> CreateInboundActivityHandler(Func<CircuitInboundActivityContext, Task> next)
+    {
+        var count = 0;
+        return async ctx =>
+        {
+            var n = Interlocked.Increment(ref count);
+            if (n is 1 or 10 or 100 or 1000 or 10000)
+                log.LogInformation("Live connection {Id}: {Count} message(s) from the browser", Short(ctx.Circuit), n);
+            try { await next(ctx); }
+            catch (Exception ex)
+            {
+                log.LogWarning(ex, "Live connection {Id}: handling a browser message failed", Short(ctx.Circuit));
+                throw;
+            }
+        };
+    }
+
     private static string Short(Circuit c) => c.Id.Length > 8 ? c.Id[..8] : c.Id;
 }
 
