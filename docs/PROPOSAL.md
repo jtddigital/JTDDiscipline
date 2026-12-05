@@ -200,49 +200,11 @@ src/  tests/                    .NET solution
 .github/workflows/build.yaml    HA builder composite actions → GHCR
 ```
 
-`discipline/config.yaml`:
-```yaml
-name: Discipline
-version: "1.0.0"                 # must equal the published image tag
-slug: discipline
-description: Workout planner and tracker with automatic progression
-url: https://github.com/jtddigital/JTDDiscipline
-arch: [aarch64, amd64]           # the only two supported architectures
-image: ghcr.io/jtddigital/discipline   # generic multi-arch name (preferred over {arch})
-init: false                      # HA base image ships s6-overlay v3
-ingress: true                    # default ingress_port 8099
-panel_icon: mdi:dumbbell
-panel_title: Discipline
-watchdog: http://[HOST]:[PORT:8099]/healthz
-backup: hot
-backup_pre: wget -qO- http://127.0.0.1:8099/internal/backup-prepare   # SQLite WAL checkpoint
-homeassistant_api: true          # only if §3.8 is in scope
-options: {}
-schema: {}
-```
+As built, see [`discipline/config.yaml`](../discipline/config.yaml), [`Dockerfile`](../Dockerfile) and [`.github/workflows/build.yaml`](../.github/workflows/build.yaml). Key points:
 
-`Dockerfile` (sketch):
-```dockerfile
-# Compile on the runner's native arch and cross-publish for the target arch
-FROM --platform=$BUILDPLATFORM mcr.microsoft.com/dotnet/sdk:10.0 AS build
-ARG TARGETARCH
-WORKDIR /src
-COPY . .
-RUN case "$TARGETARCH" in amd64) rid=linux-musl-x64;; arm64) rid=linux-musl-arm64;; esac \
- && dotnet publish src/Discipline.Web -c Release -r "$rid" --self-contained \
-      -p:InvariantGlobalization=true -o /out
-
-FROM ghcr.io/home-assistant/base:3.23          # pinned, as the docs recommend
-RUN apk add --no-cache libstdc++ libgcc
-COPY --from=build /out /app
-ARG BUILD_VERSION
-ARG BUILD_ARCH
-# The new builder actions no longer add io.hass.* labels automatically
-LABEL io.hass.type="app" io.hass.name="Discipline" \
-      io.hass.version="${BUILD_VERSION}" io.hass.arch="${BUILD_ARCH}" \
-      org.opencontainers.image.source="https://github.com/jtddigital/JTDDiscipline"
-CMD ["/app/Discipline.Web"]
-```
+- **config.yaml:** `image: ghcr.io/jtddigital/discipline` (the generic multi-arch name), `arch: [aarch64, amd64]`, `ingress: true` on 8099, the `mdi:dumbbell` panel, a `/healthz` watchdog, `backup: hot` with a `backup_pre` WAL checkpoint, `homeassistant_api: true`, and no options.
+- **Dockerfile:** the SDK stage runs on the runner's native arch (`--platform=$BUILDPLATFORM`) and cross-publishes a self-contained, ReadyToRun build for `linux-musl-x64` or `linux-musl-arm64`. The runtime is the pinned HA base (`ghcr.io/home-assistant/base:3.23`) plus `libstdc++ libgcc tzdata`. The app is the entrypoint: there is one process and no s6 services, so `init: false` and no s6 wrapper. Globalization is invariant (no ICU, ~30 MB less), and en-US date names come from the invariant data. The `io.hass.*` labels are set explicitly. `BUILD_VERSION` (passed by the builder) stamps the app version.
+- **Workflow:** mirrors `apps-example`'s `build-app.yaml` but builds from the repo root (`context: .`, `file: ./Dockerfile`), because the image needs `src/`. Pull requests build both arches without pushing. A published release pushes and signs the images, but only if its tag equals `config.yaml`'s version.
 
 **CI** (per `publishing.md` and the April 2026 builder migration post): the legacy `home-assistant/builder` action is retired. CI uses the composite actions instead:
 - `prepare-multi-arch-matrix`
