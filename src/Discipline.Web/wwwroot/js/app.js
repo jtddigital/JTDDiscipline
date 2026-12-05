@@ -112,14 +112,45 @@
     },
   };
 
-  document.addEventListener('DOMContentLoaded', () => {
-    if (!window.Blazor) { remember('start', 'blazor.web.js did not load'); showFail('The app script did not load.'); return; }
+  // A script or stylesheet that fails to load fires its error on the element, not the window:
+  // catch it on the way down and name the file [NF-02].
+  window.addEventListener('error', e => {
+    const el = e.target;
+    if (el && el !== window && (el.src || el.href)) remember('load-failed', `${el.tagName.toLowerCase()} ${el.src || el.href}`);
+  }, true);
+
+  // The iOS Home Assistant app was seen never running blazor.web.js (no error, within 1 ms): a bad cached
+  // copy or a blocked load. Fetch it fresh and run it inline before giving up [NF-02].
+  async function loadBlazorFresh() {
+    const tag = document.getElementById('blazor-script');
+    const url = tag ? tag.src : new URL('_framework/blazor.web.js', document.baseURI).href;
+    let res;
+    try { res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' }); }
+    catch (e) { remember('fallback', `fetch ${url} failed: ${e?.message || e}`); return false; }
+    const code = await res.text();
+    report('fallback', `fetch ${url}: ${res.status} ${res.headers.get('content-type')} ${res.headers.get('content-encoding') || 'identity'} ${code.length} chars`);
+    if (!res.ok || code.length < 1000) return false;
+    const s = document.createElement('script');
+    s.setAttribute('autostart', 'false');
+    s.textContent = code;
+    document.body.appendChild(s);
+    return !!window.Blazor;
+  }
+
+  function startBlazor() {
     Blazor.start({ circuit: { configureSignalR: b => b.configureLogging(signalRLog) } })
       .catch(e => { remember('start', e?.stack || e); showFail(String(e?.message || e)); });
+  }
+
+  document.addEventListener('DOMContentLoaded', async () => {
     setTimeout(() => {
       if (isLive) return;
       report('timeout', `No live connection after 15 s. Last error: ${lastError || 'none'}`);
       showFail(lastError ? `Last error: ${lastError}` : 'Nothing came back from the app within 15 seconds.');
     }, 15000);
+    if (window.Blazor) { startBlazor(); return; }
+    remember('start', 'blazor.web.js did not run; fetching it fresh');
+    if (await loadBlazorFresh()) { report('fallback', 'recovered: blazor.web.js running from a fresh copy'); startBlazor(); }
+    else showFail('The app script did not load.');
   });
 })();

@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.7 |
+| **Version** | 0.8 |
 | **Date** | 2026-12-05 |
-| **Status** | Baselined 2026-12-05. v1.1.2: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.1.3: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -238,3 +238,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.5 | 2026-12-05 | U6: added §13 Equipment and plate math (EQ-01…06) and milestone M8. PROG-05 and LOG-06 now round and break down against the equipment owned (EQ-05). |
 | 0.6 | 2026-12-05 | v1.1.0 implements EQ-01…06; all Verified, no scope change. Evidence: `Discipline.Core.Tests` (EQ-02, -03, -05 acceptance examples, plate counts, kettlebells, landmine) and `Discipline.Web.Tests` `EquipmentTests` (inventory survives a restart, 1.0 settings carry over, rounding through settings, the "My equipment" filter, the calculator page). Browser run on desktop and phone: plate counts, accessories, kettlebells and handles saved and kept after a reload; calculator exact and nearest loads; filter hides Pull-up with no pull-up bar; calculator opened from Exercises, Settings and the workout plate row. |
 | 0.7 | 2026-12-05 | U7 (real HA install, 1.1.0): "Use this program" and the Exercises filters still don't respond. Not reproducible through the two-hop ingress replica, now also with the Supervisor's Home Assistant API answering. 1.1.1 adds diagnostics under NF-02: a visible notice when the live connection fails to start, browser error reports in the app log, and connection logging. No scope change. 1.1.2: timestamped single-line log, each change logged, browser console errors (failed render batches) reported, screen refresh failures logged instead of swallowed. |
+| 0.8 | 2026-12-05 | Root cause of U5/U7 found with the 1.1.2 log: in the Home Assistant iOS app (WKWebView) `blazor.web.js` never ran (no error; the page was ready 1 ms after app.js), so nothing interactive worked while links did. 1.1.3 (NF-02): if Blazor is missing at DOMContentLoaded, fetch the script fresh (`cache: no-store`) and run it inline; capture-phase load-error reporting; import map removed. Verified by forcing the first script load to fail in Chromium; awaiting confirmation on iOS. No scope change. |

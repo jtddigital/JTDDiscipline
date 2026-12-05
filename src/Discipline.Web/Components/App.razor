@@ -15,7 +15,7 @@
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Discipline.Web.styles.css"]" />
-    <ImportMap />
+    @* No import map: nothing imports modules by name, and Safari applies its integrity data to script loads. *@
     <HeadOutlet @rendermode="InteractiveServer" />
 </head>
 
@@ -37,7 +37,7 @@
     </div>
     <script src="@Assets["js/app.js"]"></script>
     @* Started from app.js so a failed start is reported instead of silent. *@
-    <script src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
+    <script id="blazor-script" src="@Assets["_framework/blazor.web.js"]" autostart="false"></script>
 </body>
 
 </html>

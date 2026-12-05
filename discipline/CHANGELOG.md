@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3
+
+- **Fixed (iPhone Home Assistant app):** buttons, filters and dropdowns did nothing because the app's main script never ran. The page now notices, downloads the script fresh and starts normally. Links worked all along, which is why only buttons seemed broken.
+- The log names any file that fails to load, to pin down the cause if this ever comes back.
+
 ## 1.1.2
 
 - The app log is easier to read: one line per entry with the time, without the Home Assistant API chatter.
