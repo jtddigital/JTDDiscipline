@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+**/App_Data/
+**/*.db*
+.git/
+.github/
+docs/
+tests/
+discipline/
+*.md

@@ -6,7 +6,7 @@ namespace Discipline.Web.Services;
 
 /// <summary>
 /// Publishes sensors and fires events into Home Assistant through the Supervisor proxy
-/// (<c>homeassistant_api: true</c>) [INT-01..03, HA-12]. Inactive outside HA or when switched off.
+/// (<c>homeassistant_api: true</c>) [INT-01..03]. Inactive outside HA or when switched off.
 /// Failures are logged and never affect the app.
 /// </summary>
 public sealed class HaBridge : BackgroundService

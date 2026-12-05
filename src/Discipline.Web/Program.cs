@@ -7,7 +7,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Storage: /data inside Home Assistant, ./App_Data when run locally [HA-05, GEN-04].
+// Storage: /data inside Home Assistant, ./App_Data when run locally [HA-08].
 var dataDir = builder.Configuration["Discipline:DataDir"]
               ?? Environment.GetEnvironmentVariable("DISCIPLINE_DATA_DIR")
               ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data");
@@ -40,7 +40,7 @@ await Startup.InitializeDatabaseAsync(app.Services);
 if (app.Environment.IsDevelopment() && args.Contains("--demo")) await DemoData.GenerateAsync(app.Services);
 
 app.UseExceptionHandler("/Error", createScopeForErrors: true);
-// Plain HTTP only: TLS is terminated by Home Assistant [HA-03]. No HSTS, no HTTPS redirect.
+// Plain HTTP only: TLS is terminated by Home Assistant [HA-07]. No HSTS, no HTTPS redirect.
 app.UseMiddleware<IngressMiddleware>(app.Configuration.GetValue("Discipline:RestrictToIngress", false));
 app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
 app.UseAntiforgery();

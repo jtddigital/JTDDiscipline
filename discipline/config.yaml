@@ -1,0 +1,27 @@
+# https://developers.home-assistant.io/docs/apps/configuration
+# version must equal the published image tag; CI refuses a release whose tag differs [HA-02].
+name: Discipline
+version: "1.0.0"
+slug: discipline
+description: Workout planner and tracker with auto-progressing programs.
+url: "https://github.com/jtddigital/JTDDiscipline/tree/main/discipline"
+arch: # [HA-01]
+  - aarch64
+  - amd64
+image: "ghcr.io/jtddigital/discipline" # prebuilt multi-arch manifest [HA-02]
+init: false
+startup: application
+boot: auto
+# UI through ingress only, no host port [HA-04, HA-05, HA-10]
+ingress: true
+ingress_port: 8099
+panel_icon: mdi:dumbbell
+panel_title: Discipline
+watchdog: "http://[HOST]:[PORT:8099]/healthz" # [HA-15]
+# Sensors and events via the Supervisor's Core API proxy [INT-01..03]
+homeassistant_api: true
+# Hot backup of /data after a WAL checkpoint [HA-09]
+backup: hot
+backup_pre: "wget -q -O /dev/null http://127.0.0.1:8099/internal/backup-prepare"
+options: {}
+schema: {}

@@ -8,7 +8,7 @@ namespace Discipline.Web;
 
 public static class Startup
 {
-    /// <summary>Migrates, enables WAL, seeds and loads settings. Safe to run on every start [HA-05, EX-01].</summary>
+    /// <summary>Migrates, enables WAL, seeds and loads settings. Safe to run on every start [HA-08, NF-04, EX-01].</summary>
     public static async Task InitializeDatabaseAsync(IServiceProvider services)
     {
         var dbf = services.GetRequiredService<IDbContextFactory<AppDb>>();
@@ -23,7 +23,7 @@ public static class Startup
 }
 
 /// <summary>
-/// Home Assistant ingress support [HA-02, HA-03, HA-04].
+/// Home Assistant ingress support [HA-05, HA-06].
 /// The Supervisor strips <c>/api/hassio_ingress/&lt;token&gt;</c> and sends it in <c>X-Ingress-Path</c>;
 /// we adopt it as PathBase so links, the base href and the Blazor hub resolve under it.
 /// With <c>restrictToIngress</c>, only the Supervisor's ingress proxy (172.30.32.2) and loopback

@@ -1,0 +1,69 @@
+# Discipline
+
+## Getting started
+
+1. Start the app and turn on **Show in sidebar**.
+2. Open **Discipline** from the sidebar.
+3. Go to **Programs**, open one, and tap **Use this program**. Or tap **Quick workout** to log freely.
+4. On **Today**, tap **Start workout**. Log each set with **Log set**; the rest timer starts on its own.
+5. Tap **Finish**. The summary shows what changes next time.
+
+On a phone, use the Home Assistant Companion app. The screen stays awake during a workout.
+
+## Settings
+
+Everything is set in the app's own **Settings** page, not on this app's Configuration tab:
+
+- **Appearance:** accent color, glow, chart colors, big numbers, haptics.
+- **Units & plates:** your bar weight and the plates you own. Used for plate math and the smallest weight jump.
+- **Rest timer:** auto-start and a haptic alert when rest is over.
+- **Home Assistant:** turn sensors and events on or off.
+- **Data & export:** export every set as CSV, or download the database.
+
+## Home Assistant entities
+
+With **Settings → Home Assistant → Publish to Home Assistant** on (the default), the app keeps these entities up to date:
+
+| Entity | State |
+|---|---|
+| `binary_sensor.discipline_workout_active` | `on` while a workout is open |
+| `sensor.discipline_next_workout` | Next day of your program; attributes list the exercises |
+| `sensor.discipline_last_workout` | When you last trained, with duration and volume |
+| `sensor.discipline_streak` | Weeks in a row with at least one session |
+| `sensor.discipline_rest_end` | When the current rest ends (timestamp) |
+
+These entities are created through the Home Assistant API and have no unique ID, so they can't be edited in the UI. They come back within seconds after Home Assistant restarts, and are refreshed every 10 minutes.
+
+## Events
+
+| Event | Data |
+|---|---|
+| `discipline_workout_started` | `session_id`, `name` |
+| `discipline_set_logged` | `session_id`, `exercise_id`, `actual_weight_lb`, `actual_reps`, `actual_seconds` |
+| `discipline_rest_finished` | `session_id` |
+| `discipline_workout_finished` | `session_id`, `name`, `duration_min`, `volume_lb`, `sets`, `prs` |
+| `discipline_pr` | `exercise`, `value`, `detail`, `session_id` |
+
+Example: flash a light when rest is over.
+
+```yaml
+automation:
+  - alias: Rest is over
+    triggers:
+      - trigger: event
+        event_type: discipline_rest_finished
+    actions:
+      - action: light.turn_on
+        target:
+          entity_id: light.garage
+        data:
+          flash: short
+```
+
+## Backups
+
+The database lives in the app's `/data` folder and is included in Home Assistant backups. Backups run while the app is running. Before each one, the app writes all pending changes into the database file so the copy is consistent.
+
+## Support
+
+Report problems at <https://github.com/jtddigital/JTDDiscipline/issues>.
