@@ -1,7 +1,8 @@
 # Builds the Discipline app image with the Home Assistant builder actions [HA-02, HA-03].
-# Pull requests and manual runs build both arches without pushing.
-# Publishing a GitHub release whose tag equals discipline/config.yaml's version pushes
-# ghcr.io/jtddigital/{amd64,aarch64}-discipline plus the multi-arch ghcr.io/jtddigital/discipline, signed with Cosign.
+# Pull requests build both arches without pushing; so do manual runs unless "publish" is ticked.
+# Publishing (a GitHub release whose tag equals discipline/config.yaml's version, or a manual run
+# with "publish") pushes ghcr.io/jtddigital/{amd64,aarch64}-discipline plus the multi-arch
+# ghcr.io/jtddigital/discipline for that version, signed with Cosign.
 name: Build app
 
 on:
@@ -10,6 +11,11 @@ on:
   pull_request:
     paths: [Dockerfile, .dockerignore, src/**, discipline/config.yaml, .github/workflows/build.yaml]
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Push and sign the images for discipline/config.yaml's version
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,6 +60,7 @@ jobs:
           URL: ${{ steps.info.outputs.url }}
           TAG: ${{ github.event.release.tag_name }}
           EVENT: ${{ github.event_name }}
+          DISPATCH_PUBLISH: ${{ inputs.publish }}
         run: |
           # The info helper returns YAML scalars with their quotes ("1.0.0"); strip them.
           unquote() { local v="$1"; v="${v#\"}"; v="${v%\"}"; v="${v#\'}"; v="${v%\'}"; [[ "$v" == null ]] && v=""; printf '%s' "$v"; }
@@ -76,6 +83,8 @@ jobs:
               echo "::error::Release tag '$TAG' does not match discipline/config.yaml version '$VERSION'"
               exit 1
             fi
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          elif [[ "$EVENT" == "workflow_dispatch" && "$DISPATCH_PUBLISH" == "true" ]]; then
             echo "publish=true" >> "$GITHUB_OUTPUT"
           else
             echo "publish=false" >> "$GITHUB_OUTPUT"
