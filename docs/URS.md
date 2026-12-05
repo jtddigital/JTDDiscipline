@@ -1,0 +1,218 @@
+# Discipline: User Requirements Specification (URS)
+
+| | |
+|---|---|
+| **Document** | URS-DISCIPLINE |
+| **Version** | 0.1 (draft) |
+| **Date** | 2026-12-05 |
+| **Status** | Draft. User-stated requirements are *Agreed*. Derived ones are *Proposed* until you confirm them. |
+| **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
+
+## How we use this document
+
+1. **This is the source of truth for scope.** If something isn't here, it isn't in v1. Scope changes update this file **first**, with a line in the [change log](#change-log).
+2. Every requirement has a stable **ID** (e.g. `PROG-03`). Commits, PRs, tests and issues reference IDs: `feat(log): rest timer [LOG-03]`.
+3. **Status** moves through `Proposed → Agreed → Implemented → Verified`. Something is *Verified* only once its acceptance criteria have been demonstrated, by an automated test or a recorded manual check.
+4. Each milestone closes only when all its *Must* items are *Verified*.
+
+**Priority (MoSCoW):** **M** = Must · **S** = Should · **C** = Could · **W** = Won't (this release)
+
+**Source:**
+
+| Code | Meaning |
+|---|---|
+| **U1** | Your original brief |
+| **U2** | Your rev-2 direction: HA app, lb, single user, dark + accent color |
+| **U3** | "Verify against the HA docs; track in a URS" |
+| **D** | Derived by design, to meet a user goal. Needs your OK. |
+| **HA** | Platform constraint from the official HA developer docs. The file is named. |
+| **SRC** | Verified in the HA source code (supervisor / core) |
+
+---
+
+## 1. General and product
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| GEN-01 | The application **shall** be written in C# (.NET 10). The UI uses Blazor/Razor. JavaScript is limited to small interop shims (haptics, wake lock). | M | U1 | Repo contains no JS framework or bundler. JS files < 200 lines in total. | M0 | Agreed |
+| GEN-02 | The application **shall** run as a Home Assistant app (formerly called an add-on) installed from the HA app store. | M | U2 | Fresh HA: add the repository URL → install → start → **Discipline** appears in the sidebar and opens. | M0 | Agreed |
+| GEN-03 | Every screen **shall** be optimized for both PC and phone viewing. | M | U1 | Each screen is usable at 390 px and at ≥ 1280 px width. No horizontal scrolling. Primary actions are reachable one-handed on the phone. | all | Agreed |
+| GEN-04 | Using the app **shall** be dead simple. | M | U1 | From opening the app, today's workout starts in **1 tap** and a set logs in **1 tap**. No configuration is needed before the first workout. | M3 | Agreed |
+| GEN-05 | The UI **shall** be pretty, sleek and modern, consistent with the approved mockups. | M | U1 | Design review of each screen against `docs/screenshots/` passes. | all | Agreed |
+| GEN-06 | The application **shall** support a single user. There are no in-app accounts or logins. | M | U2 | No user or profile tables. No login screen. | M0 | Agreed |
+| GEN-07 | All weights **shall** be in pounds (lb). Weights are stored as decimal lb. | M | U2 | No kg anywhere in the UI. A 2.5 lb increment round-trips exactly. | M1 | Agreed |
+| GEN-08 | The UI **shall** use a dark theme only. | M | U2 | There is no light-mode toggle. All screens render dark. | M0 | Agreed |
+
+## 2. Exercise database
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| EX-01 | The app **shall** ship a seeded database of exercises to pick from. | M | U1 | At least 150 exercises present on first start, covering every muscle group and equipment type. | M1 | Agreed |
+| EX-02 | Each exercise **shall** have a name, primary and secondary muscles, equipment, tracking type and default increment. | M | D | Seed JSON validates against the schema. The library shows these fields. | M1 | Proposed |
+| EX-03 | Tracking types **shall** include weight × reps, reps (with optional added weight), time, and weight × time. | M | U1 | One seeded exercise of each type can be added to a workout and logged. | M1 | Agreed |
+| EX-04 | The library **shall** be searchable by name and filterable by muscle and equipment. | M | D | Typing "split" lists only split-squat variants. Muscle and equipment chips filter the list. | M1 | Proposed |
+| EX-05 | The user **should** be able to create and edit custom exercises and hide seeded ones. | S | D | A custom exercise appears in the library and the builder. A hidden one does not. | M1 | Proposed |
+
+## 3. Workout design
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| WD-01 | The user **shall** be able to design workouts by choosing exercises from the database and ordering them. | M | U1 | Add, remove and reorder exercises in a workout day. Changes persist. | M2 | Agreed |
+| WD-02 | For each exercise, the user **shall** set the weight, number of sets, and either reps (fixed or a range) **or** time per set, plus rest time. | M | U1 | Both a "5 × 5 @ 235 lb" block and a "3 × 60 s" block can be saved and then run. | M2 | Agreed |
+| WD-03 | The user **shall** be able to build lifting programs made of several workout days that rotate in order. | M | U1 | A 4-day program advances A → B → C → D → A across sessions. | M2 | Agreed |
+| WD-04 | The builder **should** support per-set overrides: warm-up, AMRAP, and % of training max. | S | D | A 5·3·1-style day can be defined without code changes. | M2 | Proposed |
+| WD-05 | The app **could** generate warm-up sets automatically. | C | D | With the toggle on, the bar / 50% / 70% / 85% warm-up sets appear before the working sets. | M6 | Proposed |
+| WD-06 | The user **should** be able to run a quick, ad-hoc workout without a program. | S | D | Quick workout → add exercises → log → it appears in history. | M3 | Proposed |
+
+## 4. Prebuilt programs
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| PRG-01 | The app **shall** include prebuilt programs that are easy to select. | M | U1 | From Programs, a prebuilt program is activated in **≤ 2 taps** and Today shows its first day. | M2 | Agreed |
+| PRG-02 | The initial set **should** be the 8 programs in PROPOSAL §3.6. | S | D | All 8 are present and runnable. *Pending decision O-04.* | M2 | Proposed |
+| PRG-03 | Prebuilt programs **should** be read-only and offer "Copy to edit". | S | D | Editing a copy never changes the original. | M2 | Proposed |
+| PRG-04 | Programs **should** be defined as seed data (JSON), not code. | S | D | Adding a program means adding one JSON file, with no C# changes. | M2 | Proposed |
+
+## 5. Automatic progression
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| PROG-01 | When a session is finished, the app **shall** automatically calculate the nominal weight (or reps or time) for the next session. | M | U1 | Completing 5/5 sets of a linear lift at 235 lb makes the next target 240 lb with no user action. | M4 | Agreed |
+| PROG-02 | Progression rules **shall** include Linear, Double progression, Time and None. | M | D | Unit tests cover each rule. | M4 | Proposed |
+| PROG-03 | Progression rules **should** also include Percentage wave and Tiered, as needed by the prebuilt programs. | S | D | The 5·3·1 and Tiered programs progress correctly over one full cycle in tests. | M4 | Proposed |
+| PROG-04 | A missed target **shall** repeat the same weight. N consecutive misses **shall** deload by X% (defaults: N = 3, X = 10%). | M | D | Tests: miss → same weight. 3rd consecutive miss → −10%, rounded per PROG-05. | M4 | Proposed |
+| PROG-05 | Calculated weights **shall** round to loadable values using the configured bar, plates, dumbbell steps and machine steps. | M | D | With a 45 lb bar and 2.5 lb smallest plates, a raw 237.3 lb becomes 235 lb. | M4 | Proposed |
+| PROG-06 | The session summary **shall** show each next target with the reason (e.g. "+5", "retry", "deload"). The user **shall** be able to override a target before saving. | M | D | Summary screen matches the mockup. An overridden value is used next time. | M4 | Proposed |
+| PROG-07 | The progression engine **shall** be pure C# with automated tests for success, miss, deload and rounding for every rule. | M | D | `Discipline.Core.Tests` passes in CI. | M4 | Proposed |
+
+## 6. Session logging
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| LOG-01 | Starting a session **shall** pre-fill every set with its target. | M | U1 | Start → every set shows its target weight and reps or time. | M3 | Agreed |
+| LOG-02 | A set **shall** be logged with one tap. Steppers **shall** adjust weight, reps or time before logging. | M | U1 | One tap marks the set done with the target values. The +/− steppers change values in the configured increments. | M3 | Agreed |
+| LOG-03 | A rest timer **shall** start automatically after each logged set, with +30 s and Skip. | M | D | Timer starts within 0.5 s of logging. Haptic alert at 0 where supported. | M3 | Proposed |
+| LOG-04 | Timed sets **shall** have a countdown for the hold. | M | U1 | A 60 s plank set counts down and logs the time achieved. | M3 | Agreed |
+| LOG-05 | Every logged set **shall** be saved immediately. The in-progress session **shall** resume exactly after a reload, disconnect or device switch, with no data loss. | M | D, SRC | Kill the connection mid-set → reopen → the same set is shown. Also tested with the phone asleep for more than 15 minutes (ingress session expiry). | M3 | Proposed |
+| LOG-06 | The workout screen **should** show the plate breakdown per side. | S | D | 235 lb shows "45 · 45 · 5" per side on a 45 lb bar. | M3 | Proposed |
+| LOG-07 | The user **should** be able to swap or skip an exercise, add a set, and add notes during a session. | S | D | Each action is reflected in history. | M3 | Proposed |
+| LOG-08 | The app **could** keep the screen awake during a session when the browser allows it (HTTPS only). | C | D | Over HTTPS the screen stays on, and over HTTP nothing breaks. | M6 | Proposed |
+
+## 7. History
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| HIS-01 | The app **shall** keep a history of every session and set indefinitely. | M | U1 | Sessions from month 1 are still visible after 12 months of use. | M5 | Agreed |
+| HIS-02 | The app **shall** provide a session list and a session detail view. | M | U1 | Detail shows each exercise and set with target vs actual. | M5 | Agreed |
+| HIS-03 | History **should** show per-lift charts (weight, e1RM, volume) and a consistency heatmap. | S | D | Matches the History mockup. | M5 | Proposed |
+| HIS-04 | The app **should** detect and display personal records. | S | D | A PR is flagged on the summary and in history (e1RM by the Epley formula). | M5 | Proposed |
+| HIS-05 | The app **should** export history as CSV. | S | D | The CSV opens in Excel with one row per set. | M5 | Proposed |
+
+## 8. Theming
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| TH-01 | The user **shall** be able to change the accent color used for buttons, highlights, progress, checkmarks and charts. | M | U2 | Changing the accent in Settings recolors every accent element on every screen. | M6 | Agreed |
+| TH-02 | Settings **should** offer at least 8 preset accents plus a custom hex color. | S | D | Matches the Settings › Appearance mockup. | M6 | Proposed |
+| TH-03 | Text on accent-colored controls **shall** automatically keep a contrast ratio of at least 4.5 : 1. | M | D | Every preset, and the custom colors #FFFFFF, #000000 and #808080, render readable button text. Unit-tested. | M6 | Proposed |
+| TH-04 | The chosen theme **should** apply on all devices and render on the first frame, with no flash of the default color. | S | D | Change on the PC, open on the phone, and the new color shows immediately. | M6 | Proposed |
+| TH-05 | Meaning colors (PR, retry/warning, failure) **should** stay fixed regardless of the accent. | S | D | A violet accent does not change the PR badge color. | M6 | Proposed |
+
+## 9. Home Assistant platform constraints
+
+These come from the official docs (`developers.home-assistant/docs/apps/*`) and the HA source code. They are **Must** because the app won't install, or won't work, without them.
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| HA-01 | `discipline/config.yaml` **shall** define the required keys `name`, `version`, `slug`, `description` and `arch: [aarch64, amd64]`. | M | HA `configuration.md` | The Supervisor loads the app without warnings. | M0 | Agreed |
+| HA-02 | Images **shall** be prebuilt, multi-arch and published to GHCR. `image` **shall** be the generic multi-arch name, and `version` **shall** equal the image tag. | M | HA `publishing.md` | Install pulls the image with no on-device build. | M0 | Proposed |
+| HA-03 | CI **shall** build with the HA builder composite actions (BuildKit). The Dockerfile **shall** contain a pinned `FROM`, use no `build.yaml`, and set explicit `io.hass.*` labels. | M | HA blog 2026-04-02 | CI is green on release and both arch images are signed. | M0 | Proposed |
+| HA-04 | The UI **shall** be served via ingress (`ingress: true`, port 8099), with a sidebar panel (`mdi:dumbbell`, "Discipline"). | M | HA `presentation.md` | Opens from the sidebar on PC and in the Companion app. | M0 | Agreed |
+| HA-05 | The server **shall** accept connections only from `172.30.32.2`, plus loopback for the backup hook. | M | HA `presentation.md` | A request from any other container IP is refused. | M0 | Proposed |
+| HA-06 | The app **shall** work under the dynamic base path given in `X-Ingress-Path` (`/api/hassio_ingress/<token>`), and **shall** also work with no header (local dev). | M | HA, SRC | No 404 on any asset or route under ingress, or at `localhost`. | M0 | Proposed |
+| HA-07 | The app **shall** use only HTTP/1.x and WebSockets through ingress. | M | HA `presentation.md`, SRC | The Blazor circuit connects over WS through ingress. | M0 | Proposed |
+| HA-08 | Persistent data **shall** live only under `/data`. Options (if any) **shall** be read from `/data/options.json`. | M | HA `configuration.md` | Restarting or updating the app keeps all data. | M0 | Proposed |
+| HA-09 | The database **shall** be included consistently in HA backups (`backup: hot` with a `backup_pre` SQLite checkpoint). | M | HA `configuration.md` | Back up → restore on a fresh HA → history is intact. | M5 | Proposed |
+| HA-10 | The app **shall** keep the maximum HA security rating. That means ingress, and no `host_network`, `privileged`, `full_access` or `docker_api`. Images **should** be Cosign-signed, and a custom `apparmor.txt` **should** be provided. | M | HA `presentation.md`, `security.md` | The app store shows rating 6. | M0 / M6 | Proposed |
+| HA-11 | The app **shall** include store presentation files: `README.md`, `DOCS.md`, `CHANGELOG.md`, `icon.png` (128×128), `logo.png` (~250×100) and `translations/en.yaml`. | M | HA `presentation.md` | The store page shows the icon, logo, docs and changelog. | M0 | Proposed |
+| HA-12 | `repository.yaml` (with at least `name`) **shall** be at the repo root. No other file **shall** be named `config.yaml`. | M | HA `repository.md`, `configuration.md` | The repo URL adds cleanly in HA. | M0 | Proposed |
+| HA-13 | Logs **shall** go to stdout/stderr. | M | HA `testing.md` | Logs are visible on the app's Log tab. | M0 | Proposed |
+| HA-14 | Day and week boundaries **shall** use the container `TZ` set by the Supervisor. | M | SRC | A session at 11:30 PM counts for that local day. | M3 | Proposed |
+| HA-15 | A `watchdog` health endpoint **should** let the Supervisor restart a hung app. | S | HA `configuration.md` | Killing the web host causes an automatic restart. | M0 | Proposed |
+| HA-16 | Releases **should** be tested in the official HA devcontainer before publishing. | S | HA `testing.md` | Release checklist item is ticked. | M0 | Proposed |
+| HA-17 | Idle memory **should** be ≤ 200 MB, so the app fits HA Green / Pi-class hardware. | S | D | Measured from the app's info page. | M6 | Proposed |
+
+## 10. Home Assistant integration (optional)
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| INT-01 | The app **could** publish workout sensors (workout active, next workout, last workout, streak, rest remaining) through `http://supervisor/core/api` with `SUPERVISOR_TOKEN` (`homeassistant_api: true`). | C | D, HA `communication.md` | The entities appear in HA and update within 2 s. | M7 | Proposed |
+| INT-02 | The app **could** fire HA events: workout started or finished, set logged, rest finished, PR. | C | D | An automation triggered by `discipline_rest_finished` runs. | M7 | Proposed |
+| INT-03 | The integration **shall**, if built, be switchable in Settings, and the app **shall** work fully when the HA API is unavailable. | M* | D | With the HA API down, logging still works and errors are only logged. | M7 | Proposed |
+
+\* Must apply only if M7 is in scope (decision O-03).
+
+## 11. Non-functional
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| NF-01 | UI interactions **should** respond within 200 ms on the local network. | S | D | Log-set round trip measured under 200 ms on Wi-Fi. | M3 | Proposed |
+| NF-02 | The app **shall** recover from a dropped connection or expired ingress session by reconnecting or reloading back to the same screen. | M | SRC | Same test as LOG-05. | M3 | Proposed |
+| NF-03 | Tap targets **should** be at least 44 px, and body text contrast **should** meet WCAG AA. | S | D | Spot-checked on each screen. | all | Proposed |
+| NF-04 | Database migrations **shall** apply automatically at startup without data loss. | M | D | Updating from v1.0 to v1.1 keeps all history. | M0+ | Proposed |
+| NF-05 | Updates **shall** arrive through HA's normal "Update" flow, with changelog notes. | M | HA | Bumping the version makes HA offer the update. | M0 | Proposed |
+
+## 12. Out of scope for v1
+
+| Item | Reason |
+|---|---|
+| Multiple users / profiles | U2: just you |
+| kg units | U2: lb only |
+| Light theme | U2: dark only |
+| Cloud sync / accounts | HA backups and remote access cover this |
+| Nutrition, body measurements beyond bodyweight, wearables | Not requested |
+| Locally built (on-device) images | The HA docs discourage them for distribution |
+
+---
+
+## Decisions log
+
+| # | Decision | Status | Date |
+|---|---|---|---|
+| D-01 | Hosting: Home Assistant app via ingress | Decided (U2) | 2026-12-05 |
+| D-02 | Units: lb only | Decided (U2) | 2026-12-05 |
+| D-03 | Single user | Decided (U2) | 2026-12-05 |
+| D-04 | Dark only, with user-selectable accent color | Decided (U2) | 2026-12-05 |
+| D-05 | UI: Blazor Web App, Interactive Server. Verified feasible through ingress (PROPOSAL §4.0). | Proposed | 2026-12-05 |
+| D-06 | Image: HA base (pinned Alpine) plus a self-contained .NET publish, multi-arch, on GHCR | Proposed | 2026-12-05 |
+| D-07 | Data: EF Core + SQLite at `/data/discipline.db` | Proposed | 2026-12-05 |
+
+## Open items
+
+| # | Question | Blocks |
+|---|---|---|
+| O-01 | What hardware does HA run on? (Decides which arch to test first.) | M0 test plan |
+| O-02 | Repo visibility: (a) public, (b) private code with a public store repo, or (c) local app (PROPOSAL §6.2) | HA-02, HA-12 |
+| O-03 | Is the HA integration (M7) in v1? REST or MQTT? | INT-* |
+| O-04 | Confirm the 8 prebuilt programs, or name the plan you follow | PRG-02 |
+| O-05 | Default accent: Volt? | TH-02 |
+| O-06 | Approve the *Proposed* derived requirements (D) | All *Proposed* |
+
+## Milestone traceability
+
+| MS | Scope | Requirements that must be Verified to close |
+|---|---|---|
+| M0 | HA packaging spike + shell | GEN-01, -02, -06, -08 · HA-01…08, -10 (rating), -11, -12, -13 · NF-05 |
+| M1 | Exercise library | EX-01…04 · GEN-07 |
+| M2 | Programs + builder | WD-01…03 · PRG-01 |
+| M3 | Active workout | GEN-04 · LOG-01…05 · HA-14 · NF-02 |
+| M4 | Progression | PROG-01, -02, -04…07 |
+| M5 | History | HIS-01, -02 · HA-09 |
+| M6 | Settings, theming, polish | TH-01, -03 |
+| M7 | HA integration (optional) | INT-01…03 |
+
+## Change log
+
+| Ver | Date | Change |
+|---|---|---|
+| 0.1 | 2026-12-05 | First draft, from U1–U3 and the design review of the official HA docs (PROPOSAL §7). |

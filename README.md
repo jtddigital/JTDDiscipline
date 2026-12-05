@@ -4,7 +4,10 @@ A workout planner and tracker in C# (ASP.NET Core + Blazor + SQLite), packaged a
 
 ![Overview](docs/screenshots/overview.png)
 
-**Status:** proposal stage (rev 2). See **[docs/PROPOSAL.md](docs/PROPOSAL.md)** for the plan, HA packaging, data model, milestones and the open questions.
+**Status:** proposal stage (rev 3).
+
+- **[docs/URS.md](docs/URS.md)**: user requirements, the source of truth for scope
+- **[docs/PROPOSAL.md](docs/PROPOSAL.md)**: design, HA packaging (checked against the official HA docs), data model, milestones
 
 ## Mockups
 
