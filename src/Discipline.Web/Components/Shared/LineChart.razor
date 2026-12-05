@@ -1,0 +1,127 @@
+@* Responsive line/area chart. Paths are SVG with non-scaling strokes; dots and labels are HTML,
+   so nothing distorts at phone width [HIS-03]. *@
+<div class="lc" style="height:@(Height)px;padding-left:@(YLabels ? 40 : 0)px">
+    @if (_ok)
+    {
+        <div class="lc-plot">
+            <svg viewBox="0 0 100 @Height" preserveAspectRatio="none" width="100%" height="@Height" aria-hidden="true">
+                @if (Grid > 0)
+                {
+                    @for (var g = 0; g <= Grid; g++)
+                    {
+                        var gy = Y(_max - g * (_max - _min) / Grid);
+                        <line x1="0" x2="100" y1="@F(gy)" y2="@F(gy)" stroke="rgba(255,255,255,.06)" vector-effect="non-scaling-stroke" />
+                    }
+                }
+                @foreach (var (s, i) in Series.Select((s, i) => (s, i)))
+                {
+                    if (s.Points.Count == 0) continue;
+                    var d = PathFor(s);
+                    if (s.Area)
+                    {
+                        <defs>
+                            <linearGradient id="@($"{_id}-{i}")" x1="0" x2="0" y1="0" y2="1">
+                                <stop offset="0" stop-color="@s.Color" stop-opacity=".28" />
+                                <stop offset="1" stop-color="@s.Color" stop-opacity="0" />
+                            </linearGradient>
+                        </defs>
+                        <path d="@($"{d} L{F(X(s.Points[^1].X))},{F(Height - PadB)} L{F(X(s.Points[0].X))},{F(Height - PadB)} Z")" fill="url(#@($"{_id}-{i}"))" />
+                    }
+                    <path d="@d" fill="none" stroke="@s.Color" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                }
+            </svg>
+            @foreach (var s in Series.Where(s => s.Points.Count > 0))
+            {
+                var last = s.Points[^1];
+                <span class="lc-dot" style="left:@F(X(last.X))%;top:@(F(Y(last.Y)))px;--c:@s.Color"></span>
+            }
+            @if (XLabels)
+            {
+                @foreach (var (x, text) in Ticks())
+                {
+                    <span class="lc-x" style="left:@F(X(x))%">@text</span>
+                }
+            }
+        </div>
+        @if (YLabels && Grid > 0)
+        {
+            @for (var g = 0; g <= Grid; g++)
+            {
+                var v = _max - g * (_max - _min) / Grid;
+                <span class="lc-y" style="top:@F(Y(v))px">@Ui.N((decimal)Math.Round(v))</span>
+            }
+        }
+    }
+    else
+    {
+        <div class="lc-empty">@Empty</div>
+    }
+</div>
+
+@code {
+    public sealed record Point(DateTime X, double Y);
+    public sealed record Line(string Name, string Color, IReadOnlyList<Point> Points, bool Area = false);
+
+    [Parameter, EditorRequired] public IReadOnlyList<Line> Series { get; set; } = [];
+    [Parameter] public int Height { get; set; } = 126;
+    [Parameter] public int Grid { get; set; }
+    [Parameter] public bool YLabels { get; set; }
+    [Parameter] public bool XLabels { get; set; } = true;
+    [Parameter] public string Empty { get; set; } = "Log a few sessions to see the trend.";
+
+    private const double PadT = 12;
+    private double PadB => XLabels ? 24 : 8;
+    private readonly string _id = "lc" + Guid.NewGuid().ToString("N")[..8];
+    private bool _ok;
+    private double _min, _max;
+    private DateTime _t0, _t1;
+
+    protected override void OnParametersSet()
+    {
+        var pts = Series.SelectMany(s => s.Points).ToList();
+        _ok = pts.Count >= 2 || Series.Any(s => s.Points.Count >= 2);
+        if (pts.Count == 0) { _ok = false; return; }
+        _t0 = pts.Min(p => p.X);
+        _t1 = pts.Max(p => p.X);
+        if (_t1 <= _t0) { _t1 = _t0.AddDays(1); }
+        var lo = pts.Min(p => p.Y);
+        var hi = pts.Max(p => p.Y);
+        var span = Math.Max(hi - lo, Math.Max(Math.Abs(hi) * .1, 1));
+        _min = Nice(lo - span * .15, false);
+        _max = Nice(hi + span * .1, true);
+        if (_min < 0 && lo >= 0) _min = 0;
+    }
+
+    private static double Nice(double v, bool up)
+    {
+        var step = Math.Pow(10, Math.Floor(Math.Log10(Math.Max(1, Math.Abs(v))))) / 2;
+        return up ? Math.Ceiling(v / step) * step : Math.Floor(v / step) * step;
+    }
+
+    private double X(DateTime t) => 1 + (t - _t0).TotalSeconds / (_t1 - _t0).TotalSeconds * 98;
+    private double Y(double v) => PadT + (1 - (v - _min) / (_max - _min)) * (Height - PadT - PadB);
+    private static string F(double v) => v.ToString("0.##", CultureInfo.InvariantCulture);
+
+    private string PathFor(Line s)
+    {
+        var p = s.Points.Select(pt => (X: X(pt.X), Y: Y(pt.Y))).ToList();
+        var sb = new System.Text.StringBuilder($"M{F(p[0].X)},{F(p[0].Y)}");
+        for (var i = 1; i < p.Count; i++)
+        {
+            var cx = (p[i - 1].X + p[i].X) / 2;
+            sb.Append($" C{F(cx)},{F(p[i - 1].Y)} {F(cx)},{F(p[i].Y)} {F(p[i].X)},{F(p[i].Y)}");
+        }
+        return sb.ToString();
+    }
+
+    private IEnumerable<(DateTime, string)> Ticks()
+    {
+        var days = (_t1 - _t0).TotalDays;
+        const int n = 4;
+        for (var i = 0; i <= n; i++)
+        {
+            var t = _t0.AddSeconds((_t1 - _t0).TotalSeconds * i / n);
+            yield return (t, t.ToString(days > 300 ? "MMM yy" : "MMM d", CultureInfo.GetCultureInfo("en-US")));
+        }
+    }
+}

@@ -1,0 +1,188 @@
+@page "/programs/{Id:int}"
+@inherits LiveComponent
+@inject ProgramService Programs
+@inject WorkoutService Workouts
+@inject SettingsService Settings
+@inject NavigationManager Nav
+
+<PageTitle>@(_p?.Name ?? "Program") · Discipline</PageTitle>
+
+@if (_p is not null)
+{
+    var isActive = _p.Id == Settings.ActiveProgramId;
+    <div class="head">
+        <div style="min-width:0">
+            <div class="crumbs"><a href="programs">Programs</a><Icon Name="right" Class="sm" /><span class="t2">@_p.Name</span></div>
+            <h1 style="margin-top:6px">@_p.Name</h1>
+            <div class="sub" style="max-width:640px">@_p.Description</div>
+        </div>
+        <div class="row gap10 wrap-row">
+            @if (_p.IsBuiltIn)
+            {
+                <button class="btn ghost" @onclick="CopyAsync"><Icon Name="copy" />Copy to edit</button>
+            }
+            else
+            {
+                <a class="btn ghost" href="programs/@_p.Id/edit"><Icon Name="edit" />Edit</a>
+            }
+            @if (isActive)
+            {
+                <button class="btn primary" @onclick="StartAsync" disabled="@(_p.Days.Count == 0)"><Icon Name="play" />Start next workout</button>
+            }
+            else
+            {
+                <button class="btn primary" @onclick="ActivateAsync" disabled="@(_p.Days.Count == 0)"><Icon Name="check" />Use this program</button>
+            }
+        </div>
+    </div>
+
+    <div class="grid-main">
+        <div class="col gap20">
+            @foreach (var (d, i) in _p.Days.Select((d, i) => (d, i)))
+            {
+                <section class="card day-card">
+                    <div class="row between" style="padding-top:12px">
+                        <h3 style="padding:0">@d.Name</h3>
+                        @if (isActive && i == Settings.ActiveNextDay % Math.Max(1, _p.Days.Count))
+                        {
+                            <span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span>
+                        }
+                        else if (isActive)
+                        {
+                            <button class="link-muted" @onclick="() => SetNextAsync(i)">Do this next</button>
+                        }
+                    </div>
+                    <div style="margin-top:4px">
+                        @foreach (var (l, j) in d.Exercises.Select((l, j) => (l, j)))
+                        {
+                            <div class="ex-row">
+                                <div class="ex-ix">@(j + 1)</div>
+                                <div style="min-width:0">
+                                    <a class="ex-name ellipsis" style="display:block" href="exercises/@l.ExerciseId">@l.Exercise.Name</a>
+                                    <div class="ex-meta ellipsis">@Ui.RuleSummary(l)</div>
+                                </div>
+                                <span class="delta"><span class="tag">@Ui.RuleTag(l)</span></span>
+                                <div class="ex-target">@Plan(l)</div>
+                            </div>
+                        }
+                        @if (d.Exercises.Count == 0)
+                        {
+                            <div class="muted" style="padding:12px 0">No exercises yet.</div>
+                        }
+                    </div>
+                </section>
+            }
+        </div>
+        <div class="col gap20">
+            <section class="card">
+                <div class="row between"><span class="tag @Ui.CategoryTag(_p.Category)">@_p.Category.ToUpperInvariant()</span><span class="muted small">@_p.Level</span></div>
+                <div class="sched" style="margin-top:16px">@foreach (var s in Ui.Schedule(_p.Schedule)) {<i class="@(s.Length > 0 ? "w" : "")">@s</i>}</div>
+                <div class="sched" style="margin-top:4px">@foreach (var s in new[] { "M", "T", "W", "T", "F", "S", "S" }) {<span class="muted center" style="font-size:11px">@s</span>}</div>
+                <div class="divider" style="margin:16px 0"></div>
+                <div class="stats3">
+                    <div class="stat"><div class="label">Days</div><div class="v" style="margin-top:6px">@_p.DaysPerWeek<small>/wk</small></div></div>
+                    <div class="stat"><div class="label">Session</div><div class="v" style="margin-top:6px">@_p.Minutes<small>min</small></div></div>
+                    <div class="stat"><div class="label">Length</div><div class="v" style="margin-top:6px">@(_p.Weeks?.ToString() ?? "∞")<small>@(_p.Weeks is null ? "" : "wks")</small></div></div>
+                </div>
+                <div class="divider" style="margin:16px 0"></div>
+                <div class="row gap10 t2"><Icon Name="trend" />@_p.ProgressionSummary</div>
+            </section>
+            @if (isActive)
+            {
+                <section class="card">
+                    <div class="label">Progress</div>
+                    <p class="muted small" style="margin-top:8px">Targets above are your current ones. Restarting resets every lift in this program to its starting weight; your history stays.</p>
+                    @if (_confirmRestart)
+                    {
+                        <div class="row gap8" style="margin-top:12px">
+                            <button class="btn danger" @onclick="RestartAsync">Yes, restart</button>
+                            <button class="btn ghost" @onclick="() => _confirmRestart = false">Cancel</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="btn ghost" style="margin-top:12px" @onclick="() => _confirmRestart = true"><Icon Name="repeat" />Restart program</button>
+                    }
+                </section>
+            }
+            @if (!_p.IsBuiltIn)
+            {
+                <section class="card">
+                    <div class="label">Delete</div>
+                    <p class="muted small" style="margin-top:8px">Sessions you logged with it stay in history.</p>
+                    @if (_confirmDelete)
+                    {
+                        <div class="row gap8" style="margin-top:12px">
+                            <button class="btn danger" @onclick="DeleteAsync"><Icon Name="trash" />Delete program</button>
+                            <button class="btn ghost" @onclick="() => _confirmDelete = false">Cancel</button>
+                        </div>
+                    }
+                    else
+                    {
+                        <button class="btn ghost danger" style="margin-top:12px" @onclick="() => _confirmDelete = true"><Icon Name="trash" />Delete</button>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private WorkoutProgram? _p;
+    private Dictionary<(int ExerciseId, string Track), LiftTrack> _tracks = [];
+    private bool _confirmRestart, _confirmDelete;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.ProgramsChanged or AppEventKind.WorkoutFinished or AppEventKind.SettingsChanged) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _p = await Programs.GetAsync(Id);
+        if (_p is null) { Nav.NavigateTo("programs"); return; }
+        _tracks = await Programs.TracksAsync(Id);
+    }
+
+    /// <summary>Current target if the lift has started, else the starting prescription.</summary>
+    private string Plan(DayExercise l)
+    {
+        var state = _tracks.TryGetValue((l.ExerciseId, l.Track), out var t)
+            ? t.ToState()
+            : LiftState.Initial(l.ToPrescription(), l.StartWeightLb, l.TrainingMaxLb) with { Seconds = l.Seconds };
+        return WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), state, Settings.Loading));
+    }
+
+    /// <summary>Activation: open the program, tap "Use this program" [PRG-01].</summary>
+    private async Task ActivateAsync()
+    {
+        await Programs.ActivateAsync(Id);
+        Nav.NavigateTo("");
+    }
+
+    private async Task StartAsync()
+    {
+        await Workouts.StartAsync();
+        Nav.NavigateTo("workout");
+    }
+
+    private async Task SetNextAsync(int index) => await Programs.SetNextDayAsync(index);
+
+    private async Task CopyAsync() => Nav.NavigateTo($"programs/{await Programs.CopyAsync(Id)}/edit");
+
+    private async Task RestartAsync()
+    {
+        await Programs.ActivateAsync(Id, restart: true);
+        _confirmRestart = false;
+    }
+
+    private async Task DeleteAsync()
+    {
+        await Programs.DeleteAsync(Id);
+        Nav.NavigateTo("programs");
+    }
+}

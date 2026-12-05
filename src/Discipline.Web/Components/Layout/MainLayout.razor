@@ -1,9 +1,67 @@
-﻿@inherits LayoutComponentBase
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject WorkoutService Workouts
+@inject AppEvents Events
+@inject NavigationManager Nav
 
-@Body
-
-<div id="blazor-error-ui" data-nosnippet>
-    An unhandled error has occurred.
-    <a href="." class="reload">Reload</a>
-    <span class="dismiss">🗙</span>
+<ThemeSync />
+<div class="shell">
+    <aside class="side">
+        <a class="logo" href=""><div class="mark"><Icon Name="dumbbell" Class="sm" /></div><div class="word">DISCIPLINE</div></a>
+        @if (_active is not null)
+        {
+            <a class="live-pill" href="workout"><Icon Name="play" Class="sm" /><span class="grow ellipsis">@_active.Name</span><span class="num" data-since="@Ui.Epoch(_active.StartedAt)"></span></a>
+        }
+        <nav class="nav col gap4">
+            <NavLink href="" Match="NavLinkMatch.All"><Icon Name="home" />Today</NavLink>
+            <NavLink href="programs"><Icon Name="layers" />Programs</NavLink>
+            <NavLink href="exercises"><Icon Name="book" />Exercises</NavLink>
+            <NavLink href="history"><Icon Name="history" />History</NavLink>
+        </nav>
+        <div class="side-foot">
+            <nav class="nav"><NavLink href="settings"><Icon Name="settings" />Settings</NavLink></nav>
+            <div class="ha-card">
+                <div class="ico-tile acc" style="width:40px;height:40px"><Icon Name="home" /></div>
+                <div class="col gap4" style="min-width:0">
+                    <div style="font-size:12.5px;font-weight:600">@(HaBridge.Available ? "Home Assistant app" : "Discipline")</div>
+                    <div class="row gap6 muted" style="font-size:11.5px"><span class="dot" style="background:var(--accent)"></span>Running · v@(AppInfo.Version)</div>
+                </div>
+            </div>
+        </div>
+    </aside>
+    <main class="main">
+        <div class="page">@Body</div>
+    </main>
+    <nav class="tabbar" aria-label="Main">
+        <NavLink href="" Match="NavLinkMatch.All"><Icon Name="home" />Today</NavLink>
+        <NavLink href="programs"><Icon Name="layers" />Programs</NavLink>
+        @if (_active is not null)
+        {
+            <NavLink href="workout"><Icon Name="play" />Workout</NavLink>
+        }
+        else
+        {
+            <NavLink href="history"><Icon Name="history" />History</NavLink>
+        }
+        <NavLink href="exercises"><Icon Name="book" />Exercises</NavLink>
+        <NavLink href="settings"><Icon Name="settings" />Settings</NavLink>
+    </nav>
 </div>
+
+@code {
+    private Session? _active;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _active = await Workouts.GetActiveAsync();
+        Events.Raised += OnEvent;
+    }
+
+    private void OnEvent(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.WorkoutStarted or AppEventKind.WorkoutFinished or AppEventKind.WorkoutDiscarded)
+            _ = InvokeAsync(async () => { _active = await Workouts.GetActiveAsync(); StateHasChanged(); });
+    }
+
+    public void Dispose() => Events.Raised -= OnEvent;
+}

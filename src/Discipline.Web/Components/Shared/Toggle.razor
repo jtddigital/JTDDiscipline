@@ -1,0 +1,8 @@
+<button type="button" class="tog @(Value ? "on" : "")" role="switch" aria-checked="@(Value ? "true" : "false")" aria-label="@Label"
+        @onclick="() => ValueChanged.InvokeAsync(!Value)"></button>
+
+@code {
+    [Parameter] public bool Value { get; set; }
+    [Parameter] public string? Label { get; set; }
+    [Parameter] public EventCallback<bool> ValueChanged { get; set; }
+}

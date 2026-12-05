@@ -351,6 +351,40 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         return last is null ? null : (last.ActualWeightLb, last.ActualReps, last.ActualSeconds);
     }
 
+    /// <summary>"230 × 5, 5, 4" from the previous session of each exercise, for the workout screen.</summary>
+    public async Task<Dictionary<int, string>> LastTimeAsync(int sessionId, IReadOnlyCollection<int> exerciseIds)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var result = new Dictionary<int, string>();
+        foreach (var id in exerciseIds.Distinct())
+        {
+            var last = await db.SessionExercises.AsNoTracking()
+                .Include(se => se.Sets).Include(se => se.Exercise)
+                .Where(se => se.ExerciseId == id && se.SessionId != sessionId && se.Session.Status == SessionStatus.Completed
+                             && se.Sets.Any(x => x.CompletedAt != null && x.Kind != SetKind.Warmup))
+                .OrderByDescending(se => se.Session.StartedAt).FirstOrDefaultAsync();
+            if (last is null) continue;
+            var sets = last.Sets.Where(x => x.Completed && x.Kind != SetKind.Warmup).OrderBy(x => x.Index).ToList();
+            result[id] = Summarize(last.Exercise.Tracking, sets);
+        }
+        return result;
+    }
+
+    public static string Summarize(TrackingType tracking, IReadOnlyList<SessionSet> sets)
+    {
+        if (sets.Count == 0) return "";
+        var weights = sets.Select(x => x.ActualWeightLb ?? 0).Distinct().ToList();
+        var w = weights.Count == 1 ? Format.Lb(weights[0]) : $"{Format.Lb(weights.Min())}–{Format.Lb(weights.Max())}";
+        return tracking switch
+        {
+            TrackingType.Time => string.Join(", ", sets.Select(x => Format.Seconds(x.ActualSeconds ?? 0))),
+            TrackingType.WeightTime => $"{w} lb × " + string.Join(", ", sets.Select(x => Format.Seconds(x.ActualSeconds ?? 0))),
+            TrackingType.Reps when weights.Max() > 0 => $"+{w} × " + string.Join(", ", sets.Select(x => x.ActualReps)),
+            TrackingType.Reps => string.Join(", ", sets.Select(x => x.ActualReps)) + " reps",
+            _ => $"{w} × " + string.Join(", ", sets.Select(x => x.ActualReps)),
+        };
+    }
+
     public static (decimal? Weight, int? Reps, int? Seconds) DefaultsFor(Exercise ex) => ex.Tracking switch
     {
         TrackingType.Time => (null, null, 30),

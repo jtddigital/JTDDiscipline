@@ -1,10 +1,17 @@
-﻿<!DOCTYPE html>
-<html lang="en">
+@inject SettingsService Settings
+<!DOCTYPE html>
+@* The accent is inlined on <html> so the first frame is already themed [TH-04]. *@
+<html lang="en" style="@Settings.ThemeStyle" class="@RootClass">
 
 <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <base href="/" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0A0B0E" />
+    <meta name="color-scheme" content="dark" />
+    @* Ingress serves us under /api/hassio_ingress/<token>/; every relative URL resolves from here [HA-04]. *@
+    <base href="@BaseHref" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin />
     <ResourcePreloader />
     <link rel="stylesheet" href="@Assets["app.css"]" />
     <link rel="stylesheet" href="@Assets["Discipline.Web.styles.css"]" />
@@ -15,7 +22,20 @@
 <body>
     <Routes @rendermode="InteractiveServer" />
     <ReconnectModal />
+    <script src="@Assets["js/app.js"]"></script>
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    [CascadingParameter] private HttpContext? HttpContext { get; set; }
+
+    private string BaseHref => (HttpContext?.Request.PathBase.Value ?? "").TrimEnd('/') + "/";
+
+    private string RootClass => string.Join(' ', new[]
+    {
+        Settings.Glow ? null : "no-glow",
+        Settings.BigNumbers ? "big-numbers" : null,
+    }.Where(c => c is not null));
+}

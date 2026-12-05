@@ -1,0 +1,196 @@
+@page "/workout/{Id:int}/summary"
+@layout FocusLayout
+@inherits LiveComponent
+@inject WorkoutService Workouts
+@inject HistoryService History
+@inject NavigationManager Nav
+
+<PageTitle>Workout complete · Discipline</PageTitle>
+
+@if (_s is not null)
+{
+    <div class="summary">
+        <div class="center" style="margin:18px 0 22px">
+            <div class="badge"><Icon Name="check" /></div>
+            <h1 style="font-size:26px;font-weight:700;margin-top:22px">Workout complete</h1>
+            <div class="muted" style="margin-top:4px">@_s.Name · @Ui.Date(History.ToLocal(_s.StartedAt)) · @Ui.Minutes(_s.Duration)</div>
+        </div>
+        <div class="tiles">
+            <div class="tile"><div class="label">Volume</div><div class="v">@Ui.Volume(Volume)<small>lb</small></div></div>
+            <div class="tile"><div class="label">Sets</div><div class="v">@Done<small>/ @Planned</small></div></div>
+            <div class="tile" style="@(_prs.Count > 0 ? "border-color:rgba(155,140,255,.3)" : "")"><div class="label">PRs</div><div class="v" style="@(_prs.Count > 0 ? "color:var(--violet)" : "")">@_prs.Count</div></div>
+        </div>
+
+        @{ var progressed = _s.Exercises.Where(e => e.Outcome is not null).OrderBy(e => e.Order).ToList(); }
+        @if (progressed.Count > 0)
+        {
+            <section class="card" style="margin-top:14px;padding:14px 16px 6px">
+                <div class="row between"><div class="label">Next session</div><span class="muted" style="font-size:12px">auto-adjusted · tap to change</span></div>
+                <div style="margin-top:6px">
+                    @foreach (var e in progressed)
+                    {
+                        var before = WorkoutService.Deserialize(e.StateBeforeJson);
+                        var after = WorkoutService.Deserialize(e.StateAfterJson);
+                        <div class="nx">
+                            <button style="text-align:left;min-width:0" @onclick="() => Edit(e, after)">
+                                <div class="row-title ellipsis">@e.Exercise.Name</div>
+                                <div class="muted ellipsis" style="font-size:12px">@Performed(e)@(_prs.Contains(e.ExerciseId) ? " · PR" : "")</div>
+                            </button>
+                            <button class="w" @onclick="() => Edit(e, after)">
+                                @if (before is not null && after is not null)
+                                {
+                                    var (from, to, unit) = Values(e, before, after);
+                                    @if (from != to)
+                                    {
+                                        <s>@from</s><Icon Name="arrow" Class="sm" />
+                                    }
+                                    <span>@to @unit</span>
+                                }
+                                @if (WorkoutService.DeltaLabel(e) is { } delta)
+                                {
+                                    <span class="tag @Ui.OutcomeClass(e.Outcome)">@delta</span>
+                                }
+                                else
+                                {
+                                    <span class="tag">hold</span>
+                                }
+                            </button>
+                            <div class="why">@e.OutcomeReason</div>
+                            @if (_editing == e.Id)
+                            {
+                                <div class="nx-edit">
+                                    @if (e.Rule == RuleType.Wave)
+                                    {
+                                        <label class="input"><input inputmode="decimal" @bind="_ew" aria-label="Training max" /><span>TM lb</span></label>
+                                    }
+                                    else
+                                    {
+                                        @if (e.Exercise.Tracking is TrackingType.WeightReps or TrackingType.WeightTime || (after?.WeightLb ?? 0) > 0)
+                                        {
+                                            <label class="input"><input inputmode="decimal" @bind="_ew" aria-label="Weight" /><span>lb</span></label>
+                                        }
+                                        @if (e.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime)
+                                        {
+                                            <label class="input"><input inputmode="numeric" @bind="_es" aria-label="Seconds" /><span>s</span></label>
+                                        }
+                                        else if (e.Rule is RuleType.DoubleProgression or RuleType.Tiered || e.Exercise.Tracking == TrackingType.Reps)
+                                        {
+                                            <label class="input"><input inputmode="numeric" @bind="_er" aria-label="Reps" /><span>reps</span></label>
+                                        }
+                                    }
+                                    <button class="btn primary sm" @onclick="() => SaveOverrideAsync(e)">Save</button>
+                                    <button class="btn ghost sm" @onclick="() => _editing = null">Cancel</button>
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+        else
+        {
+            <section class="card" style="margin-top:14px;padding:14px 16px 6px">
+                <div class="label">What you did</div>
+                <div style="margin-top:6px">
+                    @foreach (var e in _s.Exercises.Where(x => x.Sets.Any(s => s.Completed)).OrderBy(x => x.Order))
+                    {
+                        <div class="nx"><div class="row-title ellipsis">@e.Exercise.Name</div><div class="w">@WorkoutService.Summarize(e.Exercise.Tracking, Working(e))</div></div>
+                    }
+                </div>
+            </section>
+        }
+
+        @if (_showNotes)
+        {
+            <section class="card" style="margin-top:14px;padding:14px 16px">
+                <div class="label" style="margin-bottom:10px">Notes</div>
+                <textarea class="input" style="width:100%" rows="3" placeholder="How did it feel?" @bind="_notes"></textarea>
+            </section>
+        }
+
+        <div class="row gap8" style="margin-top:16px">
+            <button class="btn" style="height:54px;border-radius:16px;flex:none;width:54px;padding:0" aria-label="Notes" @onclick="() => _showNotes = !_showNotes"><Icon Name="note" /></button>
+            <button class="btn primary big grow" @onclick="DoneAsync">Done</button>
+        </div>
+        <div class="center" style="margin-top:14px"><a class="link-muted" href="history/@_s.Id">View full session<Icon Name="right" Class="sm" /></a></div>
+    </div>
+}
+
+@code {
+    [Parameter] public int Id { get; set; }
+
+    private Session? _s;
+    private HashSet<int> _prs = [];
+    private int? _editing;
+    private decimal? _ew;
+    private int? _er, _es;
+    private bool _showNotes;
+    private string? _notes;
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.SessionId == Id && e.Kind is AppEventKind.SessionChanged) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _s = await Workouts.GetSessionAsync(Id);
+        if (_s is null) { Nav.NavigateTo("history"); return; }
+        if (_s.Status == SessionStatus.InProgress) { Nav.NavigateTo("workout"); return; }
+        _notes ??= _s.Notes;
+        var snap = await History.GetAsync();
+        _prs = snap.Records.Where(r => r.SessionId == Id).Select(r => r.ExerciseId).ToHashSet();
+    }
+
+    private static List<SessionSet> Working(SessionExercise e) => e.Sets.Where(s => s.Completed && s.Kind != SetKind.Warmup).OrderBy(s => s.Index).ToList();
+    private decimal Volume => _s!.Exercises.SelectMany(e => e.Sets).Where(s => s.Kind != SetKind.Warmup).Sum(s => s.Volume);
+    private int Planned => _s!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup);
+    private int Done => _s!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup && s.Completed);
+
+    private static string Performed(SessionExercise e)
+    {
+        if (e.Skipped) return "skipped";
+        var all = e.Sets.Where(s => s.Kind != SetKind.Warmup).ToList();
+        var done = all.Where(s => s.Completed).OrderBy(s => s.Index).ToList();
+        if (done.Count == 0) return "not done";
+        if (e.Rule == RuleType.DoubleProgression || e.Exercise.Tracking == TrackingType.Reps)
+            return string.Join(", ", done.Select(s => s.ActualReps)) + " reps";
+        if (e.Exercise.Tracking == TrackingType.Time)
+            return $"{done.Count}/{all.Count} holds";
+        return $"{done.Count(s => (s.ActualReps ?? 0) >= (s.TargetReps ?? 0))}/{all.Count} sets";
+    }
+
+    private static (string From, string To, string Unit) Values(SessionExercise e, LiftState b, LiftState a) => e switch
+    {
+        _ when e.Rule == RuleType.Wave => (Format.Lb(b.TrainingMaxLb), Format.Lb(a.TrainingMaxLb), "TM"),
+        _ when e.Exercise.Tracking == TrackingType.Time => (b.Seconds.ToString(), a.Seconds.ToString(), "s"),
+        _ when e.Exercise.Tracking == TrackingType.Reps && a.WeightLb == 0 => (b.Reps.ToString(), a.Reps.ToString(), "reps"),
+        _ when e.Rule == RuleType.DoubleProgression && a.WeightLb == b.WeightLb => ($"{b.Reps}", $"{a.Reps}", $"reps @ {Format.Lb(a.WeightLb)}"),
+        _ => (Format.Lb(b.WeightLb), Format.Lb(a.WeightLb), "lb"),
+    };
+
+    private void Edit(SessionExercise e, LiftState? after)
+    {
+        if (after is null) return;
+        _editing = _editing == e.Id ? null : e.Id;
+        _ew = e.Rule == RuleType.Wave ? after.TrainingMaxLb : after.WeightLb;
+        _er = after.Reps;
+        _es = after.Seconds;
+    }
+
+    /// <summary>The overridden value is what the next session uses [PROG-06].</summary>
+    private async Task SaveOverrideAsync(SessionExercise e)
+    {
+        await Workouts.OverrideNextAsync(e.Id, _ew, _er, _es);
+        _editing = null;
+        await LoadAsync();
+    }
+
+    private async Task DoneAsync()
+    {
+        if (_notes != _s!.Notes) await Workouts.SetNotesAsync(_s.Id, _notes);
+        Nav.NavigateTo("");
+    }
+}

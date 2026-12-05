@@ -1,0 +1,22 @@
+@* A − value + stepper used by the builder [WD-02]. *@
+<div class="step">
+    <div class="lbl">@Label</div>
+    <div class="box">
+        <button class="pm" type="button" aria-label="Decrease @Label" @onclick="() => Change(-Step)" disabled="@(Value <= Min)"><Icon Name="minus" Class="sm" /></button>
+        <b>@(Display ?? Format.Lb(Value))@if (Unit is not null) {<small>@Unit</small>}</b>
+        <button class="pm" type="button" aria-label="Increase @Label" @onclick="() => Change(Step)" disabled="@(Value >= Max)"><Icon Name="plus" Class="sm" /></button>
+    </div>
+</div>
+
+@code {
+    [Parameter] public string Label { get; set; } = "";
+    [Parameter] public decimal Value { get; set; }
+    [Parameter] public decimal Step { get; set; } = 1;
+    [Parameter] public decimal Min { get; set; }
+    [Parameter] public decimal Max { get; set; } = 10000;
+    [Parameter] public string? Unit { get; set; }
+    [Parameter] public string? Display { get; set; }
+    [Parameter] public EventCallback<decimal> ValueChanged { get; set; }
+
+    private Task Change(decimal delta) => ValueChanged.InvokeAsync(Math.Clamp(Value + delta, Min, Max));
+}

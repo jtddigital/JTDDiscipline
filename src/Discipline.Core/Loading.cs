@@ -21,6 +21,18 @@ public sealed record LoadingProfile
 
     public decimal SmallestPlate => PlatesLb.Count == 0 ? 2.5m : PlatesLb.Min();
 
+    /// <summary>The +/− step for a weight stepper on this equipment [LOG-02].</summary>
+    public decimal StepFor(Equipment equipment) => equipment switch
+    {
+        Equipment.Barbell => SmallestPlate * 2,
+        Equipment.Landmine => SmallestPlate,
+        Equipment.Dumbbell => DumbbellStepLb,
+        Equipment.Machine => MachineStepLb,
+        Equipment.Cable => CableStepLb,
+        Equipment.Kettlebell => KettlebellStepLb,
+        _ => SmallStepLb,
+    };
+
     /// <summary>Rounds to the nearest loadable weight; exact ties round down.</summary>
     public decimal Round(decimal weightLb, Equipment equipment)
     {
@@ -73,7 +85,7 @@ public static class Strength
 
 public static class Format
 {
-    public static string Lb(decimal v) => v.ToString(v % 1 == 0 ? "0" : "0.#");
+    public static string Lb(decimal v) => v.ToString(v % 1 == 0 ? "0" : "0.##");
 
     public static string Seconds(int s) => s < 120 ? $"{s} s"
         : s % 60 == 0 ? $"{s / 60} min" : $"{s / 60}:{s % 60:00}";

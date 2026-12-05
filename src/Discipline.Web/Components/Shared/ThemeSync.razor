@@ -1,0 +1,27 @@
+@* Keeps every open device on the current accent and server clock [TH-01, TH-04]. *@
+@inherits LiveComponent
+@inject SettingsService Settings
+@inject IJSRuntime JS
+@inject TimeProvider Clock
+
+@code {
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender) await ApplyAsync();
+    }
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind == AppEventKind.SettingsChanged) await ApplyAsync();
+    }
+
+    private async Task ApplyAsync()
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("discipline.sync", Clock.GetUtcNow().ToUnixTimeMilliseconds());
+            await JS.InvokeVoidAsync("discipline.theme", Settings.ThemeStyle, Settings.Glow, Settings.BigNumbers, Settings.Haptics);
+        }
+        catch (JSDisconnectedException) { }
+    }
+}

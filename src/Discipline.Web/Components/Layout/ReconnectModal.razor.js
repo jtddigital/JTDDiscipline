@@ -14,6 +14,8 @@ function handleReconnectStateChanged(event) {
     } else if (event.detail.state === "hide") {
         reconnectModal.close();
     } else if (event.detail.state === "failed") {
+        // Phone woke up or the ingress session was renewed: try straight away [NF-02].
+        if (document.visibilityState === "visible") retry();
         document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
     } else if (event.detail.state === "rejected") {
         location.reload();
@@ -40,7 +42,9 @@ async function retry() {
             }
         }
     } catch (err) {
-        // We got an exception, server is currently unavailable
+        // Server unreachable (restart, or an expired ingress session): a reload goes back
+        // to the same URL and the workout resumes from the database [LOG-05].
+        if (document.visibilityState === "visible") setTimeout(() => location.reload(), 3000);
         document.addEventListener("visibilitychange", retryWhenDocumentBecomesVisible);
     }
 }

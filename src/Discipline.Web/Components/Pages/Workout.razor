@@ -1,0 +1,636 @@
+@page "/workout"
+@layout FocusLayout
+@inherits LiveComponent
+@inject WorkoutService Workouts
+@inject ProgramService Programs
+@inject SettingsService Settings
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+@inject TimeProvider Clock
+
+<PageTitle>@(_s?.Name ?? "Workout") · Discipline</PageTitle>
+
+@if (!_loaded)
+{
+}
+else if (_s is null)
+{
+    <div class="summary">
+        <div class="card empty" style="margin-top:40px">
+            <h3>No workout in progress</h3>
+            <p>Start one from Today.</p>
+            <a class="btn primary" href="" style="margin-top:16px">Go to Today</a>
+        </div>
+    </div>
+}
+else
+{
+    var exercises = Ordered;
+    <div class="focus">
+        <div class="focus-top">
+            <a class="btn icon ghost" href="" aria-label="Back to Today (the workout stays open)"><Icon Name="x" /></a>
+            <div class="col" style="align-items:center;min-width:0">
+                <div class="ellipsis" style="font-weight:650;max-width:100%">@_s.Name</div>
+                <div class="num accent" style="font-size:13px;font-weight:600" data-since="@Ui.Epoch(_s.StartedAt)"></div>
+            </div>
+            <button class="btn sm" @onclick="FinishClicked">Finish</button>
+        </div>
+
+        @if (exercises.Count > 0)
+        {
+            <div class="ex-bar">
+                @foreach (var (e, i) in exercises.Select((e, i) => (e, i)))
+                {
+                    var work = e.Sets.Count;
+                    var done = e.Sets.Count(x => x.Completed);
+                    var cls = i == _cur ? "c" : e.Skipped || (work > 0 && done == work) ? "d" : "";
+                    <button class="@cls" style="--p:@(work == 0 ? 0 : done * 100 / work)%" aria-label="@e.Exercise.Name" @onclick="() => Select(i)"><i></i></button>
+                }
+            </div>
+        }
+
+        @if (Current is { } ex)
+        {
+            var working = ex.Sets.Where(x => x.Kind != SetKind.Warmup).ToList();
+            <div class="row between start gap12">
+                <div style="min-width:0">
+                    <div class="label">Exercise @(_cur + 1) of @exercises.Count@(ex.Skipped ? " · skipped" : "")</div>
+                    <h1 class="ex-title">@ex.Exercise.Name</h1>
+                    <div class="row gap8 wrap-row" style="margin-top:6px">
+                        @if (Scheme(ex) is { Length: > 0 } scheme) { <span class="tag">@scheme</span> }
+                        @if (ex.Rule != RuleType.None) { <span class="tag up"><Icon Name="trend" Class="sm" />@Ui.RuleText(ex.Rule)</span> }
+                        @if (ex.Exercise.Unilateral) { <span class="tag">per side</span> }
+                    </div>
+                </div>
+                <button class="ico-tile" style="width:44px;height:44px" aria-label="Exercise options" @onclick="() => _sheet = Sheet.Menu"><Icon Name="more" /></button>
+            </div>
+
+            @if (Plates is { } plates)
+            {
+                <div class="row gap6 muted wrap-row" style="font-size:12.5px;margin:12px 0 14px">
+                    <Icon Name="dumbbell" Class="sm" />Per side: <span class="t2 num" style="font-weight:600">@(plates.Count == 0 ? "empty bar" : string.Join(" · ", plates.Select(Format.Lb)))</span><span>on a @Format.Lb(Settings.Loading.BarWeightLb) lb bar</span>
+                </div>
+            }
+            else
+            {
+                <div style="height:16px"></div>
+            }
+
+            <div class="col gap6">
+                @{ var n = 0; }
+                @foreach (var set in ex.Sets.OrderBy(x => x.Index))
+                {
+                    var label = set.Kind == SetKind.Warmup ? "W" : (++n).ToString();
+                    if (EditingSet?.Id == set.Id && !ex.Skipped)
+                    {
+                        <div class="cur" id="cur">
+                            <div class="row between" style="margin-bottom:10px">
+                                <span style="font-weight:600">@(set.Kind == SetKind.Warmup ? "Warm-up" : $"Set {label}")@(set.Kind == SetKind.Amrap ? " · as many as you can" : "")</span>
+                                @if (set.Completed)
+                                {
+                                    <button class="link-muted" @onclick="() => UndoAsync(set)"><Icon Name="undo" Class="sm" />Undo</button>
+                                }
+                                else if (_last.TryGetValue(ex.ExerciseId, out var last))
+                                {
+                                    <span class="muted" style="font-size:12px">Last time: @last</span>
+                                }
+                            </div>
+                            @if (IsTimed(ex) && _holdStart is { } started)
+                            {
+                                <div class="hold" data-timer>
+                                    <div class="label">Hold</div>
+                                    <div class="clock" data-ends="@Ui.Epoch(started.AddSeconds(_sec ?? 30))" data-total="@(_sec ?? 30)" data-overtime data-buzz></div>
+                                    <div class="muted small">Target @Format.Seconds(_sec ?? 30)</div>
+                                </div>
+                                <button class="btn primary log-btn" @onclick="StopHoldAsync"><Icon Name="check" />Stop &amp; log</button>
+                                <button class="btn ghost block" style="margin-top:6px" @onclick="() => _holdStart = null">Cancel timer</button>
+                            }
+                            else
+                            {
+                                <div class="steppers">
+                                    @if (HasWeight(ex))
+                                    {
+                                        <div class="bigstep">
+                                            <button class="pm" aria-label="Less weight" @onclick="() => _w = Math.Max(0, (_w ?? 0) - WeightStep(ex))"><Icon Name="minus" /></button>
+                                            <b><input inputmode="decimal" aria-label="Weight in lb" @bind:get="Ui.Lb(_w ?? 0)" @bind:set="v => _w = ParseDec(v, _w)" @bind:event="onchange" style="width:@(Math.Max(2, Ui.Lb(_w ?? 0).Length) + 0.5)ch" /><small>@(ex.Exercise.Tracking == TrackingType.Reps ? "+lb" : "lb")</small></b>
+                                            <button class="pm" aria-label="More weight" @onclick="() => _w = (_w ?? 0) + WeightStep(ex)"><Icon Name="plus" /></button>
+                                        </div>
+                                    }
+                                    @if (IsTimed(ex))
+                                    {
+                                        <div class="bigstep">
+                                            <button class="pm" aria-label="Less time" @onclick="() => _sec = Math.Max(5, (_sec ?? 30) - 5)"><Icon Name="minus" /></button>
+                                            <b><input inputmode="numeric" aria-label="Seconds" @bind:get="(_sec ?? 30).ToString()" @bind:set="v => _sec = ParseInt(v, _sec)" @bind:event="onchange" style="width:@(Math.Max(2, (_sec ?? 30).ToString().Length) + 0.5)ch" /><small>s</small></b>
+                                            <button class="pm" aria-label="More time" @onclick="() => _sec = (_sec ?? 30) + 5"><Icon Name="plus" /></button>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="bigstep">
+                                            <button class="pm" aria-label="Fewer reps" @onclick="() => _r = Math.Max(0, (_r ?? 0) - 1)"><Icon Name="minus" /></button>
+                                            <b><input inputmode="numeric" aria-label="Reps" @bind:get="(_r ?? 0).ToString()" @bind:set="v => _r = ParseInt(v, _r)" @bind:event="onchange" style="width:@(Math.Max(1, (_r ?? 0).ToString().Length) + 0.5)ch" /><small>reps</small></b>
+                                            <button class="pm" aria-label="More reps" @onclick="() => _r = (_r ?? 0) + 1"><Icon Name="plus" /></button>
+                                        </div>
+                                    }
+                                </div>
+                                @if (IsTimed(ex) && !set.Completed)
+                                {
+                                    <button class="btn primary log-btn" @onclick="StartHold"><Icon Name="timer" />Start @Format.Seconds(_sec ?? 30) hold</button>
+                                    <button class="btn ghost block" style="margin-top:6px" @onclick="() => LogAsync(set)">Log @Format.Seconds(_sec ?? 30) without timer</button>
+                                }
+                                else
+                                {
+                                    <button class="btn primary log-btn" @onclick="() => LogAsync(set)" disabled="@_busy"><Icon Name="check" />@(set.Completed ? "Save set" : "Log set")</button>
+                                    @if (set.Completed)
+                                    {
+                                        <button class="btn ghost block" style="margin-top:6px" @onclick="() => _editSetId = null">Cancel</button>
+                                    }
+                                }
+                            }
+                        </div>
+                    }
+                    else
+                    {
+                        var miss = set.Completed && set.Kind != SetKind.Warmup && Missed(set);
+                        <button class="set @(set.Completed ? "done" : "todo") @(miss ? "miss" : "")" @onclick="() => TapSet(set)" disabled="@ex.Skipped"
+                                aria-label="@(set.Completed ? "Edit" : "Go to") set @label">
+                            <span class="n @(set.Kind == SetKind.Warmup ? "w" : "")">@label</span>
+                            @if (HasWeight(ex))
+                            {
+                                <span class="v">@Ui.Lb(set.Completed ? set.ActualWeightLb : set.TargetWeightLb)<small>lb</small></span>
+                            }
+                            @if (IsTimed(ex))
+                            {
+                                <span class="v r">@(set.Completed ? set.ActualSeconds : set.TargetSeconds)<small>s</small></span>
+                            }
+                            else
+                            {
+                                <span class="v r">@(set.Completed ? set.ActualReps : set.TargetReps)@(!set.Completed && set.Kind == SetKind.Amrap ? "+" : "")<small>reps</small></span>
+                            }
+                            @if (!HasWeight(ex)) { <span></span> }
+                            <span class="ck">@if (set.Completed) {<Icon Name="check" />}</span>
+                        </button>
+                    }
+                }
+                @if (working.Count == 0 || ex.Skipped)
+                {
+                    <div class="row gap8" style="margin-top:6px">
+                        @if (ex.Skipped)
+                        {
+                            <button class="btn block" @onclick="() => SkipAsync(ex, false)"><Icon Name="undo" />Do this exercise</button>
+                        }
+                        else
+                        {
+                            <button class="btn block" @onclick="() => AddSetAsync(ex)"><Icon Name="plus" />Add a set</button>
+                        }
+                    </div>
+                }
+                else if (ex.Sets.All(x => x.Completed))
+                {
+                    <div class="row gap8" style="margin-top:6px">
+                        <button class="btn grow" @onclick="() => AddSetAsync(ex)"><Icon Name="plus" />Add set</button>
+                        @if (NextOpen(_cur) is { } nextIdx)
+                        {
+                            <button class="btn primary grow" @onclick="() => Select(nextIdx)">Next exercise<Icon Name="arrow" /></button>
+                        }
+                        else
+                        {
+                            <button class="btn primary grow" @onclick="FinishAsync"><Icon Name="check" />Finish workout</button>
+                        }
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="card empty" style="margin-top:20px">
+                <h3>Add your first exercise</h3>
+                <p>Pick from the library, then log sets as you go.</p>
+                <button class="btn primary" style="margin-top:16px" @onclick="() => OpenPicker(false)"><Icon Name="plus" />Add exercise</button>
+            </div>
+        }
+
+        @if (exercises.Count > 0)
+        {
+            <button class="btn ghost block" style="margin-top:22px" @onclick="() => OpenPicker(false)"><Icon Name="plus" />Add exercise</button>
+        }
+    </div>
+
+    @if (_s.RestEndsAt is { } ends && _sheet == Sheet.None)
+    {
+        <div class="restbar" data-timer role="timer">
+            <div class="ring">
+                <svg width="54" height="54" viewBox="0 0 54 54"><circle class="track" cx="27" cy="27" r="23" stroke-width="5" fill="none" /><circle class="bar" cx="27" cy="27" r="23" stroke-width="5" fill="none" stroke-linecap="round" stroke-dasharray="144.5" stroke-dashoffset="0" /></svg>
+                <b data-ends="@Ui.Epoch(ends)" data-total="@(_s.RestTotalSeconds ?? 90)" data-overtime data-buzz></b>
+            </div>
+            <div class="grow" style="min-width:0">
+                <div style="font-weight:600">Resting</div>
+                <div class="muted ellipsis" style="font-size:12.5px">@NextPreview</div>
+            </div>
+            <button class="btn sm" @onclick="() => RestAsync(30)">+30s</button>
+            <button class="btn sm" @onclick="() => RestAsync(null)">Skip</button>
+        </div>
+    }
+
+    @if (_sheet != Sheet.None)
+    {
+        <div class="sheet-back" @onclick="CloseSheet"></div>
+        <div class="sheet" role="dialog" aria-modal="true">
+            @switch (_sheet)
+            {
+                case Sheet.Menu when Current is { } mex:
+                    <div class="label" style="padding:4px 8px 8px">@mex.Exercise.Name</div>
+                    <div class="menu col">
+                        <button @onclick="() => AddSetAsync(mex)"><Icon Name="plus" />Add a set</button>
+                        @if (mex.Sets.Count > 1 && !mex.Sets.OrderBy(x => x.Index).Last().Completed)
+                        {
+                            <button @onclick="() => RemoveLastSetAsync(mex)"><Icon Name="minus" />Remove last set</button>
+                        }
+                        <button @onclick="() => OpenPicker(true)"><Icon Name="swap" />Swap exercise</button>
+                        <button @onclick="() => SkipAsync(mex, !mex.Skipped)"><Icon Name="skip" />@(mex.Skipped ? "Don't skip" : "Skip this exercise")</button>
+                        <button @onclick="() => _sheet = Sheet.Notes"><Icon Name="note" />Workout notes</button>
+                        <div class="divider" style="margin:6px 0"></div>
+                        <button class="danger" style="color:var(--red)" @onclick="() => _sheet = Sheet.Discard"><Icon Name="trash" />Discard workout</button>
+                    </div>
+                    break;
+                case Sheet.Picker:
+                    <div class="row between" style="margin-bottom:12px">
+                        <div style="font-weight:650;font-size:16px">@(_pickSwap ? "Swap for" : "Add exercise")</div>
+                        <button class="btn icon ghost" aria-label="Close" @onclick="CloseSheet"><Icon Name="x" /></button>
+                    </div>
+                    <label class="input"><Icon Name="search" /><input id="pick-q" placeholder="Search @_library.Count exercises" @bind="_query" @bind:event="oninput" autocomplete="off" /></label>
+                    <div class="lib-list" style="margin-top:10px">
+                        @foreach (var e in Search(_library, _query, Current?.Exercise).Take(60))
+                        {
+                            <button class="res" style="width:100%;text-align:left" @onclick="() => PickAsync(e)">
+                                <div class="ico-tile"><Icon Name="@Ui.TrackingIcon(e.Tracking)" /></div>
+                                <div class="grow"><div class="row-title">@e.Name</div><div class="muted small">@e.Subtitle</div></div>
+                                <span class="add"><Icon Name="@(_pickSwap ? "swap" : "plus")" Class="sm" /></span>
+                            </button>
+                        }
+                    </div>
+                    break;
+                case Sheet.Finish:
+                    <div style="padding:4px 4px 12px">
+                        <div style="font-weight:650;font-size:18px">Finish workout?</div>
+                        <p class="muted" style="margin-top:6px">@Remaining set@(Remaining == 1 ? "" : "s") not logged. Unlogged sets count as missed, so those lifts will repeat their weight.</p>
+                    </div>
+                    <button class="btn primary big block" @onclick="FinishAsync"><Icon Name="check" />Finish now</button>
+                    <button class="btn ghost block" style="margin-top:8px" @onclick="CloseSheet">Keep going</button>
+                    break;
+                case Sheet.Discard:
+                    <div style="padding:4px 4px 12px">
+                        <div style="font-weight:650;font-size:18px">Discard this workout?</div>
+                        <p class="muted" style="margin-top:6px">All sets logged in this session are deleted. Progression is not changed.</p>
+                    </div>
+                    <button class="btn big block" style="color:var(--red)" @onclick="DiscardAsync"><Icon Name="trash" />Discard</button>
+                    <button class="btn ghost block" style="margin-top:8px" @onclick="CloseSheet">Cancel</button>
+                    break;
+                case Sheet.Notes:
+                    <div style="font-weight:650;font-size:16px;margin-bottom:10px">Workout notes</div>
+                    <textarea class="input" rows="4" placeholder="How did it feel?" @bind="_notes"></textarea>
+                    <button class="btn primary block" style="margin-top:10px" @onclick="SaveNotesAsync">Save</button>
+                    break;
+            }
+        </div>
+    }
+}
+
+@code {
+    private enum Sheet { None, Menu, Picker, Finish, Discard, Notes }
+
+    private bool _loaded, _busy, _pickSwap;
+    private Session? _s;
+    private int _cur;
+    private int? _editSetId;
+    private int? _valuesFor;
+    private decimal? _w;
+    private int? _r, _sec;
+    private DateTime? _holdStart;
+    private Sheet _sheet;
+    private string _query = "";
+    private string? _notes;
+    private List<Exercise> _library = [];
+    private Dictionary<int, string> _last = [];
+
+    private List<SessionExercise> Ordered => _s?.Exercises.OrderBy(e => e.Order).ToList() ?? [];
+    private SessionExercise? Current => Ordered.ElementAtOrDefault(_cur);
+
+    private SessionSet? EditingSet
+    {
+        get
+        {
+            var ex = Current;
+            if (ex is null) return null;
+            var set = (_editSetId is { } id ? ex.Sets.FirstOrDefault(x => x.Id == id) : null)
+                      ?? ex.Sets.OrderBy(x => x.Index).FirstOrDefault(x => !x.Completed);
+            if (set is not null && _valuesFor != set.Id) InitValues(ex, set);
+            return set;
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync(jumpToOpen: true);
+        if (_s is not null) _last = await Workouts.LastTimeAsync(_s.Id, _s.Exercises.Select(e => e.ExerciseId).ToList());
+        _loaded = true;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && _s is not null)
+        {
+            try { await JS.InvokeVoidAsync("discipline.awake", true); } catch (JSDisconnectedException) { }
+        }
+        if (_focusPicker)
+        {
+            _focusPicker = false;
+            try { await JS.InvokeVoidAsync("discipline.focus", "#pick-q"); } catch (JSDisconnectedException) { }
+        }
+    }
+
+    private bool _focusPicker;
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (_s is null || e.SessionId != _s.Id) return;
+        switch (e.Kind)
+        {
+            case AppEventKind.WorkoutFinished:
+                Nav.NavigateTo($"workout/{_s.Id}/summary");
+                return;
+            case AppEventKind.WorkoutDiscarded:
+                Nav.NavigateTo("");
+                return;
+            case AppEventKind.SetLogged or AppEventKind.SessionChanged or AppEventKind.RestChanged when !_busy:
+                await ReloadAsync(jumpToOpen: false);
+                break;
+        }
+    }
+
+    private async Task ReloadAsync(bool jumpToOpen)
+    {
+        var active = await Workouts.GetActiveAsync();
+        _s = active;
+        if (_s is null) return;
+        _notes = _s.Notes;
+        var list = Ordered;
+        if (jumpToOpen)
+        {
+            var open = list.FindIndex(e => !e.Skipped && e.Sets.Any(x => !x.Completed));
+            _cur = open >= 0 ? open : Math.Max(0, list.Count - 1);
+        }
+        _cur = Math.Clamp(_cur, 0, Math.Max(0, list.Count - 1));
+        _valuesFor = null;
+    }
+
+    private void InitValues(SessionExercise ex, SessionSet set)
+    {
+        _valuesFor = set.Id;
+        _holdStart = null;
+        if (set.Completed)
+        {
+            (_w, _r, _sec) = (set.ActualWeightLb, set.ActualReps, set.ActualSeconds);
+            return;
+        }
+        // Carry a weight change forward within the same kind of set (e.g. went lighter on set 2).
+        var prev = ex.Sets.Where(x => x.Completed && x.Kind == set.Kind && x.Index < set.Index).OrderBy(x => x.Index).LastOrDefault();
+        _w = prev is not null && prev.TargetWeightLb == set.TargetWeightLb ? prev.ActualWeightLb : set.TargetWeightLb;
+        _r = set.TargetReps;
+        _sec = set.TargetSeconds;
+        if (HasWeight(ex) && _w is null) _w = 0;
+    }
+
+    private static bool IsTimed(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime;
+    private static bool HasWeight(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.WeightReps or TrackingType.WeightTime
+                                                         || (ex.Exercise.Tracking == TrackingType.Reps && ex.Sets.Any(s => s.TargetWeightLb is > 0));
+    private decimal WeightStep(SessionExercise ex) => Settings.Loading.StepFor(ex.Exercise.Equipment);
+
+    private static bool Missed(SessionSet s) =>
+        (s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts);
+
+    private IReadOnlyList<decimal>? Plates
+    {
+        get
+        {
+            var ex = Current;
+            if (ex is null || ex.Exercise.Equipment != Equipment.Barbell || !HasWeight(ex) || EditingSet is null || _w is not > 0) return null;
+            return Settings.Loading.PlatesPerSide(_w.Value);
+        }
+    }
+
+    private static string Scheme(SessionExercise ex)
+    {
+        var w = ex.Sets.Where(x => x.Kind != SetKind.Warmup).OrderBy(x => x.Index).ToList();
+        if (w.Count == 0) return "";
+        var reps = w[0].TargetRepsMax is { } max && max > (w[0].TargetReps ?? 0) ? $"{w[0].TargetReps}–{max}" : $"{w[0].TargetReps}";
+        return ex.Exercise.Tracking switch
+        {
+            TrackingType.Time => $"{w.Count} × {Format.Seconds(w[0].TargetSeconds ?? 0)}",
+            TrackingType.WeightTime => $"{w.Count} × {Format.Seconds(w[0].TargetSeconds ?? 0)} @ {Ui.Lb(w[0].TargetWeightLb)} lb",
+            TrackingType.Reps when w[0].TargetWeightLb is > 0 => $"{w.Count} × {reps} +{Ui.Lb(w[0].TargetWeightLb)} lb",
+            TrackingType.Reps => $"{w.Count} × {reps}",
+            _ when w.Select(x => x.TargetWeightLb).Distinct().Count() > 1 => $"{w.Count} sets · top {Ui.Lb(w.Max(x => x.TargetWeightLb))} lb",
+            _ => $"{w.Count} × {reps}{(w[^1].Kind == SetKind.Amrap ? "+" : "")} @ {Ui.Lb(w[0].TargetWeightLb)} lb",
+        };
+    }
+
+    private int Remaining => Ordered.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(x => !x.Completed && x.Kind != SetKind.Warmup);
+
+    private int? NextOpen(int from)
+    {
+        var list = Ordered;
+        for (var k = 1; k <= list.Count; k++)
+        {
+            var i = (from + k) % list.Count;
+            if (i != from && !list[i].Skipped && list[i].Sets.Any(x => !x.Completed)) return i;
+        }
+        return null;
+    }
+
+    private string NextPreview
+    {
+        get
+        {
+            var list = Ordered;
+            for (var k = 0; k < list.Count; k++)
+            {
+                var e = list[(_cur + k) % list.Count];
+                if (e.Skipped) continue;
+                var s = e.Sets.OrderBy(x => x.Index).FirstOrDefault(x => !x.Completed);
+                if (s is null) continue;
+                var what = e.Exercise.Tracking switch
+                {
+                    TrackingType.Time => Format.Seconds(s.TargetSeconds ?? 0),
+                    TrackingType.WeightTime => $"{Ui.Lb(s.TargetWeightLb)} × {Format.Seconds(s.TargetSeconds ?? 0)}",
+                    TrackingType.Reps => $"{s.TargetReps} reps",
+                    _ => $"{Ui.Lb(s.TargetWeightLb)} × {s.TargetReps}",
+                };
+                var setNo = s.Kind == SetKind.Warmup ? "warm-up" : $"set {e.Sets.Count(x => x.Kind != SetKind.Warmup && x.Index <= s.Index)}";
+                return k == 0 ? $"Next: {setNo} · {what}" : $"Next: {e.Exercise.Name} · {what}";
+            }
+            return "Last set done. Finish when ready.";
+        }
+    }
+
+    private void Select(int i)
+    {
+        _cur = i;
+        _editSetId = null;
+        _valuesFor = null;
+    }
+
+    private void TapSet(SessionSet set)
+    {
+        _editSetId = set.Completed ? set.Id : null;
+        if (!set.Completed)
+        {
+            // Jump straight to a later set: log the earlier ones as you go.
+            _editSetId = set.Id;
+        }
+        _valuesFor = null;
+    }
+
+    /// <summary>One tap logs the set with what's on screen and starts rest [LOG-02, LOG-03, LOG-05].</summary>
+    private async Task LogAsync(SessionSet set)
+    {
+        if (_busy) return;
+        _busy = true;
+        try
+        {
+            var ex = Current!;
+            await Workouts.LogSetAsync(set.Id, HasWeight(ex) ? _w : null, IsTimed(ex) ? null : _r, IsTimed(ex) ? _sec : null);
+            if (Settings.Haptics) _ = JS.InvokeVoidAsync("discipline.vibrate", 25).AsTask();
+            var wasEdit = set.Completed;
+            _editSetId = null;
+            await ReloadAsync(jumpToOpen: false);
+            var now = Current;
+            if (!wasEdit && now is not null && now.Sets.All(x => x.Completed) && NextOpen(_cur) is { } next) _cur = next;
+        }
+        finally { _busy = false; }
+    }
+
+    private void StartHold() => _holdStart = Clock.GetUtcNow().UtcDateTime;
+
+    /// <summary>Logs the time actually held [LOG-04].</summary>
+    private async Task StopHoldAsync()
+    {
+        if (_holdStart is not { } start || EditingSet is not { } set) return;
+        _sec = Math.Max(1, (int)Math.Round((Clock.GetUtcNow().UtcDateTime - start).TotalSeconds));
+        _holdStart = null;
+        await LogAsync(set);
+    }
+
+    private async Task UndoAsync(SessionSet set)
+    {
+        await Workouts.UndoSetAsync(set.Id);
+        _editSetId = null;
+        await ReloadAsync(jumpToOpen: false);
+    }
+
+    private async Task RestAsync(int? add)
+    {
+        await Workouts.AdjustRestAsync(_s!.Id, add);
+        await ReloadAsync(jumpToOpen: false);
+    }
+
+    private async Task AddSetAsync(SessionExercise ex)
+    {
+        await Workouts.AddSetAsync(ex.Id);
+        _sheet = Sheet.None;
+        await ReloadAsync(jumpToOpen: false);
+    }
+
+    private async Task RemoveLastSetAsync(SessionExercise ex)
+    {
+        await Workouts.RemoveSetAsync(ex.Sets.OrderBy(x => x.Index).Last().Id);
+        _sheet = Sheet.None;
+        await ReloadAsync(jumpToOpen: false);
+    }
+
+    private async Task SkipAsync(SessionExercise ex, bool skip)
+    {
+        await Workouts.SkipExerciseAsync(ex.Id, skip);
+        _sheet = Sheet.None;
+        await ReloadAsync(jumpToOpen: false);
+        if (skip && NextOpen(_cur) is { } next) _cur = next;
+    }
+
+    private async Task OpenPicker(bool swap)
+    {
+        _pickSwap = swap;
+        _query = "";
+        if (_library.Count == 0) _library = await Programs.ExercisesAsync();
+        _sheet = Sheet.Picker;
+        _focusPicker = true;
+    }
+
+    public static IEnumerable<Exercise> Search(IEnumerable<Exercise> all, string? query, Exercise? like)
+    {
+        var words = (query ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var hits = all.Where(e => words.All(w => e.Name.Contains(w, StringComparison.OrdinalIgnoreCase)
+                                                 || e.Equipment.Label().Contains(w, StringComparison.OrdinalIgnoreCase)
+                                                 || e.PrimaryMuscle.Label().Contains(w, StringComparison.OrdinalIgnoreCase)));
+        // Without a query, a swap suggests the same muscle first.
+        return words.Length == 0 && like is not null
+            ? hits.OrderByDescending(e => e.PrimaryMuscle == like.PrimaryMuscle).ThenBy(e => e.Name).Where(e => e.Id != like.Id)
+            : hits.OrderByDescending(e => words.Length > 0 && e.Name.StartsWith(words[0], StringComparison.OrdinalIgnoreCase)).ThenBy(e => e.Name);
+    }
+
+    private async Task PickAsync(Exercise e)
+    {
+        if (_pickSwap && Current is { } cur) await Workouts.SwapExerciseAsync(cur.Id, e.Id);
+        else await Workouts.AddExerciseAsync(_s!.Id, e.Id);
+        _sheet = Sheet.None;
+        var addedAt = _pickSwap ? _cur : Ordered.Count;
+        await ReloadAsync(jumpToOpen: false);
+        _cur = Math.Clamp(addedAt, 0, Math.Max(0, Ordered.Count - 1));
+        _last = await Workouts.LastTimeAsync(_s!.Id, _s.Exercises.Select(x => x.ExerciseId).ToList());
+    }
+
+    private async Task SaveNotesAsync()
+    {
+        await Workouts.SetNotesAsync(_s!.Id, _notes);
+        _sheet = Sheet.None;
+    }
+
+    private void CloseSheet() => _sheet = Sheet.None;
+
+    private async Task FinishClicked()
+    {
+        if (Remaining > 0) _sheet = Sheet.Finish;
+        else await FinishAsync();
+    }
+
+    private async Task FinishAsync()
+    {
+        var id = _s!.Id;
+        _busy = true;
+        await Workouts.FinishAsync(id);
+        Nav.NavigateTo($"workout/{id}/summary");
+    }
+
+    private async Task DiscardAsync()
+    {
+        _busy = true;
+        await Workouts.DiscardAsync(_s!.Id);
+        Nav.NavigateTo("");
+    }
+
+    private static decimal? ParseDec(string? v, decimal? fallback) =>
+        decimal.TryParse(v, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) && d >= 0 ? Math.Round(d, 2) : fallback;
+
+    private static int? ParseInt(string? v, int? fallback) =>
+        int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out var i) && i >= 0 ? i : fallback;
+
+    public override void Dispose()
+    {
+        base.Dispose();
+        _ = DisposeJs();
+    }
+
+    private async Task DisposeJs()
+    {
+        try { await JS.InvokeVoidAsync("discipline.awake", false); } catch { /* circuit gone */ }
+    }
+}

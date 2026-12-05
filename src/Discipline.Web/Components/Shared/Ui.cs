@@ -1,0 +1,121 @@
+using System.Globalization;
+using Discipline.Core;
+using Discipline.Web.Data;
+
+namespace Discipline.Web.Components.Shared;
+
+/// <summary>Display formatting shared by the pages.</summary>
+public static class Ui
+{
+    private static readonly CultureInfo En = CultureInfo.GetCultureInfo("en-US");
+
+    public static string Lb(decimal? v) => v is null ? "–" : Format.Lb(v.Value);
+    public static string N(decimal v) => v.ToString("#,0", En);
+
+    /// <summary>38,400 → "38.4k".</summary>
+    public static string Volume(decimal lb) => lb >= 10000 ? (lb / 1000).ToString("0.#", En) + "k" : N(lb);
+
+    public static string Minutes(TimeSpan t) => $"{Math.Max(0, (int)Math.Round(t.TotalMinutes))} min";
+
+    /// <summary>"2:41" hours for weekly totals.</summary>
+    public static string Hours(TimeSpan t) => $"{(int)t.TotalHours}:{t.Minutes:00}";
+
+    public static string Day(DateTime local) => local.ToString("ddd", En);
+    public static string Date(DateTime local) => local.ToString("ddd, MMM d", En);
+    public static string LongDate(DateOnly d) => d.ToString("dddd · MMMM d", En);
+    public static string Month(DateTime local) => local.ToString("MMM", En);
+
+    /// <summary>"Thu", "Yesterday" or "Nov 27" relative to today.</summary>
+    public static string When(DateTime local, DateOnly today)
+    {
+        var d = DateOnly.FromDateTime(local);
+        var days = today.DayNumber - d.DayNumber;
+        return days switch
+        {
+            0 => "Today",
+            1 => "Yesterday",
+            < 7 => local.ToString("ddd", En),
+            _ => local.ToString("MMM d", En),
+        };
+    }
+
+    public static long Epoch(DateTime utc) => new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();
+
+    public static string Rest(int seconds) => seconds % 60 == 0 || seconds >= 60 ? Format.Clock(seconds) : $"{seconds} s";
+
+    public static string Unit(TrackingType t) => t switch { TrackingType.Time => "s", TrackingType.Reps => "reps", _ => "lb" };
+
+    public static string TrackingIcon(TrackingType t) => t is TrackingType.Time or TrackingType.WeightTime ? "timer" : "dumbbell";
+
+    public static string TrackingText(TrackingType t) => t switch
+    {
+        TrackingType.WeightReps => "Weight × reps",
+        TrackingType.Reps => "Reps",
+        TrackingType.Time => "Timed",
+        TrackingType.WeightTime => "Weight × time",
+        _ => "",
+    };
+
+    public static string RuleText(RuleType r) => r switch
+    {
+        RuleType.Linear => "Linear",
+        RuleType.DoubleProgression => "Double progression",
+        RuleType.Time => "Time",
+        RuleType.Wave => "5·3·1 wave",
+        RuleType.Tiered => "Tiered",
+        _ => "None",
+    };
+
+    public static string CategoryTag(string category) => category.ToUpperInvariant() switch
+    {
+        var c when c.Contains("HYPER") || c.Contains("SIZE") && !c.Contains("STRENGTH") => "vio",
+        var c when c.Contains("STRENGTH") || c.Contains("POWER") => "cy",
+        var c when c.Contains("NO EQUIP") || c.Contains("BODYWEIGHT") || c.Contains("CONDITION") => "warn",
+        var c when c.Contains("HOME") || c.Contains("DUMBBELL") || c.Contains("KETTLE") => "vio",
+        _ => "",
+    };
+
+    /// <summary>Short labels for a 7-day schedule string ("A,-,B,-,A,-,-").</summary>
+    public static string[] Schedule(string schedule)
+    {
+        var parts = (schedule ?? "").Split(',', StringSplitOptions.TrimEntries);
+        return Enumerable.Range(0, 7).Select(i => i < parts.Length && parts[i] != "-" ? parts[i] : "").ToArray();
+    }
+
+    /// <summary>What a prescription means in plain words, for the builder and program pages.</summary>
+    public static string RuleSummary(DayExercise l) => l.Rule switch
+    {
+        RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps && l.IncrementLb == 0 => $"+{l.RepIncrement} rep when all sets are hit",
+        RuleType.Linear => $"Add +{Format.Lb(l.IncrementLb)} lb when all {l.Sets} × {l.RepsMin} are completed",
+        RuleType.DoubleProgression when l.Exercise.Tracking == TrackingType.Reps => $"Add reps up to {l.RepsMax}, then add weight",
+        RuleType.DoubleProgression => $"Add reps up to {l.RepsMax}, then +{Format.Lb(l.IncrementLb)} lb and back to {l.RepsMin}",
+        RuleType.Time => l.MaxSeconds is { } max ? $"+{l.SecondsIncrement} s per session, up to {Format.Seconds(max)}" : $"+{l.SecondsIncrement} s per session",
+        RuleType.Wave => $"65/75/85% → 70/80/90% → 75/85/95% → deload; training max +{Format.Lb(l.IncrementLb)} lb per cycle",
+        RuleType.Tiered => l.Tier switch
+        {
+            1 => $"T1: 5×3+ → 6×2+ → 10×1+ on a miss; +{Format.Lb(l.IncrementLb)} lb per success",
+            2 => $"T2: 3×10 → 3×8 → 3×6 on a miss; +{Format.Lb(l.IncrementLb)} lb per success",
+            _ => $"T3: +{Format.Lb(l.IncrementLb)} lb when the last set reaches 25 reps",
+        },
+        _ => "Stays the same; change it when you want",
+    };
+
+    public static string RuleTag(DayExercise l) => l.Rule switch
+    {
+        RuleType.Linear when l.IncrementLb > 0 => $"Linear +{Format.Lb(l.IncrementLb)}",
+        RuleType.Linear => "Linear +rep",
+        RuleType.DoubleProgression => "Double",
+        RuleType.Time => $"+{l.SecondsIncrement} s / session",
+        RuleType.Wave => "5·3·1",
+        RuleType.Tiered => $"T{l.Tier}",
+        _ => "Fixed",
+    };
+
+    public static string OutcomeClass(Outcome? o) => o switch
+    {
+        Outcome.Increase or Outcome.RepUp or Outcome.TimeUp or Outcome.CycleAdvance => "up",
+        Outcome.Retry or Outcome.StageDown => "warn",
+        Outcome.Deload => "bad",
+        _ => "",
+    };
+}

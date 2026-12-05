@@ -28,7 +28,7 @@ public sealed record PersonalRecord(int ExerciseId, string Exercise, TrackingTyp
     };
 }
 
-public sealed record SeriesPoint(DateTime Local, decimal Value, int SessionId);
+public sealed record SeriesPoint(DateTime Local, decimal Value, decimal E1rm, decimal Volume, int SessionId);
 
 public sealed record LiftSeries(int ExerciseId, string Name, TrackingType Tracking, string Unit, IReadOnlyList<SeriesPoint> Points);
 
@@ -76,7 +76,7 @@ public sealed class HistorySnapshot
         return grid;
     }
 
-    public IReadOnlyList<WeekDay> Week(DateOnly today, string? schedule)
+    public IReadOnlyList<WeekDay> Week(DateOnly today, string? schedule, DateOnly? since = null)
     {
         var start = WeekStart(today);
         var plan = (schedule ?? "").Split(',', StringSplitOptions.TrimEntries);
@@ -84,7 +84,8 @@ public sealed class HistorySnapshot
         return Enumerable.Range(0, 7).Select(i =>
         {
             var d = start.AddDays(i);
-            var planned = i < plan.Length && plan[i] is { Length: > 0 } p && p != "-";
+            // Planned days before the program was started are not "missed".
+            var planned = i < plan.Length && plan[i] is { Length: > 0 } p && p != "-" && (since is null || d >= since);
             var state = done.Contains(d) ? DayState.Done
                 : d == today ? DayState.Today
                 : planned && d < today ? DayState.Missed
@@ -198,7 +199,11 @@ public sealed class HistoryService : IDisposable
                 if (value is { } v)
                 {
                     if (!series.TryGetValue(ex.Id, out var list)) series[ex.Id] = list = [];
-                    list.Add(new SeriesPoint(local, v, s.Id));
+                    var e1rm = ex.Tracking == TrackingType.WeightReps
+                        ? working.Where(x => x.ActualWeightLb is > 0 && x.ActualReps is > 0)
+                            .Select(x => Strength.EstimatedOneRepMax(x.ActualWeightLb!.Value, x.ActualReps!.Value)).DefaultIfEmpty(0).Max()
+                        : 0;
+                    list.Add(new SeriesPoint(local, v, e1rm, working.Sum(x => x.Volume), s.Id));
                 }
             }
 

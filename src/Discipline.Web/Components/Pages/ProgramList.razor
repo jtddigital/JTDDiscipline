@@ -1,0 +1,153 @@
+@page "/programs"
+@inherits LiveComponent
+@inject ProgramService Programs
+@inject WorkoutService Workouts
+@inject HistoryService History
+@inject SettingsService Settings
+@inject NavigationManager Nav
+
+<PageTitle>Programs · Discipline</PageTitle>
+
+<div class="head">
+    <div>
+        <h1>Programs</h1>
+        <div class="sub">Pick a proven plan. Weights go up on their own when you hit your sets.</div>
+    </div>
+    <div class="row gap10 wrap-row">
+        <label class="input hide-mobile" style="width:260px"><Icon Name="search" /><input placeholder="Search programs" @bind="_q" @bind:event="oninput" /></label>
+        <button class="btn primary" @onclick="NewAsync"><Icon Name="plus" />New<span class="hide-mobile">&nbsp;program</span></button>
+    </div>
+</div>
+
+@if (_active is not null)
+{
+    <section class="card current">
+        <div class="ico-tile acc" style="width:52px;height:52px;border-radius:15px"><Icon Name="layers" Class="lg" /></div>
+        <div style="min-width:0">
+            <div class="row gap8"><span class="label">Your program</span><span class="tag up">ACTIVE</span></div>
+            <div class="row gap16 baseline wrap-row" style="margin-top:6px">
+                <a href="programs/@_active.Id" style="font-size:22px;font-weight:650">@_active.Name</a>
+                <span class="muted">Week @(_next?.Week ?? 1)@(_active.Weeks is { } w ? $" of {w}" : "") · @_done@(Total is { } t ? $" of {t}" : "") sessions@(_next is not null ? " · next: " : "")<span class="t2">@_next?.Day.Name</span></span>
+            </div>
+            @if (Total is { } total)
+            {
+                <div class="progress" style="margin-top:12px;max-width:620px"><i style="width:@(Math.Min(100, _done * 100 / Math.Max(1, total)))%"></i></div>
+            }
+        </div>
+        <div class="row gap10 wrap-row">
+            @if (_active.IsBuiltIn)
+            {
+                <button class="btn ghost" @onclick="() => CopyAsync(_active.Id)"><Icon Name="copy" />Copy to edit</button>
+            }
+            else
+            {
+                <a class="btn ghost" href="programs/@_active.Id/edit"><Icon Name="edit" />Edit</a>
+            }
+            @if (_next is not null)
+            {
+                <button class="btn" @onclick="StartAsync"><Icon Name="play" />Start @_next.Day.Name</button>
+            }
+        </div>
+    </section>
+}
+
+<div class="filters">
+    <div class="scroll-x">
+        @foreach (var c in Categories)
+        {
+            <button class="chip @(_cat == c ? "on" : "")" @onclick="() => _cat = c">@c@(c == Mine ? $" · {_all.Count(p => !p.IsBuiltIn)}" : "")</button>
+        }
+    </div>
+    <div class="seg">
+        @foreach (var d in new[] { "Any", "2–3 days", "4 days", "5–6 days" })
+        {
+            <button class="@(_days == d ? "on" : "")" @onclick="() => _days = d">@d</button>
+        }
+    </div>
+</div>
+<label class="input only-mobile" style="margin-bottom:14px"><Icon Name="search" /><input placeholder="Search programs" @bind="_q" @bind:event="oninput" /></label>
+
+<div class="pgrid">
+    @foreach (var p in Filtered)
+    {
+        var isActive = p.Id == Settings.ActiveProgramId;
+        var lifts = p.Days.SelectMany(d => d.Exercises).Select(e => e.ExerciseId).Distinct().Count();
+        <a class="card prog @(isActive ? "active" : "")" href="programs/@p.Id">
+            <div class="row between"><span class="tag @Ui.CategoryTag(p.Category)">@p.Category.ToUpperInvariant()</span><span class="muted" style="font-size:12px">@p.Level</span></div>
+            <h3>@p.Name</h3>
+            <p>@p.Description</p>
+            <div class="sched">@foreach (var s in Ui.Schedule(p.Schedule)) {<i class="@(s.Length > 0 ? "w" : "")">@s</i>}</div>
+            <div class="meta">
+                <span class="tag">@p.DaysPerWeek days/wk</span><span class="tag">@p.Minutes min</span>
+                @if (p.Weeks is { } w) { <span class="tag">@w wks</span> }
+                @if (!p.IsBuiltIn) { <span class="tag cy">Custom</span> }
+            </div>
+            <div class="pfoot">
+                @if (isActive)
+                {
+                    <span class="accent row gap6"><Icon Name="check" Class="sm" />Active · week @(_next?.Week ?? 1)</span>
+                }
+                else
+                {
+                    <span class="t2 row gap6 ellipsis"><Icon Name="trend" Class="sm" />@p.ProgressionSummary</span>
+                }
+                <span class="muted" style="white-space:nowrap">@lifts lifts</span>
+            </div>
+        </a>
+    }
+</div>
+@if (!Filtered.Any())
+{
+    <div class="card empty">No programs match. <button class="link" @onclick="Reset">Clear filters</button></div>
+}
+
+@code {
+    private const string All = "All", Mine = "My programs";
+    private List<WorkoutProgram> _all = [];
+    private WorkoutProgram? _active;
+    private NextWorkout? _next;
+    private int _done;
+    private string _cat = All, _days = "Any", _q = "";
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.ProgramsChanged or AppEventKind.WorkoutFinished or AppEventKind.SettingsChanged) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _all = await Programs.ListAsync();
+        _active = _all.FirstOrDefault(p => p.Id == Settings.ActiveProgramId);
+        _next = _active is null ? null : await Workouts.GetNextAsync();
+        var snap = await History.GetAsync();
+        var since = Settings.ActiveSince;
+        _done = _active is null ? 0 : snap.Sessions.Count(s => s.ProgramId == _active.Id && (since is null || s.StartedUtc >= since));
+    }
+
+    private int? Total => _active?.Weeks is { } w ? w * _active.DaysPerWeek : null;
+
+    private IEnumerable<string> Categories =>
+        new[] { All }.Concat(_all.Where(p => p.IsBuiltIn).Select(p => p.Category).Distinct().OrderBy(c => c))
+            .Concat(_all.Any(p => !p.IsBuiltIn) ? [Mine] : []);
+
+    private IEnumerable<WorkoutProgram> Filtered => _all.Where(p =>
+        (_cat == All || (_cat == Mine ? !p.IsBuiltIn : p.Category == _cat)) &&
+        (_days switch { "2–3 days" => p.DaysPerWeek <= 3, "4 days" => p.DaysPerWeek == 4, "5–6 days" => p.DaysPerWeek >= 5, _ => true }) &&
+        (string.IsNullOrWhiteSpace(_q) || p.Name.Contains(_q.Trim(), StringComparison.OrdinalIgnoreCase)
+                                       || p.Description.Contains(_q.Trim(), StringComparison.OrdinalIgnoreCase)
+                                       || p.Category.Contains(_q.Trim(), StringComparison.OrdinalIgnoreCase)))
+        .OrderByDescending(p => p.Id == Settings.ActiveProgramId);
+
+    private void Reset() => (_cat, _days, _q) = (All, "Any", "");
+
+    private async Task NewAsync() => Nav.NavigateTo($"programs/{await Programs.CreateAsync()}/edit");
+    private async Task CopyAsync(int id) => Nav.NavigateTo($"programs/{await Programs.CopyAsync(id)}/edit");
+
+    private async Task StartAsync()
+    {
+        await Workouts.StartAsync(_next?.Day.Id);
+        Nav.NavigateTo("workout");
+    }
+}

@@ -1,0 +1,39 @@
+@* One session in a list: Today (compact) and History (with a date tile). *@
+<a class="@(Compact ? "list-row" : "sess")" href="history/@Session.Id">
+    @if (Compact)
+    {
+        <div class="ico-tile @(Session.Prs > 0 ? "acc" : "")"><Icon Name="dumbbell" /></div>
+    }
+    else
+    {
+        <div class="date"><b>@Session.StartedLocal.Day</b><span>@Ui.Month(Session.StartedLocal)</span></div>
+    }
+    <div class="grow">
+        <div class="row-title ellipsis">@Session.Name</div>
+        <div class="muted small ellipsis">@(Compact ? Ui.When(Session.StartedLocal, Today) + " · " : "")@Ui.Minutes(Session.Duration)@(Compact ? "" : $" · {SetsText}")@(Session.Volume > 0 ? $" · {Ui.N(Session.Volume)} lb" : "")</div>
+    </div>
+    @if (Session.Prs > 0)
+    {
+        <span class="tag vio"><Icon Name="trophy" Class="sm" />@Session.Prs PR@(Session.Prs == 1 ? "" : "s")</span>
+    }
+    else if (Session.ProgramId is null)
+    {
+        <span class="tag cy">Ad-hoc</span>
+    }
+    else if (Session.SetsDone < Session.SetsPlanned)
+    {
+        <span class="tag warn">@(Session.SetsPlanned - Session.SetsDone) missed</span>
+    }
+    else
+    {
+        <span class="tag">@Session.SetsDone/@Session.SetsPlanned</span>
+    }
+</a>
+
+@code {
+    [Parameter, EditorRequired] public SessionSummary Session { get; set; } = null!;
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public bool Compact { get; set; }
+
+    private string SetsText => Session.SetsDone == Session.SetsPlanned ? $"{Session.SetsDone} sets" : $"{Session.SetsDone} of {Session.SetsPlanned} sets";
+}
