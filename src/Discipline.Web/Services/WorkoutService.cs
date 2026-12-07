@@ -11,7 +11,8 @@ public sealed record PlannedLift(DayExercise Lift, LiftState State, IReadOnlyLis
     public Exercise Exercise => Lift.Exercise;
 }
 
-public sealed record NextWorkout(WorkoutProgram Program, WorkoutDay Day, int Week, IReadOnlyList<PlannedLift> Lifts)
+/// <param name="On">Fixed days mode: the date the workout is set for (today or a later weekday) [WD-07].</param>
+public sealed record NextWorkout(WorkoutProgram Program, WorkoutDay Day, int Week, IReadOnlyList<PlannedLift> Lifts, DateOnly? On = null)
 {
     public int TotalSets => Lifts.Sum(l => l.Sets.Count(s => s.IsWorking));
     public int WentUp => Lifts.Count(l => l.LastOutcome is Outcome.Increase or Outcome.RepUp or Outcome.TimeUp);
@@ -37,6 +38,25 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         var program = await LoadProgram(db, pid);
         if (program is null || program.Days.Count == 0) return null;
         var day = dayId is { } d ? program.Days.FirstOrDefault(x => x.Id == d) : null;
+        DateOnly? on = null;
+        if (program.ScheduleMode == ScheduleMode.Fixed)
+        {
+            // Fixed days: today's workout, or the next weekday that has one once today's is done [WD-07].
+            var zone = clock.LocalTimeZone;
+            var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(Now, zone));
+            on = today;
+            if (day is null)
+            {
+                var midnight = today.ToDateTime(TimeOnly.MinValue);
+                var startUtc = zone.IsInvalidTime(midnight) ? Now.AddHours(-24) : TimeZoneInfo.ConvertTimeToUtc(midnight, zone);
+                var doneToday = await db.Sessions.AnyAsync(s => s.ProgramId == program.Id && s.Status == SessionStatus.Completed && s.StartedAt >= startUtc);
+                if (ProgramSchedule.NextFixed(program, today, doneToday) is { } next)
+                {
+                    day = next.Day;
+                    on = today.AddDays(next.InDays);
+                }
+            }
+        }
         day ??= program.Days[Math.Clamp(settings.ActiveNextDay, 0, program.Days.Count - 1)];
         var lifts = new List<PlannedLift>();
         foreach (var lift in day.Exercises.OrderBy(e => e.Order))
@@ -52,7 +72,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         var done =await db.Sessions.CountAsync(s => s.ProgramId == program.Id && s.Status == SessionStatus.Completed
                                                      && (settings.ActiveSince == null || s.StartedAt >= settings.ActiveSince));
         var week = done / Math.Max(1, program.DaysPerWeek) + 1;
-        return new(program, day, week, lifts);
+        return new(program, day, week, lifts, on);
     }
 
     public static async Task<WorkoutProgram?> LoadProgram(AppDb db, int id) =>

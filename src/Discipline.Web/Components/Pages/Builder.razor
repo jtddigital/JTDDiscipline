@@ -49,26 +49,11 @@ else
             <label class="field"><span>Name</span><input class="input" value="@_p.Name" @onchange="e => SaveProgram(p => p.Name = Text(e, p.Name))" /></label>
             <label class="field"><span>Description</span><textarea class="input" rows="2" @onchange="e => SaveProgram(p => p.Description = Text(e, string.Empty))">@_p.Description</textarea></label>
             <div class="steps">
-                <Stepper Label="Days per week" Value="_p.DaysPerWeek" Min="1" Max="7" ValueChanged="v => SaveProgram(p => p.DaysPerWeek = (int)v)" />
                 <Stepper Label="Minutes" Value="_p.Minutes" Step="5" Min="10" Max="180" Unit="min" ValueChanged="v => SaveProgram(p => p.Minutes = (int)v)" />
                 <Stepper Label="Length" Value="_p.Weeks ?? 0" Min="0" Max="52" Display="@(_p.Weeks is { } w ? w.ToString() : "∞")" Unit="@(_p.Weeks is null ? null : "wks")" ValueChanged="v => SaveProgram(p => p.Weeks = v == 0 ? null : (int)v)" />
             </div>
-            <div class="field">
-                <span>Training days (for the week view on Today)</span>
-                <div class="sched" style="max-width:420px">
-                    @foreach (var (s, i) in Ui.Schedule(_p.Schedule).Select((s, i) => (s, i)))
-                    {
-                        <button class="@(s.Length > 0 ? "w" : "") wd-cell" style="height:44px;border-radius:10px;background:@(s.Length > 0 ? "var(--accent)" : "var(--surface-2)");color:@(s.Length > 0 ? "var(--accent-ink)" : "var(--muted)");font-weight:700"
-                                @onclick="() => ToggleDay(i)" aria-label="@Ui.Weekdays[i]: @(s.Length > 0 ? "training day" : "rest day")" aria-pressed="@(s.Length > 0)"><i class="wd">@Ui.Weekdays[i]</i>@(s.Length > 0 ? s.ToUpperInvariant() : "")</button>
-                    }
-                </div>
-            </div>
-            <div class="divider"></div>
-            @if (_p.Days.Count > 0 && _confirmDayDelete is null)
-            {
-                <div class="muted small">Days rotate in order: @string.Join(" → ", _p.Days.Select(d => d.Name)) → @_p.Days[0].Name</div>
-            }
         </section>
+        <div style="margin-top:20px"><ScheduleEditor Program="_p" Changed="LoadAsync" /></div>
     }
     else
     {
@@ -308,19 +293,6 @@ else
     }
 
     private Task SaveProgram(Action<WorkoutProgram> edit) => Saved(() => Programs.UpdateProgramAsync(Id, edit));
-
-    private Task ToggleDay(int i)
-    {
-        var parts = Ui.Schedule(_p!.Schedule).Select(s => s.Length > 0 ? s : "-").ToArray();
-        parts[i] = parts[i] == "-" ? "x" : "-";
-        // Relabel in rotation order so the strip reads like the program (A, B, A…).
-        var k = 0;
-        for (var d = 0; d < 7; d++)
-            if (parts[d] != "-") parts[d] = _p.Days.Count == 0 ? "•" : _p.Days[k++ % _p.Days.Count].Short;
-        var schedule = string.Join(',', parts);
-        var count = parts.Count(p => p != "-");
-        return SaveProgram(p => { p.Schedule = schedule; p.DaysPerWeek = Math.Max(1, count); });
-    }
 
     private async Task AddDayAsync()
     {

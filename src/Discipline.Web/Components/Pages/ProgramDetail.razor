@@ -36,18 +36,28 @@
         </div>
     </div>
 
+    <ScheduleEditor Program="_p" NextDayId="_nextDayId" Changed="LoadAsync" />
+
     <div class="grid-main">
         <div class="col gap20">
+            @{ var isFixed = _p.ScheduleMode == ScheduleMode.Fixed; var fixedDays = ProgramSchedule.Fixed(_p); }
             @foreach (var (d, i) in _p.Days.Select((d, i) => (d, i)))
             {
                 <section class="card day-card">
-                    <div class="row between" style="padding-top:12px">
-                        <h3 style="padding:0">@d.Name</h3>
-                        @if (isActive && i == Settings.ActiveNextDay % Math.Max(1, _p.Days.Count))
+                    <div class="row between gap10" style="padding-top:12px">
+                        <div class="row gap10 baseline wrap-row" style="min-width:0">
+                            <h3 style="padding:0">@d.Name</h3>
+                            @if (isFixed)
+                            {
+                                var on = Enumerable.Range(0, 7).Where(w => fixedDays[w]?.Id == d.Id).Select(w => WeekdayNames[w]).ToList();
+                                <span class="day-when">@(on.Count > 0 ? string.Join(" · ", on) : "Not scheduled")</span>
+                            }
+                        </div>
+                        @if (isActive && d.Id == _nextDayId)
                         {
                             <span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span>
                         }
-                        else if (isActive)
+                        else if (isActive && !isFixed)
                         {
                             <button class="link-muted" @onclick="() => SetNextAsync(i)">Do this next</button>
                         }
@@ -76,8 +86,6 @@
         <div class="col gap20">
             <section class="card">
                 <div class="row between"><span class="tag @Ui.CategoryTag(_p.Category)">@_p.Category.ToUpperInvariant()</span><span class="muted small">@_p.Level</span></div>
-                <div class="sched" style="margin-top:16px">@foreach (var (s, i) in Ui.Schedule(_p.Schedule).Select((s, i) => (s, i))) {<i class="@(s.Length > 0 ? "w" : "")"><b class="wd">@Ui.Weekdays[i]</b>@s</i>}</div>
-                <div class="sched" style="margin-top:4px">@foreach (var s in new[] { "M", "T", "W", "T", "F", "S", "S" }) {<span class="muted center" style="font-size:11px">@s</span>}</div>
                 <div class="divider" style="margin:16px 0"></div>
                 <div class="stats3">
                     <div class="stat"><div class="label">Days</div><div class="v" style="margin-top:6px">@_p.DaysPerWeek<small>/wk</small></div></div>
@@ -133,6 +141,8 @@
     private WorkoutProgram? _p;
     private Dictionary<(int ExerciseId, string Track), LiftTrack> _tracks = [];
     private bool _confirmRestart, _confirmDelete;
+    private int? _nextDayId;
+    private static readonly string[] WeekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
@@ -146,6 +156,7 @@
         _p = await Programs.GetAsync(Id);
         if (_p is null) { Nav.NavigateTo("programs"); return; }
         _tracks = await Programs.TracksAsync(Id);
+        _nextDayId = _p.Id == Settings.ActiveProgramId ? (await Workouts.GetNextAsync())?.Day.Id : null;
     }
 
     /// <summary>Current target if the lift has started, else the starting prescription.</summary>

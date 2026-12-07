@@ -30,6 +30,15 @@ public class Exercise
         .Concat(Secondary.Take(1).Select(m => m.Label())));
 }
 
+/// <summary>How a program's workouts fall on the week [WD-07].</summary>
+public enum ScheduleMode
+{
+    /// <summary>Workouts go in order on the training days; a missed one waits.</summary>
+    Rotation,
+    /// <summary>A set workout on each weekday.</summary>
+    Fixed,
+}
+
 public class WorkoutProgram
 {
     public int Id { get; set; }
@@ -42,8 +51,15 @@ public class WorkoutProgram
     public int DaysPerWeek { get; set; } = 3;
     public int? Weeks { get; set; }
     public int Minutes { get; set; } = 45;
-    /// <summary>Seven comma-separated day labels Mon..Sun, "-" for rest.</summary>
+    /// <summary>
+    /// Seven comma-separated day labels Mon..Sun, "-" for rest. In <see cref="ScheduleMode.Rotation"/> it is the
+    /// source of the training days; in <see cref="ScheduleMode.Fixed"/> it mirrors <see cref="FixedDays"/>.
+    /// Kept in step by <c>ProgramSchedule.Sync</c> [WD-07].
+    /// </summary>
     public string Schedule { get; set; } = "";
+    public ScheduleMode ScheduleMode { get; set; }
+    /// <summary>Seven comma-separated <see cref="WorkoutDay"/> ids Mon..Sun, "-" for rest (Fixed days mode) [WD-07].</summary>
+    public string FixedDays { get; set; } = "";
     public string ProgressionSummary { get; set; } = "";
     public bool IsBuiltIn { get; set; }
     public int Order { get; set; }

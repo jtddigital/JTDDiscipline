@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.10 |
+| **Version** | 0.12 |
 | **Date** | 2026-12-05 |
-| **Status** | Baselined 2026-12-05. v1.1.4: 29 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.2.0: 30 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -46,7 +46,7 @@
 | GEN-07 | All weights **shall** be in pounds (lb). Weights are stored as decimal lb. | M | U2 | No kg anywhere in the UI. A 2.5 lb increment round-trips exactly. | M1 | Implemented |
 | GEN-08 | The UI **shall** use a dark theme only. | M | U2 | There is no light-mode toggle. All screens render dark. | M0 | Verified |
 | GEN-09 | Every drill-down page (program, program builder, exercise, session) **shall** have a large back button at the top, because inside HA there is no browser back button. | M | U5 | Each of these pages shows a ≥ 40 px back control that returns to its parent list. | M6 | Implemented |
-| GEN-10 | Every day-of-week grid **shall** label its days M, T, W, Th, F, Sa, Su: in the top-left corner of each cell, or beside each row where the cells are too small for text (history heatmap). | M | U5 | Today's week strip, program schedules, the builder schedule and the heatmap all show the labels. | M6 | Implemented |
+| GEN-10 | Every day-of-week grid **shall** label its days M, T, W, Th, F, Sa, Su: in the top-left corner of each cell, or beside each row where the cells are too small for text (history heatmap). | M | U5 | Today's week strip, program schedules, the builder schedule and the heatmap all show the labels. Each box in Today's week strip holds the weekday, the date and the day's status together (U9). | M6 | Implemented |
 
 ## 2. Exercise database
 
@@ -68,6 +68,7 @@
 | WD-04 | The builder **should** support per-set overrides: warm-up, AMRAP, and % of training max. | S | D | A 5·3·1-style day can be defined without code changes. | M2 | Implemented |
 | WD-05 | The app **could** generate warm-up sets automatically. | C | D | With the toggle on, the bar / 50% / 70% / 85% warm-up sets appear before the working sets. | M6 | Implemented |
 | WD-06 | The user **should** be able to run a quick, ad-hoc workout without a program. | S | D | Quick workout → add exercises → log → it appears in history. | M3 | Implemented |
+| WD-07 | The user **shall** choose how a program's workouts fall on the week, on the program page, for built-in and custom programs alike: **Rotation** (pick training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today and the week strip follow the choice. | M | U9 | Rotation: toggling a weekday makes it a training day and the order is shown. Fixed: with Upper A on Monday and Lower A on Tuesday, Today shows Upper A on Monday; once it is done, Today shows Lower A for Tuesday. Copies keep the assignment; deleting a workout frees its weekdays. | M9 | Verified |
 
 ## 4. Prebuilt programs
 
@@ -226,6 +227,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M6 | Settings, theming, polish | TH-01, -03 |
 | M7 | HA integration | INT-01…03 |
 | M8 | Equipment and plate math | EQ-01…03, -05, -06 |
+| M9 | Week schedule | WD-07 · GEN-10 |
 
 ## Change log
 
@@ -241,3 +243,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.8 | 2026-12-05 | Root cause of U5/U7 found with the 1.1.2 log: in the Home Assistant iOS app (WKWebView) `blazor.web.js` never ran (no error; the page was ready 1 ms after app.js), so nothing interactive worked while links did. 1.1.3 (NF-02): if Blazor is missing at DOMContentLoaded, fetch the script fresh (`cache: no-store`) and run it inline; capture-phase load-error reporting; import map removed. Verified by forcing the first script load to fail in Chromium; awaiting confirmation on iOS. No scope change. |
 | 0.9 | 2026-12-05 | Corrects 0.8. The 1.1.3 log showed `_framework/blazor.web.js` answering 404 (fresh fetch included), and a CI smoke test of the published 1.1.3 images (both arches) found no `wwwroot/_framework` at all. Cause: the Dockerfile restored from the `.csproj` files alone, and the SDK adds the package carrying the Blazor script only when it sees `.razor` files, so every published image since 1.0.0 shipped without it; local and replica builds restored with the full source and were unaffected. 1.1.4 (NF-02, HA-03): restore after copying the source, fail the image build if the script is missing, and smoke-test each published image (page, its Blazor script) in CI. No scope change. |
 | 0.10 | 2026-12-05 | U8: confirmed on the real install (HA iOS app, 1.1.4): "Use this program" and the Exercises filters respond. Closes U5/U7. No scope change. |
+| 0.11 | 2026-12-07 | U9: added WD-07 (Rotation or Fixed days schedule, chosen on the program page, built-ins included) replacing the builder-only training-day strip; GEN-10 acceptance now also asks for the date inside each box of Today's week strip. Milestone M9. |
+| 0.12 | 2026-12-07 | v1.2.0 implements WD-07 (Verified) and the GEN-10 week boxes. Evidence: `Discipline.Web.Tests` `ScheduleTests` (rotation toggles and labels, Fixed days today and the next weekday after finishing, mode switches carry the training days, copies keep and deleting a workout frees its weekdays, built-ins accept a schedule and the page renders it). Browser run on desktop and phone: both modes on the program page and in the builder, Today follows Fixed days, week boxes show weekday, date and status. No scope change. |

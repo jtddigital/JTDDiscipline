@@ -8,6 +8,8 @@
 4. On **Today**, tap **Start workout**. Log each set with **Log set**; the rest timer starts on its own.
 5. Tap **Finish**. The summary shows what changes next time.
 
+**Schedule:** on a program's page, choose **Rotation** (pick your training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today follows it.
+
 On a phone, use the Home Assistant Companion app. The screen stays awake during a workout.
 
 ## Settings

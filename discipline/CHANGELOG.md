@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- **Schedule your week** on any program's page, built-in ones included:
+  - **Rotation:** tap the days you train. Workouts go in order, and a missed one waits for your next training day.
+  - **Fixed days:** pick the workout for each weekday from a list, such as Upper A on Monday and Lower A on Tuesday. Today shows the workout set for today; once it's done, it shows the next one and its day.
+- Each workout on the program page shows its weekdays, and a note lists any workout that isn't on a day yet.
+- **Today:** each day in "This week" shows the weekday, the date and its status in one box.
+- The builder's **Details** tab uses the same schedule, and the number of days per week now comes from it.
+
 ## 1.1.4
 
 - **Fixed: buttons, filters and dropdowns now work.** Every earlier image was missing the script that makes them work. The way the image was built left it out, so this affected every device, not just the iPhone app. Links worked because they don't need it.

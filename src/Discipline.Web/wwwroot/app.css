@@ -217,8 +217,19 @@ html:not(.no-glow) .main::before {
 .stats3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
 
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; }
-.day { display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
-.day .b { position: relative; width: 36px; height: 36px; border-radius: 11px; background: var(--surface-2); display: grid; place-items: center; border: 1px solid var(--line); }
+.day { display: flex; flex-direction: column; align-items: center; font-size: 12px; color: var(--muted); }
+/* One box per day: weekday, date and status together [GEN-10]. */
+.day .b { position: relative; width: 100%; max-width: 48px; height: 64px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; color: var(--text-2); }
+.day .b .wd { position: static; font-size: 9.5px; letter-spacing: .04em; text-transform: uppercase; }
+.day .b .dn { font-size: 16px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; color: var(--text); }
+.day .b .st { height: 12px; display: grid; place-items: center; }
+.day .b .st svg { width: 12px; height: 12px; }
+.day .b .st i { width: 5px; height: 5px; border-radius: 50%; background: var(--muted); opacity: .7; }
+.day .b.done .dn, .day .b.done .st { color: var(--accent-ink); }
+.day .b.today .dn { color: var(--accent); }
+.day .b.rest .dn { color: var(--muted); }
+.day .b.missed .st i { background: var(--amber); opacity: 1; }
 .day .b.done { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
 .day .b.done svg { stroke-width: 2.6; }
 .day .b.today { border: 2px solid var(--accent); background: transparent; color: var(--accent); }
@@ -267,6 +278,25 @@ a.list-row:hover .row-title { color: var(--accent); }
 .scroll-x { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .scroll-x::-webkit-scrollbar, .seg::-webkit-scrollbar { display: none; }
 .day-card { padding: 6px 18px; }
+/* Week schedule on the program page [WD-07] */
+.sched-card { margin-bottom: 20px; }
+.sched-card .seg button { display: inline-flex; align-items: center; gap: 6px; }
+.plan7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; margin-top: 16px; }
+.pday { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 64px; padding: 8px 6px;
+  border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); color: var(--muted); text-align: center; min-width: 0; }
+.pday .pwd { font-size: 11px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--text-2); }
+.pday .pstate { display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; }
+.pday.rest { background: transparent; border-style: dashed; border-color: var(--line-2); }
+.plan7.rot .pday.on { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+.plan7.rot .pday.on .pwd { color: var(--accent-ink); opacity: .75; }
+.plan7.rot .pday { cursor: pointer; }
+.plan7.fixed .pday.on { border-color: var(--accent-line); background: var(--accent-soft); }
+.plan7.fixed .pday.on .pwd { color: var(--accent); }
+.plan7.fixed .sel { width: 100%; justify-content: center; text-align: center; text-overflow: ellipsis; padding: 0 6px; }
+.plan7.fixed .pday.rest .sel { color: var(--muted); font-weight: 500; }
+.rot-order { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.rot-order svg.muted { color: var(--muted); }
+.day-when { font-size: 12px; color: var(--muted); font-weight: 600; }
 .day-card h3 { font-size: 16px; padding: 12px 0 4px; }
 
 /* ───────── Builder ───────── */
@@ -504,9 +534,17 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .stat .v { font-size: 24px; }
   .week { gap: 4px; }
   .back { height: 44px; padding-right: 16px; font-size: 15px; }
-  .day .b { width: 38px; height: 38px; }
+  .day .b { height: 60px; }
   .lib-grid { grid-template-columns: minmax(0, 1fr); }
   .pgrid { grid-template-columns: minmax(0, 1fr); }
+  .plan7 { gap: 4px; }
+  .pday { padding: 6px 2px; }
+  .plan7.rot .pstate svg { display: none; }
+  .plan7.rot .pstate { font-size: 11.5px; }
+  .plan7.fixed { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .plan7.fixed .pday { flex-direction: row; justify-content: space-between; min-height: 48px; padding: 6px 6px 6px 14px; }
+  .plan7.fixed .pday .pwd { font-size: 13px; text-transform: none; letter-spacing: 0; }
+  .plan7.fixed .sel { width: auto; min-width: 150px; max-width: 60%; height: 36px; }
 }
 @media (max-width: 480px) {
   .bigstep { padding: 0 6px; }
@@ -516,6 +554,7 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   html.big-numbers .bigstep b, html.big-numbers .bigstep input { font-size: 28px; }
 }
 @media (max-width: 360px) {
+  .hide-tiny { display: none; }
   .steppers { grid-template-columns: minmax(0, 1fr); }
   .sw .s span { font-size: 11px; }
 }

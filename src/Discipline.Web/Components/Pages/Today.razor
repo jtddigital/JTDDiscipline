@@ -50,7 +50,7 @@
                 <section class="card hero">
                     <div class="row between start wrap-row gap16">
                         <div>
-                            <div class="row gap8 wrap-row"><span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span><span class="muted" style="font-size:13px">Week @_next.Week · Day @(DayIndex + 1) of @_next.Program.Days.Count</span></div>
+                            <div class="row gap8 wrap-row"><span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span><span class="muted" style="font-size:13px">Week @_next.Week · @(_next.On is { } on ? (on == _today ? "Today" : on == _today.AddDays(1) ? "Tomorrow" : on.ToString("dddd", CultureInfo.InvariantCulture)) : $"Day {DayIndex + 1} of {_next.Program.Days.Count}")</span></div>
                             <h2 style="margin-top:14px">@_next.Day.Name</h2>
                             <div class="row gap16 t2 wrap-row" style="margin-top:8px;font-size:13.5px">
                                 <span class="row gap6"><Icon Name="dumbbell" Class="sm" />@_next.Lifts.Count exercises · @_next.TotalSets sets</span>
@@ -159,26 +159,21 @@
                 <div class="week" style="margin-top:16px">
                     @foreach (var d in _week)
                     {
+                        var cls = d.State switch { DayState.Done => "done", DayState.Today => "today", DayState.Missed => "missed", DayState.Planned => "", _ => "rest" };
+                        var label = $"{d.Date:dddd d}: " + d.State switch { DayState.Done => "done", DayState.Today => "today", DayState.Missed => "missed", DayState.Planned => "training day", _ => "rest day" };
                         <div class="day @(d.IsToday ? "is-today" : "")">
-                            @switch (d.State)
-                            {
-                                case DayState.Done:
-                                    <div class="b done"><i class="wd">@Ui.Weekday(d.Date)</i><Icon Name="check" Class="sm" /></div>
-                                    break;
-                                case DayState.Today:
-                                    <div class="b today"><i class="wd">@Ui.Weekday(d.Date)</i>@if (_next is not null || _active is not null) {<Icon Name="play" Class="sm" />}</div>
-                                    break;
-                                case DayState.Planned:
-                                    <div class="b"><i class="wd">@Ui.Weekday(d.Date)</i></div>
-                                    break;
-                                case DayState.Missed:
-                                    <div class="b missed"><i class="wd">@Ui.Weekday(d.Date)</i></div>
-                                    break;
-                                default:
-                                    <div class="b rest"><i class="wd">@Ui.Weekday(d.Date)</i></div>
-                                    break;
-                            }
-                            <span>@d.Date.Day</span>
+                            <div class="b @cls" role="img" aria-label="@label">
+                                <i class="wd">@Ui.Weekday(d.Date)</i>
+                                <b class="dn">@d.Date.Day</b>
+                                <span class="st">
+                                    @switch (d.State)
+                                    {
+                                        case DayState.Done: <Icon Name="check" />; break;
+                                        case DayState.Today when _next is not null || _active is not null: <Icon Name="play" />; break;
+                                        case DayState.Planned or DayState.Missed: <i></i>; break;
+                                    }
+                                </span>
+                            </div>
                         </div>
                     }
                 </div>
@@ -234,6 +229,8 @@
     private int _streak;
     private List<(int Id, string Short)> _lifts = [];
     private int _chartLift;
+    /// <summary>Fixed days: a different workout picked for today with Swap (this screen only) [WD-07].</summary>
+    private int? _swapDayId;
 
     protected override async Task OnInitializedAsync()
     {
@@ -242,6 +239,7 @@
 
     protected override async Task OnAppEventAsync(AppEvent e)
     {
+        if (e.Kind is AppEventKind.WorkoutStarted or AppEventKind.WorkoutFinished or AppEventKind.ProgramsChanged) _swapDayId = null;
         if (e.Kind is not AppEventKind.SetLogged and not AppEventKind.RestChanged) await LoadAsync();
     }
 
@@ -249,7 +247,7 @@
     {
         _today = History.Today;
         _active = await Workouts.GetActiveAsync();
-        _next = await Workouts.GetNextAsync();
+        _next = await Workouts.GetNextAsync(_swapDayId);
         _snap = await History.GetAsync();
         _week = _snap.Week(_today, _next?.Program.Schedule, Settings.ActiveSince is { } since ? DateOnly.FromDateTime(History.ToLocal(since)) : null);
         _streak = _snap.StreakWeeks(_today);
@@ -301,7 +299,10 @@
 
     private async Task SwapAsync()
     {
-        await Programs.SetNextDayAsync((DayIndex + 1) % _next!.Program.Days.Count);
+        if (_next!.Program.ScheduleMode == ScheduleMode.Fixed)
+            _swapDayId = SwapDay.Id; // the weekday plan stays; this only changes what starts today
+        else
+            await Programs.SetNextDayAsync((DayIndex + 1) % _next.Program.Days.Count);
         await LoadAsync();
     }
 }

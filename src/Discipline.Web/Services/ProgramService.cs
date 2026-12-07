@@ -53,6 +53,30 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
 
     public async Task SetNextDayAsync(int index) => await settings.SetAsync(SettingsService.Keys.ActiveNextDay, index);
 
+    // ───────────────────────── Week schedule (any program, built-ins too) [WD-07] ─────────────────────────
+
+    /// <summary>Applies a schedule change. Built-ins allow it: which days you train is yours, not the program's.</summary>
+    public async Task EditScheduleAsync(int programId, Action<WorkoutProgram> edit)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var p = await db.Programs.Include(x => x.Days.OrderBy(d => d.Order)).FirstAsync(x => x.Id == programId);
+        edit(p);
+        await db.SaveChangesAsync();
+        Changed();
+    }
+
+    public Task SetScheduleModeAsync(int programId, ScheduleMode mode) => EditScheduleAsync(programId, p => ProgramSchedule.SetMode(p, mode));
+    public Task ToggleTrainingDayAsync(int programId, int weekday) => EditScheduleAsync(programId, p => ProgramSchedule.Toggle(p, weekday));
+    public Task SetFixedDayAsync(int programId, int weekday, int? dayId) => EditScheduleAsync(programId, p => ProgramSchedule.Assign(p, weekday, dayId));
+
+    /// <summary>Re-derives the week labels after the program's workouts change.</summary>
+    private static async Task SyncScheduleAsync(AppDb db, int programId)
+    {
+        var p = await db.Programs.Include(x => x.Days.OrderBy(d => d.Order)).FirstAsync(x => x.Id == programId);
+        ProgramSchedule.Sync(p);
+        await db.SaveChangesAsync();
+    }
+
     /// <summary>Copies a program (built-in or custom) into an editable custom program [PRG-03].</summary>
     public async Task<int> CopyAsync(int id)
     {
@@ -68,6 +92,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
             Weeks = src.Weeks,
             Minutes = src.Minutes,
             Schedule = src.Schedule,
+            ScheduleMode = src.ScheduleMode,
             ProgressionSummary = src.ProgressionSummary,
             CreatedAt = clock.GetUtcNow().UtcDateTime,
             Days = src.Days.Select(d => new WorkoutDay
@@ -79,6 +104,11 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
             }).ToList(),
         };
         db.Programs.Add(copy);
+        await db.SaveChangesAsync();
+        // Fixed days point at workouts by id: point them at the copies [WD-07].
+        var map = src.Days.Zip(copy.Days).ToDictionary(x => x.First.Id, x => x.Second.Id);
+        copy.FixedDays = string.Join(',', ProgramSchedule.Fixed(src).Select(d => d is not null ? map[d.Id].ToString() : "-"));
+        ProgramSchedule.Sync(copy);
         await db.SaveChangesAsync();
         Changed();
         return copy.Id;
@@ -122,6 +152,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
             CreatedAt = clock.GetUtcNow().UtcDateTime,
             Days = [new WorkoutDay { Name = "Day A", Short = "A", Order = 0 }],
         };
+        ProgramSchedule.Sync(p);
         db.Programs.Add(p);
         await db.SaveChangesAsync();
         Changed();
@@ -172,6 +203,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         var day = new WorkoutDay { ProgramId = programId, Name = $"Day {letter}", Short = letter, Order = count };
         db.Days.Add(day);
         await db.SaveChangesAsync();
+        await SyncScheduleAsync(db, programId);
         Changed();
         return day.Id;
     }
@@ -184,6 +216,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         d.Name = string.IsNullOrWhiteSpace(name) ? d.Name : name.Trim();
         d.Short = string.IsNullOrWhiteSpace(shortName) ? d.Short : shortName.Trim()[..Math.Min(3, shortName.Trim().Length)];
         await db.SaveChangesAsync();
+        await SyncScheduleAsync(db, d.ProgramId);
         Changed();
     }
 
@@ -199,6 +232,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         var rest = await db.Days.Where(x => x.ProgramId == d.ProgramId).OrderBy(x => x.Order).ToListAsync();
         for (var i = 0; i < rest.Count; i++) rest[i].Order = i;
         await db.SaveChangesAsync();
+        await SyncScheduleAsync(db, d.ProgramId); // frees the weekdays it had in Fixed days mode
         if (settings.ActiveProgramId == d.ProgramId && settings.ActiveNextDay >= rest.Count)
             await settings.SetAsync(SettingsService.Keys.ActiveNextDay, 0);
         Changed();
@@ -219,6 +253,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         var all = await db.Days.Where(x => x.ProgramId == d.ProgramId).OrderBy(x => x.Order).ToListAsync();
         Move(all, all.FindIndex(x => x.Id == dayId), delta, (x, i) => x.Order = i);
         await db.SaveChangesAsync();
+        await SyncScheduleAsync(db, d.ProgramId);
         Changed();
     }
 

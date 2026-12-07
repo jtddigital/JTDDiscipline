@@ -412,6 +412,10 @@ namespace Discipline.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("FixedDays")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsBuiltIn")
                         .HasColumnType("INTEGER");
 
@@ -439,6 +443,9 @@ namespace Discipline.Web.Data.Migrations
                     b.Property<string>("Schedule")
                         .IsRequired()
                         .HasColumnType("TEXT");
+
+                    b.Property<int>("ScheduleMode")
+                        .HasColumnType("INTEGER");
 
                     b.Property<int?>("Weeks")
                         .HasColumnType("INTEGER");
