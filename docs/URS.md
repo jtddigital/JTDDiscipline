@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.12 |
-| **Date** | 2026-12-05 |
-| **Status** | Baselined 2026-12-05. v1.2.0: 30 Verified, 52 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Version** | 0.14 |
+| **Date** | 2026-12-07 |
+| **Status** | Baselined 2026-12-05. v1.3.0: 30 Verified, 59 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -192,6 +192,20 @@ Added in 0.5 (U6). Numbered after §12 so that existing section references stay 
 | EQ-05 | Target rounding (PROG-05) and the workout plate breakdown (LOG-06) **shall** use the equipment owned: barbell and landmine targets are loads that can be made with the plates owned, and dumbbell and kettlebell targets are weights owned. | M | U6 | With only 2 × 45 and 2 × 25 plates, a 190 lb target becomes 185 (45 + 25 per side, nearest makeable). | M8 | Verified |
 | EQ-06 | The Exercises page **shall** have a "My equipment" filter that shows only exercises doable with the equipment owned, including accessories they need (a pull-up needs a pull-up bar, a bench press needs a bench). Bodyweight exercises with no accessory are always shown. | M | U6 | With no pull-up bar, Pull-up is hidden by the filter. With no barbell, Back Squat is hidden. | M8 | Verified |
 
+## 14. Goals and forecast
+
+Added in 0.13 (U10). A goal is a target on one exercise; the forecast says when the program gets you there.
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| GOAL-01 | The user **shall** be able to set goals on an exercise, of these kinds: **Sets × reps** at a weight (a normal program day, e.g. 5 × 5 @ 315 lb; 1 × 1 is a single), **estimated 1RM** (Epley, as HIS-04), **reps** in one set (optionally with added weight) and **hold time**. A goal **may** have a target date. Goals can be edited and deleted. | M | U10 | Each kind can be created, edited and deleted from the Goals screen and survives a restart. | M10 | Implemented |
+| GOAL-02 | Goals **shall** tie into the active program: lifts in the program are offered first, and a Sets × reps goal on one starts from that lift's sets and reps. | M | U10 | Picking Back Squat from a 5 × 5 program prefills 5 sets × 5 reps. | M10 | Implemented |
+| GOAL-03 | Each goal **shall** show its progress (best so far against the target, from where it started) and a forecast: the **plan** date, simulating the program's own progression rules, plate rounding and week schedule assuming every session is hit; and the **trend** date from the last 8 weeks of history. With a target date it **shall** say whether the forecast is on time. | M | U10 | Squat on Linear +5 at 5 × 5 @ 300 lb, trained twice a week, with a goal of 315 lb: the plan forecast is the 4th upcoming squat session (300, 305, 310, 315) and its date. A lift whose rule does not progress shows no plan date. The trend needs at least 3 sessions over 2 weeks. | M10 | Implemented |
+| GOAL-04 | A goal **shall** count as reached when a finished session meets it, showing the date and a link to that session; a goal already met in history when it is set shows as reached. The session summary **shall** say when it reached a goal. | M | U10 | Logging 5 × 5 @ 315 lb reaches the 5 × 5 @ 315 goal and the summary shows it. | M10 | Implemented |
+| GOAL-05 | The Goals screen **shall** forecast the active program: for each lift, the target now, in 4 and 8 weeks, and at the program's end when it has a length, assuming every session is hit. | S | U10 | Each lift of the active program is listed with those columns, matching the plan simulation. | M10 | Implemented |
+| GOAL-06 | Today **should** show the active goals with their progress and forecast date. | S | U10 | With goals set, Today lists up to three, each linking to the Goals screen. | M10 | Implemented |
+| GOAL-07 | The Goals screen **shall** be reachable from the sidebar and the phone tab bar. | M | U10 | Both show a Goals entry that opens the screen. | M10 | Implemented |
+
 ---
 
 ## Decisions log
@@ -228,6 +242,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M7 | HA integration | INT-01…03 |
 | M8 | Equipment and plate math | EQ-01…03, -05, -06 |
 | M9 | Week schedule | WD-07 · GEN-10 |
+| M10 | Goals and forecast | GOAL-01…07 |
 
 ## Change log
 
@@ -245,3 +260,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.10 | 2026-12-05 | U8: confirmed on the real install (HA iOS app, 1.1.4): "Use this program" and the Exercises filters respond. Closes U5/U7. No scope change. |
 | 0.11 | 2026-12-07 | U9: added WD-07 (Rotation or Fixed days schedule, chosen on the program page, built-ins included) replacing the builder-only training-day strip; GEN-10 acceptance now also asks for the date inside each box of Today's week strip. Milestone M9. |
 | 0.12 | 2026-12-07 | v1.2.0 implements WD-07 (Verified) and the GEN-10 week boxes. Evidence: `Discipline.Web.Tests` `ScheduleTests` (rotation toggles and labels, Fixed days today and the next weekday after finishing, mode switches carry the training days, copies keep and deleting a workout frees its weekdays, built-ins accept a schedule and the page renders it). Browser run on desktop and phone: both modes on the program page and in the builder, Today follows Fixed days, week boxes show weekday, date and status. No scope change. |
+| 0.13 | 2026-12-07 | U10: added §14 Goals and forecast (GOAL-01…07) and milestone M10. Goals are Sets × reps, estimated 1RM, reps or hold time on one exercise, tied to the active program; forecasts simulate the program's rules and schedule, plus the recent trend. |
+| 0.14 | 2026-12-07 | v1.3.0: GOAL-01…07 Implemented. Progress shows the best so far as a share of the target, with the part gained since the goal was set; the program forecast puts its columns (next, 4 weeks, 8 weeks, program end) in date order. |

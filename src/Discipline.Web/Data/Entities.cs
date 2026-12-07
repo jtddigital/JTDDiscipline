@@ -227,3 +227,23 @@ public class AppSetting
     public string Key { get; set; } = "";
     public string Value { get; set; } = "";
 }
+
+/// <summary>A target on one exercise [GOAL-01].</summary>
+public class Goal
+{
+    public int Id { get; set; }
+    public int ExerciseId { get; set; }
+    public Exercise Exercise { get; set; } = null!;
+    public GoalKind Kind { get; set; }
+    public decimal? WeightLb { get; set; }
+    public int? Reps { get; set; }
+    public int? Sets { get; set; }
+    public int? Seconds { get; set; }
+    /// <summary>Optional date to reach it by.</summary>
+    public DateOnly? TargetDate { get; set; }
+    /// <summary>Best so far when the goal was set, the start of its progress bar.</summary>
+    public decimal StartValue { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+
+    public GoalTarget Target => new(Kind, WeightLb, Reps, Sets, Seconds);
+}

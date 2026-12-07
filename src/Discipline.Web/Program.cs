@@ -28,6 +28,7 @@ builder.Services.AddSingleton<SettingsService>();
 builder.Services.AddSingleton<WorkoutService>();
 builder.Services.AddSingleton<HistoryService>();
 builder.Services.AddSingleton<ProgramService>();
+builder.Services.AddSingleton<GoalService>();
 builder.Services.AddSingleton<ExportService>();
 builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
 {

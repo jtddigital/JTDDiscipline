@@ -10,6 +10,8 @@
 
 **Schedule:** on a program's page, choose **Rotation** (pick your training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today follows it.
 
+**Goals:** set a target on an exercise (sets × reps at a weight, estimated 1RM, reps or hold time). The Goals screen shows your progress, the session and date your program gets you there if you hit every session, where your recent trend lands, and every lift of your program 4 and 8 weeks out.
+
 On a phone, use the Home Assistant Companion app. The screen stays awake during a workout.
 
 ## Settings

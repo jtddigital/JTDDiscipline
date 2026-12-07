@@ -106,4 +106,34 @@ public static class ProgramSchedule
             if (fixedDays[(w + k) % Days] is { } d) return (d, k);
         return null;
     }
+
+    /// <summary>
+    /// Upcoming workouts by date, from <paramref name="today"/> (tomorrow if one was done today), for forecasts
+    /// [GOAL-03, GOAL-05]. Rotation starts at <paramref name="nextIndex"/> and moves on one workout per training day.
+    /// A program without training days is taken as Monday, Wednesday and Friday.
+    /// </summary>
+    public static IEnumerable<(DateOnly Date, WorkoutDay Day)> Upcoming(WorkoutProgram p, DateOnly today, int nextIndex, bool doneToday, int maxDays = 730)
+    {
+        var days = p.Days.OrderBy(d => d.Order).ToList();
+        if (days.Count == 0) yield break;
+        var training = Training(p);
+        if (!training.Any(t => t)) training = [true, false, true, false, true, false, false];
+        var fixedDays = p.ScheduleMode == ScheduleMode.Fixed ? Fixed(p) : null;
+        if (fixedDays is not null && fixedDays.All(d => d is null)) yield break;
+        var idx = nextIndex;
+        for (var k = doneToday ? 1 : 0; k < maxDays; k++)
+        {
+            var date = today.AddDays(k);
+            var w = Weekday(date);
+            if (fixedDays is not null)
+            {
+                if (fixedDays[w] is { } d) yield return (date, d);
+            }
+            else if (training[w])
+            {
+                yield return (date, days[((idx % days.Count) + days.Count) % days.Count]);
+                idx++;
+            }
+        }
+    }
 }

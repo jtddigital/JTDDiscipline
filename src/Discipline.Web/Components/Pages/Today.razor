@@ -4,6 +4,7 @@
 @inject HistoryService History
 @inject ProgramService Programs
 @inject SettingsService Settings
+@inject GoalService Goals
 @inject NavigationManager Nav
 
 <PageTitle>Today · Discipline</PageTitle>
@@ -185,6 +186,27 @@
                 </div>
             </section>
 
+            @if (_goals.Count > 0)
+            {
+                <section class="card" style="padding-bottom:8px">
+                    <div class="row between"><div class="label">Goals</div><a class="link-muted" href="goals">All goals<Icon Name="right" Class="sm" /></a></div>
+                    <div style="margin-top:8px">
+                        @foreach (var g in _goals)
+                        {
+                            <a class="list-row" href="goals">
+                                <div class="ico-tile acc"><Icon Name="target" /></div>
+                                <div class="grow" style="min-width:0">
+                                    <div class="row-title ellipsis">@g.Target.Describe()</div>
+                                    <div class="muted small ellipsis">@g.Exercise.Name · @(g.Plan is { } p ? $"{GoalUi.Sessions(p.Sessions).ToLowerInvariant()}, {GoalUi.Date(p.Date, _today)}" : g.Trend?.Eta is { } eta ? $"trend: {GoalUi.Date(eta, _today)}" : $"best {GoalUi.Value(g.Target, g.Best)}")</div>
+                                    <div class="progress" style="margin-top:8px;height:4px"><i style="width:@GoalUi.Percent(g)%"></i></div>
+                                </div>
+                                <div class="ex-target">@GoalUi.Percent(g)%</div>
+                            </a>
+                        }
+                    </div>
+                </section>
+            }
+
             <section class="card" style="padding-bottom:8px">
                 <div class="row between"><div class="label">Recent sessions</div><a class="link-muted" href="history">History<Icon Name="right" Class="sm" /></a></div>
                 <div style="margin-top:8px">
@@ -231,6 +253,8 @@
     private int _chartLift;
     /// <summary>Fixed days: a different workout picked for today with Swap (this screen only) [WD-07].</summary>
     private int? _swapDayId;
+    /// <summary>Open goals, up to three [GOAL-06].</summary>
+    private List<GoalView> _goals = [];
 
     protected override async Task OnInitializedAsync()
     {
@@ -259,6 +283,7 @@
             _lifts = _snap.Frequent.Where(f => _snap.Series.TryGetValue(f.ExerciseId, out var s) && s.Points.Count >= 2)
                 .Take(4).Select(f => (f.ExerciseId, ShortName(f.Name))).ToList();
         if (_lifts.All(l => l.Id != _chartLift)) _chartLift = _lifts.FirstOrDefault().Id;
+        _goals = (await Goals.ListAsync()).Where(g => !g.Reached).Take(3).ToList();
         _loaded = true;
     }
 

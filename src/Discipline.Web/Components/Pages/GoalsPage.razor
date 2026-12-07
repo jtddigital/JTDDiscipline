@@ -1,0 +1,370 @@
+@page "/goals"
+@inherits LiveComponent
+@inject GoalService Goals
+@inject ProgramService Programs
+@inject HistoryService History
+
+@* Goals tied to the program, with plan and trend forecasts, and the program run forward [GOAL-01..05]. *@
+
+<PageTitle>Goals · Discipline</PageTitle>
+
+<div class="head">
+    <div>
+        <h1>Goals</h1>
+        <div class="sub">Set a target. See when your program gets you there.</div>
+    </div>
+    @if (_form is null)
+    {
+        <button class="btn primary" @onclick="NewAsync"><Icon Name="plus" /><span>New goal</span></button>
+    }
+</div>
+
+@if (_loaded)
+{
+    @if (_form is { } f)
+    {
+        var ex = _exercises.FirstOrDefault(e => e.Id == f.ExerciseId);
+        GoalKind[] kinds = ex is null ? [] : GoalService.KindsFor(ex.Tracking);
+        <section class="card goal-form" aria-label="@(_editId is null ? "New goal" : "Edit goal")">
+            <div class="label">@(_editId is null ? "New goal" : "Edit goal")</div>
+            <div class="goal-fields">
+                <label class="field wide">
+                    <span>Exercise</span>
+                    <select class="input" aria-label="Exercise" @onchange="PickExerciseAsync">
+                        @if (_programLifts.Count > 0)
+                        {
+                            <optgroup label="In @_programName">
+                                @foreach (var e in _programLifts)
+                                {
+                                    <option value="@e.Id" selected="@(e.Id == f.ExerciseId)">@e.Name</option>
+                                }
+                            </optgroup>
+                        }
+                        <optgroup label="@(_programLifts.Count > 0 ? "Other exercises" : "Exercises")">
+                            @foreach (var e in _exercises.Where(e => _programLifts.All(p => p.Id != e.Id)))
+                            {
+                                <option value="@e.Id" selected="@(e.Id == f.ExerciseId)">@e.Name</option>
+                            }
+                        </optgroup>
+                    </select>
+                </label>
+                @if (kinds.Length > 1)
+                {
+                    <div class="field wide">
+                        <span>Goal</span>
+                        <div class="seg" role="radiogroup" aria-label="Goal type">
+                            @foreach (var k in kinds)
+                            {
+                                <button role="radio" class="@(f.Kind == k ? "on" : "")" aria-checked="@(f.Kind == k ? "true" : "false")" @onclick="() => SetKind(k)">@GoalService.KindLabel(k)</button>
+                            }
+                        </div>
+                    </div>
+                }
+                @switch (f.Kind)
+                {
+                    case GoalKind.SetsReps:
+                        <label class="field"><span>Sets</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20" aria-label="Sets" @bind="f.Sets" /></div></label>
+                        <label class="field"><span>Reps</span><div class="input"><input type="number" inputmode="numeric" min="1" max="500" aria-label="Reps" @bind="f.Reps" /></div></label>
+                        <label class="field"><span>Weight</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Weight" @bind="f.WeightLb" /><span>lb</span></div></label>
+                        break;
+                    case GoalKind.E1rm:
+                        <label class="field"><span>Estimated 1RM</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Estimated 1RM" @bind="f.WeightLb" /><span>lb</span></div></label>
+                        break;
+                    case GoalKind.Reps:
+                        <label class="field"><span>Reps in one set</span><div class="input"><input type="number" inputmode="numeric" min="1" max="500" aria-label="Reps" @bind="f.Reps" /></div></label>
+                        <label class="field"><span>Added weight</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Added weight" placeholder="0" @bind="f.WeightLb" /><span>lb</span></div></label>
+                        break;
+                    default:
+                        <label class="field"><span>Hold</span><div class="input"><input type="number" inputmode="numeric" min="1" aria-label="Hold in seconds" @bind="f.Seconds" /><span>s</span></div></label>
+                        break;
+                }
+                <label class="field"><span>Target date <i class="muted">(optional)</i></span><div class="input"><input type="date" aria-label="Target date" @bind="f.TargetDate" /></div></label>
+            </div>
+            <div class="row gap10 wrap-row" style="margin-top:18px">
+                <button class="btn primary" @onclick="SaveAsync" disabled="@(ex is null)"><Icon Name="check" />@(_editId is null ? "Add goal" : "Save")</button>
+                <button class="btn ghost" @onclick="() => _form = null">Cancel</button>
+            </div>
+        </section>
+    }
+
+    var open = _goals.Where(g => !g.Reached).ToList();
+    var reached = _goals.Where(g => g.Reached).ToList();
+
+    @if (_goals.Count == 0 && _form is null)
+    {
+        <section class="card empty">
+            <div class="ico-tile acc" style="margin:0 auto 14px;width:52px;height:52px;border-radius:15px"><Icon Name="target" Class="lg" /></div>
+            <h3>No goals yet</h3>
+            <p>A 5 × 5 at 315, a 405 estimated max, 20 pull-ups, a 2-minute plank.<br />Set one and see when your program gets you there.</p>
+            <button class="btn primary" style="margin-top:16px" @onclick="NewAsync"><Icon Name="plus" />Set a goal</button>
+        </section>
+    }
+
+    @if (open.Count > 0)
+    {
+        <div class="ggrid">
+            @foreach (var g in open)
+            {
+                var id = g.Goal.Id;
+                <section class="card goal" data-goal="@id">
+                    <div class="row between start gap12">
+                        <div style="min-width:0">
+                            <div class="label ellipsis">@g.Exercise.Name</div>
+                            <h3 class="goal-t">@g.Target.Describe()</h3>
+                        </div>
+                        <div class="row gap4">
+                            <button class="btn icon sm ghost" aria-label="Edit goal" @onclick="() => Edit(g)"><Icon Name="edit" Class="sm" /></button>
+                            @if (_confirmDelete == id)
+                            {
+                                <button class="btn sm danger" @onclick="() => DeleteAsync(id)">Delete</button>
+                            }
+                            else
+                            {
+                                <button class="btn icon sm ghost" aria-label="Delete goal" @onclick="() => _confirmDelete = id"><Icon Name="trash" Class="sm" /></button>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="goal-prog">
+                        <div class="progress goal-bar" role="progressbar" aria-label="Progress to the target" aria-valuenow="@GoalUi.Percent(g)" aria-valuemin="0" aria-valuemax="100">
+                            <i class="since" style="left:@Pct(g.Start);width:@Pct(g.Progress - g.Start)"></i><i class="before" style="width:@Pct(g.Start)"></i>
+                        </div>
+                        <div class="row between small gap8">
+                            <span class="muted">@GoalUi.BestLabel(g.Target) <b class="t2">@GoalUi.Value(g.Target, g.Best)</b>@if (g.Best is { } best && best > g.Goal.StartValue && g.Goal.StartValue > 0) {<span class="gain"> +@GoalUi.Value(g.Target, best - g.Goal.StartValue) since set</span>}</span>
+                            <span class="num">@GoalUi.Percent(g)%</span>
+                        </div>
+                    </div>
+
+                    <div class="goal-fc">
+                        <div class="fc-line">
+                            <Icon Name="layers" Class="sm" />
+                            <span class="muted">Program</span>
+                            <span class="fc-v"><b class="@(g.Plan is null ? "muted" : "")">@GoalUi.Plan(g, _today, _programName)</b>@if (g.Plan?.AfterProgramEnds == true) { <span class="tag warn">after the program ends</span> }</span>
+                        </div>
+                        <div class="fc-line">
+                            <Icon Name="trend" Class="sm" />
+                            <span class="muted">Trend</span>
+                            <span class="fc-v"><b class="@(g.Trend?.Eta is null ? "muted" : "")">@GoalUi.Trend(g, _today)</b></span>
+                        </div>
+                        @if (g.Goal.TargetDate is { } due)
+                        {
+                            <div class="fc-line">
+                                <Icon Name="calendar" Class="sm" />
+                                <span class="muted">Target</span>
+                                <span class="fc-v">
+                                    <b>@GoalUi.Date(due, _today)</b>
+                                    @switch (g.OnTime)
+                                    {
+                                        case true: <span class="tag up">On track</span>; break;
+                                        case false: <span class="tag warn">Behind</span>; break;
+                                    }
+                                </span>
+                            </div>
+                        }
+                    </div>
+
+                    @if (g.Next is { } next)
+                    {
+                        <div class="goal-next small"><span class="muted">Next</span> @GoalUi.Date(next.Date, _today) · <b>@next.Scheme</b></div>
+                    }
+                </section>
+            }
+        </div>
+    }
+
+    @if (_forecast is { Rows.Count: > 0 } fc)
+    {
+        <section class="card" style="margin-top:20px">
+            <div class="row between start wrap-row gap12">
+                <div>
+                    <div class="label">Program forecast</div>
+                    <div class="muted small" style="margin-top:6px">@fc.Program.Name, run forward with every session hit as planned.</div>
+                </div>
+                <a class="link-muted" href="programs/@fc.Program.Id">Program<Icon Name="right" Class="sm" /></a>
+            </div>
+            <div class="fc" style="--cols:@fc.Columns.Count" role="table" aria-label="Program forecast">
+                <div class="fc-row fc-head" role="row">
+                    <span role="columnheader">Lift</span>
+                    @foreach (var c in fc.Columns)
+                    {
+                        <span role="columnheader">@Heading(c)</span>
+                    }
+                </div>
+                @{
+                    var goalLifts = _goals.Where(g => !g.Reached).Select(g => g.Exercise.Id).ToHashSet();
+                    var rows = fc.Rows.OrderByDescending(r => goalLifts.Contains(r.ExerciseId)).ToList();
+                    var shown = _allRows ? rows : rows.Take(Math.Max(FirstRows, goalLifts.Count)).ToList();
+                }
+                @foreach (var r in shown)
+                {
+                    var goal = goalLifts.Contains(r.ExerciseId);
+                    <div class="fc-row @(goal ? "has-goal" : "")" role="row">
+                        <b class="fc-name" role="cell">@if (goal) {<Icon Name="target" Class="sm" />}@r.Exercise</b>
+                        @for (var i = 0; i < r.Values.Count; i++)
+                        {
+                            <span role="cell" class="@(i > 0 && r.Values[i] == r.Values[i - 1] ? "muted" : "")"><i>@Heading(fc.Columns[i])</i>@r.Values[i]</span>
+                        }
+                    </div>
+                }
+            </div>
+            @if (rows.Count > shown.Count)
+            {
+                <button class="btn ghost sm" style="margin-top:12px" @onclick="() => _allRows = true"><Icon Name="down" Class="sm" />Show all @rows.Count lifts</button>
+            }
+        </section>
+    }
+    else if (_forecast is null && _programName is null && _goals.Count > 0)
+    {
+        <div class="muted small" style="margin-top:20px">Pick a program to see plan forecasts. <a class="link" href="programs">Programs</a></div>
+    }
+
+    @if (reached.Count > 0)
+    {
+        <section class="card" style="margin-top:20px;padding-bottom:8px">
+            <div class="label">Reached</div>
+            <div style="margin-top:8px">
+                @foreach (var g in reached)
+                {
+                    var id = g.Goal.Id;
+                    <div class="list-row">
+                        <div class="ico-tile vio"><Icon Name="trophy" /></div>
+                        <a class="grow" style="min-width:0" href="history/@g.ReachedSessionId">
+                            <div class="row-title">@g.Target.Describe()</div>
+                            <div class="muted small ellipsis">@g.Exercise.Name · reached @GoalUi.Date(g.ReachedOn!.Value, _today)</div>
+                        </a>
+                        @if (_confirmDelete == id)
+                        {
+                            <button class="btn sm danger" @onclick="() => DeleteAsync(id)">Delete</button>
+                        }
+                        else
+                        {
+                            <button class="btn icon sm ghost" aria-label="Delete goal" @onclick="() => _confirmDelete = id"><Icon Name="trash" Class="sm" /></button>
+                        }
+                    </div>
+                }
+            </div>
+        </section>
+    }
+}
+
+@code {
+    private static string Pct(double share) => $"{Math.Clamp(share, 0, 1) * 100:0.#}%";
+
+    private string Heading(ForecastColumn c) => c.When switch
+    {
+        ForecastWhen.Next => "Next",
+        ForecastWhen.In4Weeks => "In 4 weeks",
+        ForecastWhen.In8Weeks => "In 8 weeks",
+        _ => $"End · {GoalUi.Date(c.Date!.Value, _today)}",
+    };
+
+    /// <summary>300.00 → 300 in the inputs.</summary>
+    private static decimal? Tidy(decimal? v) => v is { } x ? x / 1.000000000000000000000000000000000m : null;
+
+    private sealed class Form
+    {
+        public int ExerciseId { get; set; }
+        public GoalKind Kind { get; set; }
+        public decimal? WeightLb { get; set; }
+        public int? Reps { get; set; }
+        public int? Sets { get; set; }
+        public int? Seconds { get; set; }
+        public DateOnly? TargetDate { get; set; }
+
+        public GoalInput ToInput() => new(ExerciseId, Kind, WeightLb, Reps, Sets, Seconds, TargetDate);
+
+        public static Form From(GoalInput i) => new()
+        {
+            ExerciseId = i.ExerciseId, Kind = i.Kind, WeightLb = Tidy(i.WeightLb), Reps = i.Reps, Sets = i.Sets, Seconds = i.Seconds, TargetDate = i.TargetDate,
+        };
+    }
+
+    private bool _loaded;
+    private DateOnly _today;
+    private List<GoalView> _goals = [];
+    private ProgramForecast? _forecast;
+    private string? _programName;
+    private List<Exercise> _programLifts = [];
+    private List<Exercise> _exercises = [];
+    private Form? _form;
+    private int? _editId;
+    private int? _confirmDelete;
+    private bool _allRows;
+    private const int FirstRows = 6;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.GoalsChanged or AppEventKind.WorkoutFinished or AppEventKind.ProgramsChanged
+            or AppEventKind.SessionChanged or AppEventKind.SettingsChanged)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _today = History.Today;
+        _goals = await Goals.ListAsync();
+        _forecast = await Goals.ProgramForecastAsync();
+        (_programName, _programLifts) = await Goals.ProgramExercisesAsync();
+        _loaded = true;
+    }
+
+    private async Task NewAsync()
+    {
+        _confirmDelete = null;
+        if (_exercises.Count == 0) _exercises = (await Programs.ExercisesAsync()).OrderBy(e => e.Name).ToList();
+        var first = _programLifts.FirstOrDefault(e => e.Tracking == TrackingType.WeightReps) ?? _programLifts.FirstOrDefault() ?? _exercises.FirstOrDefault();
+        if (first is null) return;
+        _editId = null;
+        _form = Form.From(await Goals.SuggestAsync(first.Id));
+    }
+
+    private async Task Edit(GoalView g)
+    {
+        _confirmDelete = null;
+        if (_exercises.Count == 0) _exercises = (await Programs.ExercisesAsync()).OrderBy(e => e.Name).ToList();
+        _editId = g.Goal.Id;
+        var x = g.Goal;
+        _form = new() { ExerciseId = x.ExerciseId, Kind = x.Kind, WeightLb = Tidy(x.WeightLb), Reps = x.Reps, Sets = x.Sets, Seconds = x.Seconds, TargetDate = x.TargetDate };
+    }
+
+    private async Task PickExerciseAsync(ChangeEventArgs e)
+    {
+        if (_form is null || !int.TryParse(e.Value?.ToString(), out var id)) return;
+        var due = _form.TargetDate;
+        _form = Form.From(await Goals.SuggestAsync(id));
+        _form.TargetDate = due;
+    }
+
+    private void SetKind(GoalKind k)
+    {
+        if (_form is null || _form.Kind == k) return;
+        // An e1RM goal starts above a sets × reps weight; the other way round keeps the sets and reps.
+        if (k == GoalKind.E1rm && _form.WeightLb is { } w && _form.Reps is { } r)
+            _form.WeightLb = Tidy(Math.Round(Strength.EstimatedOneRepMax(w, r) / 5) * 5);
+        _form.Sets ??= 5;
+        _form.Reps ??= 5;
+        _form.Kind = k;
+    }
+
+    private async Task SaveAsync()
+    {
+        if (_form is null) return;
+        if (_editId is { } id) await Goals.UpdateAsync(id, _form.ToInput());
+        else await Goals.CreateAsync(_form.ToInput());
+        _form = null;
+        _editId = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        _confirmDelete = null;
+        await Goals.DeleteAsync(id);
+        await LoadAsync();
+    }
+}

@@ -3,6 +3,7 @@
 @inherits LiveComponent
 @inject WorkoutService Workouts
 @inject HistoryService History
+@inject GoalService Goals
 @inject NavigationManager Nav
 
 <PageTitle>Workout complete · Discipline</PageTitle>
@@ -20,6 +21,18 @@
             <div class="tile"><div class="label">Sets</div><div class="v">@Done<small>/ @Planned</small></div></div>
             <div class="tile" style="@(_prs.Count > 0 ? "border-color:rgba(155,140,255,.3)" : "")"><div class="label">PRs</div><div class="v" style="@(_prs.Count > 0 ? "color:var(--violet)" : "")">@_prs.Count</div></div>
         </div>
+
+        @foreach (var g in _reached)
+        {
+            <a class="card goal-hit" href="goals">
+                <div class="ico-tile vio"><Icon Name="trophy" /></div>
+                <div class="grow" style="min-width:0">
+                    <div class="label" style="color:var(--violet)">Goal reached</div>
+                    <div class="row-title" style="margin-top:4px">@g.Exercise.Name · @g.Target.Describe()</div>
+                </div>
+                <Icon Name="right" Class="sm muted" />
+            </a>
+        }
 
         @{ var progressed = _s.Exercises.Where(e => e.Outcome is not null).OrderBy(e => e.Order).ToList(); }
         @if (progressed.Count > 0)
@@ -121,6 +134,8 @@
 
     private Session? _s;
     private HashSet<int> _prs = [];
+    /// <summary>Goals this session reached [GOAL-04].</summary>
+    private List<GoalView> _reached = [];
     private int? _editing;
     private decimal? _ew;
     private int? _er, _es;
@@ -142,6 +157,7 @@
         _notes ??= _s.Notes;
         var snap = await History.GetAsync();
         _prs = snap.Records.Where(r => r.SessionId == Id).Select(r => r.ExerciseId).ToHashSet();
+        _reached = await Goals.ReachedInAsync(Id);
     }
 
     private static List<SessionSet> Working(SessionExercise e) => e.Sets.Where(s => s.Completed && s.Kind != SetKind.Warmup).OrderBy(s => s.Index).ToList();

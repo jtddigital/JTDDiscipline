@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.3.0
+
+- **Goals:** a new screen in the sidebar and the phone tab bar. Set a target on any exercise:
+  - **Sets × reps** at a weight, like a 5 × 5 at 315 lb (1 × 1 for a single)
+  - **Estimated 1RM**
+  - **Reps** in one set, with optional added weight
+  - **Hold time**
+- Lifts in your program come first, and a new goal starts from the program's sets and reps. A target date is optional.
+- **Forecast:** each goal says which upcoming session your program reaches it on, and the date. It runs your program's own progression rules and schedule, assuming every session is hit. It also shows where your recent trend lands, and whether you're on track for your target date.
+- **Program forecast:** every lift in your program next session, in 4 and 8 weeks, and at the program's end.
+- A goal counts as reached when a finished session meets it. The workout summary says so, and the goal moves to the Reached list with a link to that session.
+- **Today** shows up to three goals with their progress.
+
 ## 1.2.0
 
 - **Schedule your week** on any program's page, built-in ones included:

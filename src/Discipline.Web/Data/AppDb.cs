@@ -13,6 +13,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<SessionExercise> SessionExercises => Set<SessionExercise>();
     public DbSet<SessionSet> SessionSets => Set<SessionSet>();
     public DbSet<AppSetting> Settings => Set<AppSetting>();
+    public DbSet<Goal> Goals => Set<Goal>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -37,6 +38,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
             e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
         });
         b.Entity<LiftTrack>(e => e.HasIndex(x => new { x.ProgramId, x.ExerciseId, x.Track }).IsUnique());
+        b.Entity<Goal>(e =>
+        {
+            e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(20);
+            e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Cascade);
+        });
         b.Entity<Session>(e =>
         {
             e.Property(x => x.Status).HasConversion<string>().HasMaxLength(20);
