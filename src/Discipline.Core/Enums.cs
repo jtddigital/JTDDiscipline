@@ -18,7 +18,11 @@ public enum Equipment { Barbell, Dumbbell, Machine, Cable, Bodyweight, Kettlebel
 public enum Muscle { Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, FullBody }
 
 /// <summary>Progression rules [PROG-02, PROG-03].</summary>
-public enum RuleType { None, Linear, DoubleProgression, Time, Wave, Tiered }
+/// <summary>
+/// How a lift moves on. Linear adds weight (bodyweight lifts: reps); LinearReps adds reps at the same weight;
+/// Time adds seconds [PROG-02, PROG-08]. Stored by name, so new rules go at the end.
+/// </summary>
+public enum RuleType { None, Linear, DoubleProgression, Time, Wave, Tiered, LinearReps }
 
 public enum SetKind { Warmup, Working, Amrap }
 

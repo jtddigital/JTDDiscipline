@@ -72,8 +72,34 @@
                                     <div class="ex-meta ellipsis">@Ui.RuleSummary(l)</div>
                                 </div>
                                 <span class="delta"><span class="tag">@Ui.RuleTag(l)</span></span>
-                                <div class="ex-target">@Plan(l)</div>
+                                <button class="ex-target tgt-btn @(_edit == l.Id ? "on" : "")" aria-expanded="@(_edit == l.Id ? "true" : "false")" aria-label="Set @l.Exercise.Name: @Plan(l)" @onclick="() => OpenEdit(l)">@Plan(l)<Icon Name="edit" Class="sm" /></button>
                             </div>
+                            @if (_edit == l.Id)
+                            {
+                                var t = l.Exercise.Tracking;
+                                <div class="tgt-edit" role="group" aria-label="Set @l.Exercise.Name">
+                                    <div class="muted small">Set where @l.Exercise.Name is now. Progression carries on from here@(_p.IsBuiltIn ? "; the program itself doesn't change" : "").</div>
+                                    <div class="steps">
+                                        @if (t != TrackingType.Time)
+                                        {
+                                            <Stepper Label="@(l.Rule == RuleType.Wave ? "Training max" : t == TrackingType.Reps ? "Added weight" : "Weight")" Value="_ew" Step="@Settings.Loading.StepFor(l.Exercise.Equipment)" Min="0" Unit="lb" ValueChanged="v => _ew = v" />
+                                        }
+                                        @if (EditsReps(l))
+                                        {
+                                            <Stepper Label="Reps" Value="_er" Min="1" Max="500" ValueChanged="v => _er = (int)v" />
+                                        }
+                                        @if (t is TrackingType.Time or TrackingType.WeightTime)
+                                        {
+                                            <Stepper Label="Time" Value="_es" Step="5" Min="5" Max="3600" Display="@Format.Seconds(_es)" ValueChanged="v => _es = (int)v" />
+                                        }
+                                    </div>
+                                    <div class="row gap10 wrap-row">
+                                        <button class="btn primary sm" @onclick="() => SaveTargetAsync(l)"><Icon Name="check" Class="sm" />Save</button>
+                                        <button class="btn ghost sm" @onclick="() => _edit = null">Cancel</button>
+                                        <span class="muted small">Next: <b class="t2">@Preview(l)</b></span>
+                                    </div>
+                                </div>
+                            }
                         }
                         @if (d.Exercises.Count == 0)
                         {
@@ -140,6 +166,10 @@
 
     private WorkoutProgram? _p;
     private Dictionary<(int ExerciseId, string Track), LiftTrack> _tracks = [];
+    /// <summary>The lift whose weight is being set, and the values being set [PROG-09].</summary>
+    private int? _edit;
+    private decimal _ew;
+    private int _er, _es;
     private bool _confirmRestart, _confirmDelete;
     private int? _nextDayId;
     private static readonly string[] WeekdayNames = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -160,12 +190,43 @@
     }
 
     /// <summary>Current target if the lift has started, else the starting prescription.</summary>
-    private string Plan(DayExercise l)
+    private string Plan(DayExercise l) => WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), State(l), Settings.Loading));
+
+    private LiftState State(DayExercise l) =>
+        _tracks.TryGetValue((l.ExerciseId, l.Track), out var t) ? t.ToState() : WorkoutService.InitialState(l);
+
+    /// <summary>Reps are set here when the rule moves them; fixed reps are part of the program.</summary>
+    private static bool EditsReps(DayExercise l) =>
+        l.Exercise.Tracking == TrackingType.Reps || l.Rule is RuleType.LinearReps or RuleType.DoubleProgression;
+
+    private void OpenEdit(DayExercise l)
     {
-        var state = _tracks.TryGetValue((l.ExerciseId, l.Track), out var t)
-            ? t.ToState()
-            : WorkoutService.InitialState(l);
-        return WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), state, Settings.Loading));
+        if (_edit == l.Id) { _edit = null; return; }
+        var s = State(l);
+        _edit = l.Id;
+        _ew = l.Rule == RuleType.Wave ? s.TrainingMaxLb : s.WeightLb;
+        _er = s.Reps;
+        _es = s.Seconds;
+    }
+
+    private string Preview(DayExercise l)
+    {
+        var s = State(l);
+        s = l.Rule == RuleType.Wave ? s with { TrainingMaxLb = _ew } : s with { WeightLb = _ew };
+        if (EditsReps(l)) s = s with { Reps = _er };
+        s = s with { Seconds = _es };
+        return WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), s, Settings.Loading));
+    }
+
+    private async Task SaveTargetAsync(DayExercise l)
+    {
+        var t = l.Exercise.Tracking;
+        await Workouts.SetTargetAsync(l.Id,
+            t == TrackingType.Time ? null : _ew,
+            EditsReps(l) ? _er : null,
+            t is TrackingType.Time or TrackingType.WeightTime ? _es : null);
+        _edit = null;
+        await LoadAsync();
     }
 
     /// <summary>Activation: open the program, tap "Use this program" [PRG-01].</summary>

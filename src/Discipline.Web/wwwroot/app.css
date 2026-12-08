@@ -656,3 +656,12 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .fc-row > span i { display: block; font-style: normal; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; margin-bottom: 2px; }
 }
 .legend i.dash { height: 0; border-top: 2px dashed var(--muted); background: none; }
+
+/* ───────── Set a lift's weight from the program page [PROG-09] ───────── */
+.tgt-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 10px; margin-right: -10px; border-radius: 10px; color: var(--text); }
+.tgt-btn svg { color: var(--muted); }
+.tgt-btn:hover, .tgt-btn.on { background: var(--surface-2); }
+.tgt-btn:hover svg, .tgt-btn.on svg { color: var(--accent); }
+.tgt-edit { display: flex; flex-direction: column; gap: 14px; padding: 14px; margin: 0 0 12px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--accent-line); }
+.tgt-edit .steps { margin: 0; }
+@media (max-width: 899px) { .tgt-btn { margin-right: 0; padding: 0 8px; } }

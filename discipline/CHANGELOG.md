@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.0
+
+- **Set your weights on any program, built-in ones included.** On the program page, tap a lift's target (like "5 × 5 @ 45 lb") to set where it starts or where it is now: weight, training max for 5·3·1, reps, or time. Progression carries on from there, and the program itself doesn't change.
+- **Linear: add reps:** a new progression rule for weight × reps lifts. It adds reps at the same weight every time you hit all your sets, with an optional **Stop at** cap. Bodyweight lifts get the same cap.
+- Rules now say what goes up: **Linear: add weight**, **Linear: add reps** and **Linear: add time**.
+- In the builder, changing a lift's start weight, reps or time now also moves where the lift stands if you've already trained it. Before, the change was ignored once a session had run.
+- **Copy to edit** keeps the weights you've set or earned: each lift in the copy starts where it stands in the original.
+
 ## 1.4.0
 
 - **Back goes back to where you came from.** For example, an exercise opened from a program page returns to that program, and a session opened from Today returns to Today. Pages opened directly still go back to their list.

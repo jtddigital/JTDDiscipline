@@ -98,6 +98,8 @@ public class DayExercise
     public int RepIncrement { get; set; } = 1;
     public int SecondsIncrement { get; set; } = 5;
     public int? MaxSeconds { get; set; }
+    /// <summary>Reps-adding rules stop here [PROG-08]; null for no cap.</summary>
+    public int? MaxReps { get; set; }
     public int MissesBeforeDeload { get; set; } = 3;
     public int DeloadPercent { get; set; } = 10;
     public int Tier { get; set; } = 1;
@@ -118,6 +120,7 @@ public class DayExercise
         RepIncrement = RepIncrement,
         SecondsIncrement = SecondsIncrement,
         MaxSeconds = MaxSeconds,
+        MaxReps = MaxReps,
         MissesBeforeDeload = MissesBeforeDeload,
         DeloadPercent = DeloadPercent,
         Tier = Tier,

@@ -82,6 +82,19 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
     {
         await using var db = await dbf.CreateDbContextAsync();
         var src = await WorkoutService.LoadProgram(db, id) ?? throw new KeyNotFoundException();
+        // Each lift starts where it stands in the original, so weights you set or earned carry over [PROG-09].
+        var tracks = await db.LiftTracks.AsNoTracking().Where(t => t.ProgramId == id).ToDictionaryAsync(t => (t.ExerciseId, t.Track));
+        DayExercise CloneAt(DayExercise e)
+        {
+            var c = Clone(e);
+            if (!tracks.TryGetValue((e.ExerciseId, e.Track), out var t)) return c;
+            if (e.Rule == RuleType.Wave) c.TrainingMaxLb = t.TrainingMaxLb;
+            else c.StartWeightLb = t.WeightLb;
+            c.Seconds = t.Seconds > 0 ? t.Seconds : c.Seconds;
+            if (e.Rule is RuleType.LinearReps || (e.Exercise.Tracking == TrackingType.Reps && e.Rule == RuleType.Linear))
+                c.RepsMin = c.RepsMax = Math.Max(1, t.Reps);
+            return c;
+        }
         var copy = new WorkoutProgram
         {
             Name = src.Name + " (copy)",
@@ -100,7 +113,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
                 Name = d.Name,
                 Short = d.Short,
                 Order = d.Order,
-                Exercises = d.Exercises.Select(Clone).ToList(),
+                Exercises = d.Exercises.Select(CloneAt).ToList(),
             }).ToList(),
         };
         db.Programs.Add(copy);
@@ -130,6 +143,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         RepIncrement = e.RepIncrement,
         SecondsIncrement = e.SecondsIncrement,
         MaxSeconds = e.MaxSeconds,
+        MaxReps = e.MaxReps,
         MissesBeforeDeload = e.MissesBeforeDeload,
         DeloadPercent = e.DeloadPercent,
         Tier = e.Tier,
@@ -281,13 +295,31 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         await using var db = await dbf.CreateDbContextAsync();
         var lift = await db.DayExercises.Include(x => x.WorkoutDay).Include(x => x.Exercise).FirstAsync(x => x.Id == liftId);
         await Editable(db, lift.WorkoutDay.ProgramId);
+        var before = (lift.StartWeightLb, lift.TrainingMaxLb, lift.Seconds, lift.RepsMin, lift.Rule);
         edit(lift);
         lift.RepsMax = Math.Max(lift.RepsMin, lift.RepsMax);
         lift.Sets = Math.Clamp(lift.Sets, 1, 20);
-        // Keep the live track in step when the starting point is edited before any session ran.
         var track = await db.LiftTracks.FirstOrDefaultAsync(t => t.ProgramId == lift.WorkoutDay.ProgramId && t.ExerciseId == lift.ExerciseId && t.Track == lift.Track);
-        if (track is not null && !await db.SessionExercises.AnyAsync(se => se.Session.ProgramId == lift.WorkoutDay.ProgramId && se.ExerciseId == lift.ExerciseId && se.Outcome != null))
-            db.LiftTracks.Remove(track);
+        if (track is not null)
+        {
+            var trained = await db.SessionExercises.AnyAsync(se => se.Session.ProgramId == lift.WorkoutDay.ProgramId && se.ExerciseId == lift.ExerciseId && se.Outcome != null);
+            if (!trained)
+            {
+                // Not started yet: the lift starts from what's written.
+                db.LiftTracks.Remove(track);
+            }
+            else
+            {
+                // Already trained: a changed start moves where the lift is now [PROG-09].
+                var s = track.ToState();
+                if (lift.StartWeightLb != before.StartWeightLb) s = s with { WeightLb = lift.StartWeightLb, ConsecutiveMisses = 0 };
+                if (lift.TrainingMaxLb != before.TrainingMaxLb && lift.TrainingMaxLb is { } tm) s = s with { TrainingMaxLb = tm, ConsecutiveMisses = 0 };
+                if (lift.Seconds != before.Seconds) s = s with { Seconds = lift.Seconds, ConsecutiveMisses = 0 };
+                if (lift.RepsMin != before.RepsMin || lift.Rule != before.Rule)
+                    s = s with { Reps = lift.Rule == RuleType.DoubleProgression ? Math.Clamp(s.Reps, lift.RepsMin, lift.RepsMax) : lift.RepsMin };
+                track.Apply(s);
+            }
+        }
         await db.SaveChangesAsync();
         Changed();
     }

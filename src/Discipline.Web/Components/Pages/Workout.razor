@@ -58,7 +58,7 @@ else
                     <h1 class="ex-title">@ex.Exercise.Name</h1>
                     <div class="row gap8 wrap-row" style="margin-top:6px">
                         @if (Scheme(ex) is { Length: > 0 } scheme) { <span class="tag">@scheme</span> }
-                        @if (ex.Rule != RuleType.None) { <span class="tag up"><Icon Name="trend" Class="sm" />@Ui.RuleText(ex.Rule)</span> }
+                        @if (ex.Rule != RuleType.None) { <span class="tag up"><Icon Name="trend" Class="sm" />@Ui.RuleText(ex.Rule, ex.Exercise.Tracking)</span> }
                         @if (ex.Exercise.Unilateral) { <span class="tag">per side</span> }
                     </div>
                 </div>

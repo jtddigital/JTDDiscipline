@@ -49,6 +49,9 @@ namespace Discipline.Web.Data.Migrations
                     b.Property<decimal>("IncrementLb")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("MaxReps")
+                        .HasColumnType("INTEGER");
+
                     b.Property<int?>("MaxSeconds")
                         .HasColumnType("INTEGER");
 

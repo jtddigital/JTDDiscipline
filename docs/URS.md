@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.15 |
+| **Version** | 0.16 |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.4.0: 30 Verified, 62 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.5.0: 30 Verified, 64 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -29,6 +29,7 @@
 | **U5** | Feedback from the first real install: easier back button, weekday labels on day grids, and buttons that stopped responding (programs, filters, Quick workout, Copy to edit) |
 | **U10** | "A goals and forecast screen that ties into the program: a goal could be a normal program day (5 × 5 at 315), an e1RM, etc." |
 | **U11** | "A better way to go back": creating an exercise while editing a program returns to the program editor; History shows the forecast and goals |
+| **U12** | "Set a linear progression for just reps or time; set the starting weight for a program exercise" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -94,6 +95,8 @@
 | PROG-05 | Calculated weights **shall** round to loadable values using the configured bar, plates, dumbbell steps and machine steps. | M | D | With a 45 lb bar and 2.5 lb smallest plates, a raw 237.3 lb becomes 235 lb. | M4 | Verified |
 | PROG-06 | The session summary **shall** show each next target with the reason (e.g. "+5", "retry", "deload"). The user **shall** be able to override a target before saving. | M | D | Summary screen matches the mockup. An overridden value is used next time. | M4 | Implemented |
 | PROG-07 | The progression engine **shall** be pure C# with automated tests for success, miss, deload and rounding for every rule. | M | D | `Discipline.Core.Tests` passes in CI. | M4 | Verified |
+| PROG-08 | A lift **shall** be able to progress linearly by **reps** alone at the same weight, or by **time** alone, with an optional cap: weight × reps lifts offer Linear: add weight and Linear: add reps; bodyweight lifts add reps; holds and loaded holds add time (loaded holds can add weight instead). | M | U12 | 3 × 10 @ 25 lb on Linear: add reps (+1) becomes 3 × 11 @ 25 lb after a clean session and stops at a cap of 12; a miss repeats; 3 misses deload the reps. 3 × 30 s on Linear: add time (+5 s) becomes 35 s. | M12 | Implemented |
+| PROG-09 | The user **shall** set where each lift of any program starts or now stands (weight, training max, reps or time), built-in programs included, from the program page. In the builder, changing a lift's start also moves its current target when it has already been trained. | M | U12 | On a built-in 5 × 5, setting Back Squat to 135 lb makes the next squat 5 × 5 @ 135 lb, and progression continues from there. | M12 | Implemented |
 
 ## 6. Session logging
 
@@ -249,6 +252,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M9 | Week schedule | WD-07 · GEN-10 |
 | M10 | Goals and forecast | GOAL-01…07 |
 | M11 | Back navigation; forecast on History | GEN-11 · WD-08 · GOAL-08 |
+| M12 | Reps and time progression; set start weights | PROG-08, -09 |
 
 ## Change log
 
@@ -269,3 +273,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.13 | 2026-12-07 | U10: added §14 Goals and forecast (GOAL-01…07) and milestone M10. Goals are Sets × reps, estimated 1RM, reps or hold time on one exercise, tied to the active program; forecasts simulate the program's rules and schedule, plus the recent trend. |
 | 0.14 | 2026-12-07 | v1.3.0: GOAL-01…07 Implemented. Progress shows the best so far as a share of the target, with the part gained since the goal was set; the program forecast puts its columns (next, 4 weeks, 8 weeks, program end) in date order. |
 | 0.15 | 2026-12-08 | U11: added GEN-11 (back returns to where you came from), WD-08 (a custom exercise created from the builder is added to the workout being edited) and GOAL-08 (History shows the goals and the forecast); milestone M11. Implemented in v1.4.0. |
+| 0.16 | 2026-12-08 | U12: added PROG-08 (linear progression by reps alone at the same weight, or by time alone, with an optional cap) and PROG-09 (set a lift's start or current weight on any program, built-in included); milestone M12. Implemented in v1.5.0; a copy of a program starts each lift where it stands in the original. |

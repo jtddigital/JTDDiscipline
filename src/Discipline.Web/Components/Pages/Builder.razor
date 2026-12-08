@@ -119,7 +119,7 @@ else
                                     }
                                     else if (l.Rule is not RuleType.Wave && !(l.Rule == RuleType.Tiered && l.Tier < 3))
                                     {
-                                        <Stepper Label="Reps" Value="l.RepsMin" Min="1" Max="100" ValueChanged="v => SaveLift(l, x => { x.RepsMin = (int)v; x.RepsMax = (int)v; })" />
+                                        <Stepper Label="@(AddsReps(l) ? "Start reps" : "Reps")" Value="l.RepsMin" Min="1" Max="500" ValueChanged="v => SaveLift(l, x => { x.RepsMin = (int)v; x.RepsMax = (int)v; })" />
                                     }
                                     @if (l.Rule == RuleType.Wave)
                                     {
@@ -127,7 +127,7 @@ else
                                     }
                                     else if (t != TrackingType.Time)
                                     {
-                                        <Stepper Label="@(t == TrackingType.Reps ? "Added weight" : "Start weight")" Value="l.StartWeightLb" Step="@WeightStep(l)" Min="0" Unit="lb" ValueChanged="v => SaveLift(l, x => x.StartWeightLb = v)" />
+                                        <Stepper Label="@(t == TrackingType.Reps ? "Added weight" : l.Rule == RuleType.LinearReps ? "Weight" : "Start weight")" Value="l.StartWeightLb" Step="@WeightStep(l)" Min="0" Unit="lb" ValueChanged="v => SaveLift(l, x => x.StartWeightLb = v)" />
                                     }
                                     <Stepper Label="Rest" Value="l.RestSeconds" Step="15" Min="0" Max="600" Display="@Ui.Rest(l.RestSeconds)" ValueChanged="v => SaveLift(l, x => x.RestSeconds = (int)v)" />
                                 </div>
@@ -136,7 +136,7 @@ else
                                     <select class="sel" aria-label="Progression rule" @onchange="e => SetRule(l, e)">
                                         @foreach (var r in RulesFor(t))
                                         {
-                                            <option value="@r" selected="@(r == l.Rule)">@Ui.RuleText(r)</option>
+                                            <option value="@r" selected="@(r == l.Rule)">@Ui.RuleText(r, t)</option>
                                         }
                                     </select>
                                     @if (l.Rule == RuleType.Tiered)
@@ -158,9 +158,10 @@ else
                                             <Stepper Label="+ per session" Value="l.SecondsIncrement" Min="1" Max="120" Unit="s" ValueChanged="v => SaveLift(l, x => x.SecondsIncrement = (int)v)" />
                                             <Stepper Label="Stop at" Value="l.MaxSeconds ?? 0" Step="15" Min="0" Max="3600" Display="@(l.MaxSeconds is { } m ? Format.Seconds(m) : "no cap")" ValueChanged="v => SaveLift(l, x => x.MaxSeconds = v == 0 ? null : (int)v)" />
                                         }
-                                        else if (t == TrackingType.Reps && l.Rule == RuleType.Linear)
+                                        else if (AddsReps(l))
                                         {
                                             <Stepper Label="+ reps per session" Value="l.RepIncrement" Min="1" Max="10" ValueChanged="v => SaveLift(l, x => x.RepIncrement = (int)v)" />
+                                            <Stepper Label="Stop at" Value="l.MaxReps ?? 0" Min="0" Max="500" Display="@(l.MaxReps is { } mr ? $"{mr} reps" : "no cap")" ValueChanged="v => SaveLift(l, x => x.MaxReps = v == 0 ? null : (int)v)" />
                                         }
                                         else
                                         {
@@ -305,11 +306,15 @@ else
 
     private static IEnumerable<RuleType> RulesFor(TrackingType t) => t switch
     {
-        TrackingType.WeightReps => [RuleType.Linear, RuleType.DoubleProgression, RuleType.Wave, RuleType.Tiered, RuleType.None],
+        TrackingType.WeightReps => [RuleType.Linear, RuleType.LinearReps, RuleType.DoubleProgression, RuleType.Wave, RuleType.Tiered, RuleType.None],
         TrackingType.Reps => [RuleType.Linear, RuleType.DoubleProgression, RuleType.None],
         TrackingType.Time => [RuleType.Time, RuleType.None],
         _ => [RuleType.Time, RuleType.Linear, RuleType.None],
     };
+
+    /// <summary>Rules that add reps: bodyweight Linear and Linear: add reps [PROG-08].</summary>
+    private static bool AddsReps(DayExercise l) =>
+        (l.Exercise.Tracking == TrackingType.Reps && l.Rule == RuleType.Linear) || l.Rule == RuleType.LinearReps;
 
     private string Preview(DayExercise l)
     {
@@ -367,7 +372,8 @@ else
         {
             x.Rule = rule;
             if (rule == RuleType.DoubleProgression && x.RepsMax <= x.RepsMin) x.RepsMax = x.RepsMin + 4;
-            if (rule is RuleType.Linear or RuleType.Wave or RuleType.Tiered) x.RepsMax = x.RepsMin;
+            if (rule is RuleType.Linear or RuleType.LinearReps or RuleType.Wave or RuleType.Tiered) x.RepsMax = x.RepsMin;
+            if (rule is RuleType.LinearReps or RuleType.Linear && x.RepIncrement <= 0) x.RepIncrement = 1;
             if (rule == RuleType.Wave)
             {
                 x.TrainingMaxLb ??= x.StartWeightLb;

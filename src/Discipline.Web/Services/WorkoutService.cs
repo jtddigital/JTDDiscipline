@@ -517,6 +517,29 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         events.Raise(new(AppEventKind.SessionChanged, se.SessionId));
     }
 
+    /// <summary>
+    /// Sets where a program lift starts or now stands: weight (training max on the wave), reps, seconds.
+    /// Any program, built-in included; progression carries on from here [PROG-09].
+    /// </summary>
+    public async Task SetTargetAsync(int dayExerciseId, decimal? weight, int? reps, int? seconds)
+    {
+        await _progressGate.WaitAsync();
+        try
+        {
+            await using var db = await dbf.CreateDbContextAsync();
+            var lift = await db.DayExercises.Include(d => d.Exercise).Include(d => d.WorkoutDay).FirstAsync(d => d.Id == dayExerciseId);
+            var track = await TrackFor(db, lift.WorkoutDay.ProgramId, lift);
+            var s = track.ToState() with { ConsecutiveMisses = 0 };
+            if (weight is { } w) s = lift.Rule == RuleType.Wave ? s with { TrainingMaxLb = Math.Max(0, w) } : s with { WeightLb = Math.Max(0, w) };
+            if (reps is { } r) s = s with { Reps = Math.Clamp(r, 1, 500) };
+            if (seconds is { } sec) s = s with { Seconds = Math.Clamp(sec, 1, 36000) };
+            track.Apply(s);
+            await db.SaveChangesAsync();
+        }
+        finally { _progressGate.Release(); }
+        events.Raise(new(AppEventKind.ProgramsChanged));
+    }
+
     /// <summary>Deletes a finished session; rolls back its progression if nothing has changed it since.</summary>
     public async Task DeleteSessionAsync(int sessionId)
     {

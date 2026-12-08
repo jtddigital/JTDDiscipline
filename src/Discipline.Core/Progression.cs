@@ -15,6 +15,8 @@ public sealed record LiftPrescription
     public int RepIncrement { get; init; } = 1;
     public int SecondsIncrement { get; init; } = 5;
     public int? MaxSeconds { get; init; }
+    /// <summary>Reps-adding rules stop here [PROG-08]; null for no cap.</summary>
+    public int? MaxReps { get; init; }
     public int MissesBeforeDeload { get; init; } = 3;
     public int DeloadPercent { get; init; } = 10;
     /// <summary>Tiered rule only: 1, 2 or 3.</summary>
@@ -169,6 +171,9 @@ public static class ProgressionEngine
         var success = done.Count == working.Count && working.All(Hit);
         var usesWeight = p.Tracking is TrackingType.WeightReps or TrackingType.WeightTime
                          || (p.Tracking == TrackingType.Reps && p.Rule == RuleType.DoubleProgression);
+        // Reps go up instead of weight: bodyweight lifts on Linear, and Linear: add reps [PROG-08].
+        var addsReps = (p.Tracking == TrackingType.Reps && p.Rule == RuleType.Linear)
+                       || (p.Tracking == TrackingType.WeightReps && p.Rule == RuleType.LinearReps);
         var targetWeight = working.Select(x => x.TargetWeightLb ?? 0).DefaultIfEmpty(0).Min();
         var usedWeight = done.Select(x => x.ActualWeightLb ?? x.TargetWeightLb ?? 0).Min();
         var round = (decimal w) => p.Tracking == TrackingType.Reps && w <= 0 ? 0 : loading.Round(w, p.Equipment);
@@ -209,9 +214,16 @@ public static class ProgressionEngine
                 return new(s with { WeightLb = usesWeight ? usedWeight : s.WeightLb, Reps = s.Reps + 1, ConsecutiveMisses = 0 },
                     Outcome.RepUp, "+1 rep");
             }
-            if (p.Tracking == TrackingType.Reps)
-                return new(s with { Reps = s.Reps + p.RepIncrement, ConsecutiveMisses = 0 }, Outcome.RepUp,
-                    $"+{p.RepIncrement} rep{(p.RepIncrement == 1 ? "" : "s")}");
+            if (addsReps)
+            {
+                // Same weight next time (what was actually used if it was lighter), more reps.
+                var keep = usesWeight ? round(usedWeight) : s.WeightLb;
+                if (p.MaxReps is { } cap && s.Reps >= cap)
+                    return new(s with { WeightLb = keep, ConsecutiveMisses = 0 }, Outcome.AtCap, $"At {cap} reps cap. Add weight when you're ready");
+                var reps = p.MaxReps is { } c ? Math.Min(c, s.Reps + p.RepIncrement) : s.Reps + p.RepIncrement;
+                return new(s with { WeightLb = keep, Reps = reps, ConsecutiveMisses = 0 }, Outcome.RepUp,
+                    $"+{reps - s.Reps} rep{(reps - s.Reps == 1 ? "" : "s")}");
+            }
             var nw = round(usedWeight + p.IncrementLb);
             return new(s with { WeightLb = nw, ConsecutiveMisses = 0 }, Outcome.Increase, $"+{Format.Lb(nw - usedWeight)} lb");
         }
@@ -227,7 +239,7 @@ public static class ProgressionEngine
             if (time)
                 return new(s with { Seconds = Math.Max(5, (int)Math.Round(s.Seconds * f)), ConsecutiveMisses = 0 },
                     Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
-            if (!usesWeight)
+            if (!usesWeight || addsReps)
                 return new(s with { Reps = Math.Max(1, (int)Math.Round(s.Reps * f)), ConsecutiveMisses = 0 },
                     Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
             var dw = round(Math.Max(usedWeight, targetWeight) * f);

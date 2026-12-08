@@ -263,4 +263,48 @@ public class ProgressionTests
         var r = ProgressionEngine.Evaluate(p, s, Done(SetPlanner.Plan(p, s), (x, _) => (110, x.Reps, null, true)));
         Assert.Equal((Outcome.None, 110m), (r.Outcome, r.Next.WeightLb));
     }
+
+    // ───────── PROG-08: Linear by reps alone, at the same weight ─────────
+
+    private static readonly LiftPrescription CurlReps = new()
+    {
+        Tracking = TrackingType.WeightReps, Equipment = Equipment.Dumbbell, Rule = RuleType.LinearReps,
+        Sets = 3, RepsMin = 10, RepsMax = 10, RepIncrement = 1, MaxReps = 12, IncrementLb = 5,
+    };
+
+    [Fact]
+    public void Linear_reps_adds_reps_at_the_same_weight_up_to_the_cap()
+    {
+        var s = LiftState.Initial(CurlReps, 25);
+        Assert.All(SetPlanner.Plan(CurlReps, s), x => Assert.Equal((25m, 10), (x.WeightLb!.Value, x.Reps!.Value)));
+        var r1 = ProgressionEngine.Evaluate(CurlReps, s, Done(SetPlanner.Plan(CurlReps, s)));
+        Assert.Equal((Outcome.RepUp, 25m, 11), (r1.Outcome, r1.Next.WeightLb, r1.Next.Reps));
+        var r2 = ProgressionEngine.Evaluate(CurlReps, r1.Next, Done(SetPlanner.Plan(CurlReps, r1.Next)));
+        Assert.Equal((25m, 12), (r2.Next.WeightLb, r2.Next.Reps));
+        var r3 = ProgressionEngine.Evaluate(CurlReps, r2.Next, Done(SetPlanner.Plan(CurlReps, r2.Next)));
+        Assert.Equal((Outcome.AtCap, 25m, 12), (r3.Outcome, r3.Next.WeightLb, r3.Next.Reps));
+    }
+
+    [Fact]
+    public void Linear_reps_miss_repeats_and_three_misses_deload_the_reps()
+    {
+        var p = CurlReps with { MaxReps = null };
+        var s = LiftState.Initial(p, 25) with { Reps = 20 };
+        LiftState Miss(LiftState st) => ProgressionEngine.Evaluate(p, st,
+            Done(SetPlanner.Plan(p, st), (x, i) => (x.WeightLb, i == 2 ? x.Reps - 3 : x.Reps, null, true))).Next;
+        var m1 = Miss(s);
+        Assert.Equal((25m, 20, 1), (m1.WeightLb, m1.Reps, m1.ConsecutiveMisses));
+        var m3 = Miss(Miss(m1));
+        Assert.Equal((25m, 18, 0), (m3.WeightLb, m3.Reps, m3.ConsecutiveMisses)); // 20 × 0.9
+    }
+
+    [Fact]
+    public void Bodyweight_linear_reps_and_holds_respect_their_caps()
+    {
+        var pullups = new LiftPrescription { Tracking = TrackingType.Reps, Equipment = Equipment.Bodyweight, Rule = RuleType.Linear, Sets = 3, RepsMin = 8, RepsMax = 8, RepIncrement = 2, MaxReps = 9 };
+        var s = LiftState.Initial(pullups, 0);
+        var r = ProgressionEngine.Evaluate(pullups, s, Done(SetPlanner.Plan(pullups, s)));
+        Assert.Equal(9, r.Next.Reps);
+        Assert.Equal(Outcome.AtCap, ProgressionEngine.Evaluate(pullups, r.Next, Done(SetPlanner.Plan(pullups, r.Next))).Outcome);
+    }
 }

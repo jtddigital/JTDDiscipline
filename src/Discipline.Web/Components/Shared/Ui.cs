@@ -86,11 +86,14 @@ public static class Ui
         _ => "",
     };
 
-    public static string RuleText(RuleType r) => r switch
+    /// <summary>Rule names say what goes up [PROG-08].</summary>
+    public static string RuleText(RuleType r, TrackingType t) => r switch
     {
-        RuleType.Linear => "Linear",
+        RuleType.Linear when t == TrackingType.Reps => "Linear: add reps",
+        RuleType.Linear => "Linear: add weight",
+        RuleType.LinearReps => "Linear: add reps",
         RuleType.DoubleProgression => "Double progression",
-        RuleType.Time => "Time",
+        RuleType.Time => "Linear: add time",
         RuleType.Wave => "5·3·1 wave",
         RuleType.Tiered => "Tiered",
         _ => "None",
@@ -120,7 +123,8 @@ public static class Ui
     /// <summary>What a prescription means in plain words, for the builder and program pages.</summary>
     public static string RuleSummary(DayExercise l) => l.Rule switch
     {
-        RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep{(l.RepIncrement == 1 ? "" : "s")} when every set is hit",
+        RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep{(l.RepIncrement == 1 ? "" : "s")} when every set is hit{RepCap(l)}",
+        RuleType.LinearReps => $"+{l.RepIncrement} rep{(l.RepIncrement == 1 ? "" : "s")} at the same weight when every set is hit{RepCap(l)}",
         RuleType.Linear => $"Add +{Format.Lb(l.IncrementLb)} lb when all {l.Sets} × {l.RepsMin} are completed",
         RuleType.DoubleProgression when l.Exercise.Tracking == TrackingType.Reps => $"Add reps up to {l.RepsMax}, then add weight",
         RuleType.DoubleProgression => $"Add reps up to {l.RepsMax}, then +{Format.Lb(l.IncrementLb)} lb and back to {l.RepsMin}",
@@ -135,9 +139,12 @@ public static class Ui
         _ => "Stays the same; change it when you want",
     };
 
+    private static string RepCap(DayExercise l) => l.MaxReps is { } cap ? $", up to {cap}" : "";
+
     public static string RuleTag(DayExercise l) => l.Rule switch
     {
         RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep",
+        RuleType.LinearReps => $"+{l.RepIncrement} rep",
         RuleType.Linear => $"Linear +{Format.Lb(l.IncrementLb)}",
         RuleType.DoubleProgression => "Double",
         RuleType.Time => $"+{l.SecondsIncrement} s / session",
