@@ -28,6 +28,8 @@ public static class Icons
         ["clock"] = "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>",
         ["grip"] = "<g fill=\"currentColor\" stroke=\"none\"><circle cx=\"9\" cy=\"6\" r=\"1.4\"/><circle cx=\"15\" cy=\"6\" r=\"1.4\"/><circle cx=\"9\" cy=\"12\" r=\"1.4\"/><circle cx=\"15\" cy=\"12\" r=\"1.4\"/><circle cx=\"9\" cy=\"18\" r=\"1.4\"/><circle cx=\"15\" cy=\"18\" r=\"1.4\"/></g>",
         ["run"] = "<circle cx=\"15\" cy=\"4.5\" r=\"1.8\"/><path d=\"M7.5 10 11 7.5l3.5 1.5 1.5 3 3 1M11 7.5l-1.8 5 3.6 2.5-1.3 5.5M9.2 12.5 7.5 16H4\"/>",
+        ["food"] = "<path d=\"M7 3v8M4.5 3v5.5a2.5 2.5 0 0 0 5 0V3M7 11v10\"/><path d=\"M17 21V3c-2.2 1.2-3.5 3.8-3.5 7.5V13H17\"/>",
+        ["flame"] = "<path d=\"M12 21c3.9 0 6.5-2.6 6.5-6.2 0-3.4-2.3-5.6-3.6-7.6-.4 1.9-1.4 3-2.4 3.4.2-2.9-1-5.6-3.3-7.6-.3 3.4-3.7 6.1-3.7 10.6C5.5 18.4 8.1 21 12 21Z\"/>",
         ["scale"] = "<rect x=\"3.5\" y=\"3.5\" width=\"17\" height=\"17\" rx=\"4\"/><path d=\"M8.2 10a4.8 4.8 0 0 1 7.6 0\"/><path d=\"m12 10.5 1.6-2.3\"/>",
         ["calendar"] = "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"3\"/><path d=\"M3.5 10h17M8 3v4M16 3v4\"/>",
         ["more"] = "<g fill=\"currentColor\" stroke=\"none\"><circle cx=\"5.5\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"18.5\" cy=\"12\" r=\"1.6\"/></g>",

@@ -24,7 +24,7 @@ A workout planner and tracker written in C# that runs as a **Home Assistant app*
 | **Lives in Home Assistant** | It installs, updates, backs up and authenticates the same way as every other HA app. Nothing runs on the laptop. |
 | **Fast to build** | One .NET solution and one container image. |
 
-**Not in v1:** multiple users, light theme, kg, cloud sync, nutrition, wearables.
+**Not in v1:** multiple users, light theme, kg, cloud sync, a food database, wearables. (Food is logged by hand since 1.8.0, URS §16.)
 
 ---
 

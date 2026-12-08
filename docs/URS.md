@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.18 |
+| **Version** | 0.19 |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.7.0: 30 Verified, 74 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.8.0: 30 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -32,6 +32,7 @@
 | **U12** | "Set a linear progression for just reps or time; set the starting weight for a program exercise" |
 | **U13** | "Track run mileage and time and estimate calories burned, with the calorie parameters in Settings; runs in a program like any other exercise; track body weight by hand or from a configurable HA sensor; trends over weeks, months and years; configurable time periods on Today, including a start date, hidden in a menu" |
 | **U14** | "Add Body & trends to the phone tab bar; allow scheduling a program over 2 weeks" |
+| **U15** | "Pull in historical weights from an HA sensor; make the calorie calculation more configurable, with a simple '100 calories per mile' way; a calories-eaten interface with its own section for macros; quick add on Today; Today's totals show calories burned and eaten" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -185,7 +186,7 @@ These come from the official docs (`developers.home-assistant/docs/apps/*`) and 
 | kg units | U2: lb only |
 | Light theme | U2: dark only |
 | Cloud sync / accounts | HA backups and remote access cover this |
-| Nutrition, body measurements beyond body weight, wearables (except an HA weight sensor, BW-02) | Not requested |
+| Body measurements beyond body weight, wearables (except an HA weight sensor, BW-02), a food database or barcode scanning (food is logged by hand, NUT-01) | Not requested |
 | Locally built (on-device) images | The HA docs discourage them for distribution |
 
 
@@ -226,12 +227,29 @@ Added in 0.17 (U13). Distances are in miles, matching GEN-07's US units; body we
 | CAR-01 | The app **shall** track runs and walks by **distance (mi) and time**, and show the pace. The library **shall** include Run, Treadmill Run, Walk, Treadmill Walk and Hike under a Cardio group, and a custom exercise can be tracked the same way. | M | U13 | Logging 3.1 mi in 27:00 saves both values and shows 8:43 /mi. | M13 | Implemented |
 | CAR-02 | A run **shall** go in a program like any other exercise: sets (one run, or intervals), a **distance or time target**, and a progression rule: **add distance** or **add time** each session, with an optional cap, or manual. Where a run stands can be set like any lift (PROG-09). | M | U13 | Run 2 mi, +0.25 mi a session, cap 3 mi: after a 2 mi run the next target is 2.25 mi, and it stops at 3 mi. | M13 | Implemented |
 | CAR-03 | The app **shall** estimate the calories of each run or walk with the ACSM walking and running equations (from speed, grade and body weight; 5 kcal per litre of oxygen), and show them on the set, the session summary, the session detail and Today. | M | U13 | 180 lb, 3 mi in 30:00 on the flat, gross: about 437 kcal. | M13 | Implemented |
-| CAR-04 | Settings › Cardio **shall** hold the calorie parameters: the body weight used (the latest logged body weight, or a fixed weight), **gross** or **net** (above resting) calories, the treadmill incline %, the outdoor grade %, and an adjustment % to match a watch. | M | U13 | Each value survives a restart; switching to net gives about 394 kcal for the CAR-03 run, and +10 % gives about 481 kcal gross. | M13 | Implemented |
+| CAR-04 | Settings › Calories (formerly Cardio) **shall** hold the calorie parameters: the body weight used (the latest logged body weight, or a fixed weight), **gross** or **net** (above resting) calories, the treadmill incline %, the outdoor grade %, and an adjustment % to match a watch. | M | U13 | Each value survives a restart; switching to net gives about 394 kcal for the CAR-03 run, and +10 % gives about 481 kcal gross. | M13 | Implemented |
 | BW-01 | The user **shall** log body weight by hand (lb, with a date), and delete an entry. | M | U13 | An entry of 182.4 lb today is listed and survives a restart; deleting it removes it. | M13 | Implemented |
 | BW-02 | Body weight **may** come from a Home Assistant sensor, chosen in Settings › Body weight from the sensors that report a weight (or typed as an entity id). Readings in kg **shall** be converted to lb. The app **shall** read the sensor every 15 minutes and on demand, import the recorder's history when the sensor is chosen, and skip readings already stored. Manual logging **shall** keep working with or without a sensor, and with the HA API down the app **shall** work as before. | M | U13 | With `sensor.scale_weight` at 82.5 kg, "Sync now" stores 181.9 lb once; a second sync adds nothing. With the API down, Settings shows the error and logging still works. | M13 | Implemented |
 | TRD-01 | The app **shall** show trends over a chosen period: 1 week, 4 weeks, 3 months, 6 months, 1 year or all time. Body weight: the chart with a 7-day average, the change, the rate per week, low and high. Training: workouts, volume, distance, time and calories, by week (or by month for 6 months and longer). | M | U13 | On the Body weight page each period redraws the chart and the numbers; a 4-week weight loss of 4 lb shows −4 lb, −1 lb/wk. | M13 | Implemented |
 | TOD-01 | Today's stats **shall** cover a configurable period: this week, the last 7 days, 4 weeks, 3 months, 6 months, 1 year, all time, or since a chosen start date. The choice **shall** sit behind a menu button so the screen stays clean, and **shall** persist. | M | U13 | Choosing "Since" Nov 1 shows the workouts, volume, miles and calories since Nov 1, and the choice is kept after a reload. | M13 | Implemented |
 | TRD-02 | Body & trends **shall** be reachable from the sidebar and the phone tab bar. | M | U14 | The phone tab bar shows a Body entry that opens Body & trends, and all its entries fit a 360 px wide screen. | M14 | Implemented |
+| BW-03 | Settings › Body weight **shall** import a sensor's past readings on demand, back to a chosen date: every recorded state change, and for days the recorder no longer holds, the daily mean from Home Assistant's long-term statistics (skipping days where the value did not change, as the scale was not used). Readings already stored or deleted in the app **shall** be skipped. | M | U15 | With history for 3 days and statistics for 30 days, "Import" adds one reading per weigh-in day, says how many it added, and a second import adds none. | M15 | Implemented |
+| CAR-05 | Calories **shall** be calculated by a method chosen in Settings › Calories: **ACSM equations** (CAR-03) or **per mile**, a fixed number of kcal per mile run (default 100) and per mile walked (default 80). The ACSM method's constants **shall** be settable: the walking and running speed limits (3.7 and 5 mph), kcal per litre of oxygen (5), and a grade for hikes. | M | U15 | Per mile: a 3 mi run is 300 kcal and a 2 mi walk 160 kcal. ACSM with a 4.5 mph running limit treats a 4.6 mph walk as a run. | M15 | Implemented |
+| CAR-06 | Strength sessions **shall** count toward calories burned at a settable MET (default 5; 0 leaves them out), over the session's time less any run time. | M | U15 | 180 lb, a 60-minute strength session at MET 5: about 408 kcal gross. | M15 | Implemented |
+
+---
+
+## 16. Food and calories
+
+Added in 0.19 (U15). Food is logged by hand; there is no food database.
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| NUT-01 | A **Food** screen **shall** log what was eaten: a name (optional), kcal, and protein, carbs and fat in grams (optional). With kcal left blank it **shall** be worked out from the macros (4/4/9 kcal per g). Entries are listed by day and can be edited and deleted. | M | U15 | Adding "Chicken bowl" with 40 g protein, 50 g carbs, 15 g fat and no kcal stores 495 kcal; it is listed under today and can be changed or deleted. | M15 | Implemented |
+| NUT-02 | The Food screen **shall** show each day's totals against optional daily targets for kcal, protein, carbs and fat, with a 7-day view of kcal eaten. | M | U15 | With a 2,400 kcal target and 1,800 kcal logged, the day shows 600 kcal left. | M15 | Implemented |
+| NUT-03 | Today **shall** have a quick add for food: kcal with an optional name in one step, and one tap to repeat a recent food. It **shall** show today's kcal eaten (against the target) and burned, and link to the Food screen for macros. | M | U15 | Typing 350 and Add logs 350 kcal for today without leaving Today; tapping a recent "Protein shake" logs it again. | M15 | Implemented |
+| NUT-04 | Today's totals for the chosen period (TOD-01) **shall** show calories burned (runs, walks and strength, CAR-03…06) and calories eaten. | M | U15 | With a 400 kcal run, a 300 kcal strength session and 2,000 kcal eaten in the period, the totals show 700 burned and 2,000 eaten. | M15 | Implemented |
+| NUT-05 | The Food screen **shall** be reachable from the sidebar and from Today. | M | U15 | The sidebar has a Food entry; Today's food card links to it. | M15 | Implemented |
 
 ---
 
@@ -274,6 +292,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M12 | Reps and time progression; set start weights | PROG-08, -09 |
 | M13 | Cardio, body weight, trends, Today period | CAR-01…04 · BW-01, -02 · TRD-01 · TOD-01 |
 | M14 | Two-week schedules; Body in the tab bar | WD-09 · TRD-02 |
+| M15 | Food and calories; sensor history import | NUT-01…05 · CAR-05, -06 · BW-03 |
 
 ## Change log
 
@@ -297,3 +316,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.16 | 2026-12-08 | U12: added PROG-08 (linear progression by reps alone at the same weight, or by time alone, with an optional cap) and PROG-09 (set a lift's start or current weight on any program, built-in included); milestone M12. Implemented in v1.5.0; a copy of a program starts each lift where it stands in the original. |
 | 0.17 | 2026-12-08 | U13: added §15, cardio (CAR-01…04: distance and time, runs in programs, calorie estimate and its Settings parameters), body weight (BW-01 manual log, BW-02 from an HA sensor), trends over periods (TRD-01) and Today's period menu (TOD-01); milestone M13. Implemented in v1.6.0; a reading deleted in the app stays deleted when the sensor syncs again, and Body & trends is in the sidebar. |
 | 0.18 | 2026-12-08 | U14: added WD-09 (a 1- or 2-week schedule cycle in Rotation and Fixed days, with the current week settable) and TRD-02 (Body & trends in the phone tab bar); milestone M14. Implemented in v1.7.0: going to 2 weeks copies Week 1 into Week 2 and makes the current week Week 1; Days a week on a program is its busier week. |
+| 0.19 | 2026-12-08 | U15: added §16 Food and calories (NUT-01…05: food log with macros and targets, quick add and calories burned/eaten on Today), CAR-05 (calorie method: ACSM with settable constants, or per mile), CAR-06 (strength sessions by MET) and BW-03 (import a sensor's history, with long-term statistics); nutrition moved out of §12. Milestone M15. Implemented in v1.8.0. A weigh-in day's value comes from the held day after it where there is one, as that day's mean mixes the old and new readings; Settings › Cardio is now Settings › Calories. |

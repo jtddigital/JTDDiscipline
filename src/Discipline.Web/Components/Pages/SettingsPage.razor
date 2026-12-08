@@ -223,12 +223,28 @@
                 break;
 
             case "cardio":
-                @* Calorie parameters for runs and walks [CAR-04] *@
+                @* Calories burned [CAR-04, CAR-05, CAR-06] *@
+                var perMile = Settings.CardioMethod == CalorieMethod.PerMile;
                 <section class="card col gap16">
                     <div>
-                        <div style="font-weight:650;font-size:17px">Calories for runs and walks</div>
-                        <div class="muted" style="margin-top:4px;font-size:13px">Estimated with the ACSM walking and running equations from your pace, the grade and your body weight. Changes apply to every run, past ones included.</div>
+                        <div style="font-weight:650;font-size:17px">Calories burned</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">How runs, walks and strength sessions turn into calories. Changes apply to every session, past ones included.</div>
                     </div>
+                    <div class="field">
+                        <span>Runs and walks</span>
+                        <div class="seg" role="radiogroup" aria-label="Calorie method">
+                            <button role="radio" aria-checked="@(perMile ? "false" : "true")" class="@(perMile ? "" : "on")" @onclick="@(() => Settings.SetAsync(SettingsService.Keys.CardioMethod, "acsm"))">ACSM equations</button>
+                            <button role="radio" aria-checked="@(perMile ? "true" : "false")" class="@(perMile ? "on" : "")" @onclick="@(() => Settings.SetAsync(SettingsService.Keys.CardioMethod, "perMile"))">Per mile</button>
+                        </div>
+                        <span class="muted small">@(perMile ? "A fixed number of calories for each mile, whatever the pace." : "From your pace, the grade and your body weight, with the ACSM walking and running equations.")</span>
+                    </div>
+                    @if (perMile)
+                    {
+                        <div class="steps">
+                            <Stepper Label="Per mile run" Value="Settings.CardioRunPerMile" Step="5" Min="20" Max="400" Unit="kcal" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioRunPerMile, v)" />
+                            <Stepper Label="Per mile walked or hiked" Value="Settings.CardioWalkPerMile" Step="5" Min="20" Max="400" Unit="kcal" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioWalkPerMile, v)" />
+                        </div>
+                    }
                     <div class="field">
                         <span>Body weight used</span>
                         <div class="seg" role="group" aria-label="Body weight used">
@@ -237,16 +253,34 @@
                         </div>
                         <span class="muted small">@(Settings.CardioUsesLog
                             ? _latest is { } lb ? $"Using {Format.Lb(lb)} lb, your latest body weight." : "No body weight logged yet, so the fixed weight below is used."
-                            : "Always uses the weight below.")</span>
+                            : "Always uses the weight below.")@(perMile ? " Used for strength sessions." : "")</span>
                     </div>
                     <div class="steps">
                         <Stepper Label="@(Settings.CardioUsesLog ? "Fixed weight (fallback)" : "Fixed weight")" Value="Settings.CardioBodyLb" Step="1" Min="50" Max="600" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioBodyLb, v)" />
-                        <Stepper Label="Treadmill incline" Value="Settings.CardioTreadmillGrade" Step="0.5m" Min="0" Max="15" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioTreadmillGrade, v)" />
-                        <Stepper Label="Outdoor grade" Value="Settings.CardioOutdoorGrade" Step="0.5m" Min="0" Max="15" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioOutdoorGrade, v)" />
-                        <Stepper Label="Adjustment" Value="Settings.CardioAdjust" Step="5" Min="-50" Max="50" Display="@((Settings.CardioAdjust > 0 ? "+" : "") + Format.Lb(Settings.CardioAdjust))" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioAdjust, v)" />
+                        @if (!perMile)
+                        {
+                            <Stepper Label="Treadmill incline" Value="Settings.CardioTreadmillGrade" Step="0.5m" Min="0" Max="15" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioTreadmillGrade, v)" />
+                            <Stepper Label="Outdoor grade" Value="Settings.CardioOutdoorGrade" Step="0.5m" Min="0" Max="15" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioOutdoorGrade, v)" />
+                            <Stepper Label="Hike grade" Value="Settings.CardioHikeGrade" Step="0.5m" Min="0" Max="25" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioHikeGrade, v)" />
+                            <Stepper Label="Adjustment" Value="Settings.CardioAdjust" Step="5" Min="-50" Max="50" Display="@((Settings.CardioAdjust > 0 ? "+" : "") + Format.Lb(Settings.CardioAdjust))" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioAdjust, v)" />
+                        }
+                        <Stepper Label="Strength sessions" Value="Settings.StrengthMet" Step="0.5m" Min="0" Max="12" Display="@(Settings.StrengthMet > 0 ? Format.Lb(Settings.StrengthMet) : "off")" Unit="@(Settings.StrengthMet > 0 ? "MET" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.StrengthMet, v)" />
                     </div>
+                    <div class="muted small" style="margin-top:-6px">Strength sessions count their time, less any runs, at this MET: 3.5 is light, 5 moderate, 6 hard. Set it to 0 to leave them out.</div>
                     <Opt Title="Net calories" Detail="Leave out what you'd burn at rest anyway. Off counts everything (gross), as most watches do." Value="Settings.CardioNet" Changed="v => Settings.SetAsync(SettingsService.Keys.CardioNet, v)" />
-                    <div class="muted small" data-test="cardio-example">Example: a 3 mi run in 30:00 on the flat ≈ <b class="t2">@Cardio.Calories(Gait.Run, 3, 1800, Settings.CardioOutdoorGrade, _cal) kcal</b>; a 2 mi walk in 40:00 ≈ <b class="t2">@Cardio.Calories(Gait.Walk, 2, 2400, Settings.CardioOutdoorGrade, _cal) kcal</b>.</div>
+                    @if (!perMile)
+                    {
+                        <details class="adv">
+                            <summary>Equation constants</summary>
+                            <div class="muted small" style="margin:8px 0 12px">The ACSM defaults. Speeds between the two limits use the exercise: a walk or hike is a walk, anything else a run.</div>
+                            <div class="steps">
+                                <Stepper Label="Always a walk up to" Value="Settings.CardioWalkMaxMph" Step="0.1m" Min="2" Max="6" Display="@Settings.CardioWalkMaxMph.ToString("0.0", CultureInfo.InvariantCulture)" Unit="mph" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioWalkMaxMph, v)" />
+                                <Stepper Label="Always a run above" Value="Settings.CardioRunMinMph" Step="0.1m" Min="3" Max="8" Display="@Settings.CardioRunMinMph.ToString("0.0", CultureInfo.InvariantCulture)" Unit="mph" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioRunMinMph, v)" />
+                                <Stepper Label="Energy per litre O₂" Value="Settings.CardioKcalPerLitre" Step="0.1m" Min="4.5m" Max="5.5m" Display="@Settings.CardioKcalPerLitre.ToString("0.0", CultureInfo.InvariantCulture)" Unit="kcal" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioKcalPerLitre, v)" />
+                            </div>
+                        </details>
+                    }
+                    <div class="muted small" data-test="cardio-example">Example: a 3 mi run in 30:00 on the flat ≈ <b class="t2">@Cardio.Calories(Gait.Run, 3, 1800, Settings.CardioOutdoorGrade, _cal) kcal</b>; a 2 mi walk in 40:00 ≈ <b class="t2">@Cardio.Calories(Gait.Walk, 2, 2400, Settings.CardioOutdoorGrade, _cal) kcal</b>; an hour of lifting ≈ <b class="t2">@Cardio.StrengthCalories(3600, _cal) kcal</b>.</div>
                 </section>
                 break;
 
@@ -301,6 +335,17 @@
                                 <button class="btn sm" @onclick="SyncAsync" disabled="@_syncing"><Icon Name="repeat" Class="sm" />Sync now</button>
                             </div>
                             @if (Sensor.LastSyncUtc is { } st) { <div class="muted small">Last read @History.ToLocal(st).ToString("h:mm:ss tt", CultureInfo.GetCultureInfo("en-US"))</div> }
+                            @* Past readings [BW-03] *@
+                            <div class="sep"></div>
+                            <div>
+                                <div style="font-weight:600">Import past readings</div>
+                                <div class="muted small" style="margin-top:4px">Brings in what Home Assistant kept: every recorded reading, and for older days the daily average from its long-term statistics. Readings you have already, or deleted, are skipped.</div>
+                            </div>
+                            <div class="row gap10 wrap-row">
+                                <label class="field" style="min-width:0"><span>Since</span><div class="input"><input type="date" aria-label="Import since" @bind="_importFrom" max="@History.Today.ToString("yyyy-MM-dd")" /></div></label>
+                                <button class="btn" style="align-self:flex-end" @onclick="ImportAsync" disabled="@_syncing"><Icon Name="download" Class="sm" />Import</button>
+                            </div>
+                            @if (_importResult is { } ir) { <div class="small" data-test="import-status">@ir</div> }
                         }
                     }
                 </section>
@@ -351,7 +396,7 @@
         ("appearance", "sparkle", "Appearance"),
         ("equipment", "dumbbell", "Equipment"),
         ("rest", "timer", "Rest timer"),
-        ("cardio", "run", "Cardio"),
+        ("cardio", "run", "Calories"),
         ("body", "scale", "Body weight"),
         ("ha", "home", "Home Assistant"),
         ("data", "note", "Data & export"),
@@ -400,6 +445,7 @@
         (_sessions, _prs) = (snap.Sessions.Count, snap.Records.Count);
         await LoadBodyAsync();
         if (Section == "body") _sensors = await Sensor.CandidatesAsync();
+        _importFrom ??= History.Today.AddYears(-1);
     }
 
     private async Task LoadBodyAsync()
@@ -419,6 +465,17 @@
         if (id == Settings.BodySensor) return;
         await Settings.SetAsync(SettingsService.Keys.BodySensor, id);
         if (id is not null) await SyncAsync();
+    }
+
+    private DateOnly? _importFrom;
+    private string? _importResult;
+
+    private async Task ImportAsync()
+    {
+        _syncing = true;
+        _importResult = "Importing…";
+        try { _importResult = await Sensor.ImportHistoryAsync(_importFrom ?? History.Today.AddYears(-1)); }
+        finally { _syncing = false; }
     }
 
     private async Task SyncAsync()

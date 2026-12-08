@@ -15,6 +15,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<AppSetting> Settings => Set<AppSetting>();
     public DbSet<Goal> Goals => Set<Goal>();
     public DbSet<BodyWeight> BodyWeights => Set<BodyWeight>();
+    public DbSet<FoodEntry> Foods => Set<FoodEntry>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -59,6 +60,11 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         });
         b.Entity<SessionSet>(e => e.Property(x => x.Kind).HasConversion<string>().HasMaxLength(10));
         b.Entity<AppSetting>(e => e.HasKey(x => x.Key));
+        b.Entity<FoodEntry>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.HasIndex(x => x.AtUtc);
+        });
         b.Entity<BodyWeight>(e =>
         {
             e.Property(x => x.Source).HasMaxLength(10);

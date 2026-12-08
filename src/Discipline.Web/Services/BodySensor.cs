@@ -13,7 +13,7 @@ public sealed record WeightSensorOption(string EntityId, string Name, string Sta
 /// and the recorder's history when the sensor is first chosen. Failures are shown in Settings and never affect the app.
 /// </summary>
 public sealed class BodySensor(IHttpClientFactory http, SettingsService settings, BodyService body, AppEvents events,
-    IConfiguration config, ILogger<BodySensor> log) : BackgroundService
+    IHaStatistics statistics, HistoryService history, IConfiguration config, ILogger<BodySensor> log) : BackgroundService
 {
     private static readonly TimeSpan Every = TimeSpan.FromMinutes(15);
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -67,16 +67,8 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
             if (Reading(root, unit) is { } now) readings.Add(now);
             else if (WeightTrends.ToLb(1, unit) is null) throw new InvalidOperationException($"{entity} reports \"{unit}\", not a weight");
 
-            if (_imported != entity)
-            {
-                // The recorder keeps 10 days by default; ask for a year in case it keeps more.
-                var start = DateTime.UtcNow.AddDays(-365).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
-                using var hist = await GetJsonAsync(client,
-                    $"core/api/history/period/{start}?filter_entity_id={Uri.EscapeDataString(entity)}&minimal_response", ct);
-                foreach (var series in hist.RootElement.EnumerateArray())
-                foreach (var row in series.EnumerateArray())
-                    if (Reading(row, unit) is { } r) readings.Add(r);
-            }
+            // The recorder keeps 10 days by default; ask for a year in case it keeps more.
+            if (_imported != entity) readings.AddRange(await RecordedAsync(client, entity, unit, DateTime.UtcNow.AddDays(-365), ct));
 
             var added = await body.ImportAsync(readings);
             _imported = entity;
@@ -95,6 +87,87 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
             Status = "Error: " + ex.Message;
             log.LogWarning(ex, "Reading body weight from {Entity} failed", entity);
             return 0;
+        }
+        finally { _gate.Release(); }
+    }
+
+    /// <summary>The sensor's recorded state changes since <paramref name="fromUtc"/>, as (time, lb).</summary>
+    private static async Task<List<(DateTime, decimal)>> RecordedAsync(HttpClient client, string entity, string unit, DateTime fromUtc, CancellationToken ct)
+    {
+        var start = fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        using var hist = await GetJsonAsync(client,
+            $"core/api/history/period/{start}?filter_entity_id={Uri.EscapeDataString(entity)}&minimal_response&no_attributes", ct);
+        var list = new List<(DateTime, decimal)>();
+        foreach (var series in hist.RootElement.EnumerateArray())
+        foreach (var row in series.EnumerateArray())
+            if (Reading(row, unit) is { } r) list.Add(r);
+        return list;
+    }
+
+    /// <summary>
+    /// Imports the sensor's past readings since <paramref name="from"/> [BW-03]: every recorded state change, then for
+    /// days without one the daily mean from the long-term statistics, skipping days whose value held (the scale wasn't
+    /// used) and days that already have a reading, deleted ones included. Returns a line for Settings.
+    /// </summary>
+    public async Task<string> ImportHistoryAsync(DateOnly from, CancellationToken ct = default)
+    {
+        if (settings.BodySensor is not { } entity) return "Choose a sensor first";
+        if (!Available) return "Not running under Home Assistant";
+        await _gate.WaitAsync(ct);
+        try
+        {
+            var client = Client();
+            using var doc = await GetJsonAsync(client, $"core/api/states/{entity}", ct);
+            var unit = Unit(doc.RootElement);
+            if (WeightTrends.ToLb(1, unit) is null) throw new InvalidOperationException($"{entity} reports \"{unit}\", not a weight");
+            var fromUtc = TimeZoneInfo.ConvertTimeToUtc(from.ToDateTime(TimeOnly.MinValue), history.Zone);
+            var recorded = await RecordedAsync(client, entity, unit, fromUtc, ct);
+            var added = await body.ImportAsync(recorded);
+
+            var daily = 0;
+            string? statsNote = null;
+            try
+            {
+                var stats = await statistics.DailyAsync(entity, fromUtc, ct);
+                var taken = await body.DaysWithReadingsAsync(from);
+                var picked = new List<(DateTime, decimal)>();
+                var rows = stats.OrderBy(x => x.StartUtc).ToList();
+                // A day whose value stayed flat within the day before's range is the old reading held, not a weigh-in.
+                static bool Held(DailyStat day, DailyStat before) => day.Min == day.Max && before.Min <= day.Mean && day.Mean <= before.Max;
+                for (var i = 0; i < rows.Count; i++)
+                {
+                    var st = rows[i];
+                    if (i > 0 && Held(st, rows[i - 1])) continue;
+                    var day = DateOnly.FromDateTime(history.ToLocal(st.StartUtc));
+                    // The weigh-in day's mean mixes the old and new value; the held day after it has the new one.
+                    var value = i + 1 < rows.Count && Held(rows[i + 1], st) ? rows[i + 1].Mean : st.Mean;
+                    if (day < from || taken.Contains(day) || WeightTrends.ToLb(value, unit) is not { } lb) continue;
+                    picked.Add((TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(12, 0)), history.Zone), lb));
+                }
+                daily = await body.ImportAsync(picked);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                log.LogWarning(ex, "Reading long-term statistics for {Entity} failed", entity);
+                statsNote = "long-term statistics unavailable: " + ex.Message;
+            }
+
+            _imported = entity;
+            var total = added + daily;
+            var line = total == 0 ? "Nothing new to import"
+                : $"Imported {total} reading{(total == 1 ? "" : "s")}" + (daily > 0 ? $" ({daily} from daily averages)" : "");
+            Status = statsNote is null ? line : $"{line}; {statsNote}";
+            LastOk = true;
+            LastSyncUtc = DateTime.UtcNow;
+            return Status;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+        {
+            LastOk = false;
+            LastSyncUtc = DateTime.UtcNow;
+            Status = "Error: " + ex.Message;
+            log.LogWarning(ex, "Importing body weight history from {Entity} failed", entity);
+            return Status;
         }
         finally { _gate.Release(); }
     }

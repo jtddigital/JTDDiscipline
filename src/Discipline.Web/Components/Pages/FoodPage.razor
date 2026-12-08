@@ -1,0 +1,269 @@
+@page "/food"
+@inherits LiveComponent
+@inject FoodService Food
+@inject BodyService Body
+@inject HistoryService History
+@inject SettingsService Settings
+@inject NavigationManager Nav
+@using System.Globalization
+
+<PageTitle>Food · Discipline</PageTitle>
+
+@* What was eaten, with macros and targets [NUT-01, NUT-02] *@
+<div class="head">
+    <div>
+        <h1>Food</h1>
+        <div class="sub">What you ate, with protein, carbs and fat.</div>
+    </div>
+    <div class="row gap8 day-nav" role="group" aria-label="Day">
+        <a class="btn icon ghost" href="@DayHref(_day.AddDays(-1))" aria-label="Previous day"><Icon Name="left" /></a>
+        <b class="day-nav-d" data-test="food-day">@DayText(_day)</b>
+        @if (_day < History.Today)
+        {
+            <a class="btn icon ghost" href="@DayHref(_day.AddDays(1))" aria-label="Next day"><Icon Name="right" /></a>
+        }
+        else
+        {
+            <span class="btn icon ghost" aria-hidden="true" style="visibility:hidden"><Icon Name="right" /></span>
+        }
+    </div>
+</div>
+
+@if (_loaded)
+{
+    var t = _totals;
+    var target = Settings.FoodKcalTarget;
+    <div class="grid-body">
+        <div class="col gap20">
+            <section class="card">
+                <div class="row between start gap12 wrap-row">
+                    <div>
+                        <div class="label">Eaten</div>
+                        <div class="bw-now"><b class="num" data-test="food-kcal">@t.Kcal.ToString("N0")</b><small>@(target > 0 ? $"/ {target:N0} kcal" : "kcal")</small></div>
+                        @if (target > 0)
+                        {
+                            var left = target - t.Kcal;
+                            <div class="muted small" data-test="food-left">@(left >= 0 ? $"{left:N0} kcal left" : $"{-left:N0} kcal over")</div>
+                        }
+                    </div>
+                    <div class="bw-stats">
+                        <div><div class="label">Burned</div><div class="v num">@_burned.ToString("N0") <small>kcal</small></div></div>
+                        <div><div class="label">Balance</div><div class="v num">@Signed(t.Kcal - _burned) <small>kcal</small></div></div>
+                    </div>
+                </div>
+                @if (target > 0)
+                {
+                    <div class="meter" style="margin-top:14px" role="img" aria-label="@t.Kcal of @target kcal"><i style="width:@Pct(t.Kcal, target)%" class="@(t.Kcal > target ? "over" : "")"></i></div>
+                }
+                <div class="macros">
+                    @Macro("Protein", t.ProteinG, Settings.FoodProteinTarget, "var(--accent)")
+                    @Macro("Carbs", t.CarbsG, Settings.FoodCarbsTarget, "var(--cyan, #5ad1e6)")
+                    @Macro("Fat", t.FatG, Settings.FoodFatTarget, "var(--amber)")
+                </div>
+                <div class="muted small" style="margin-top:10px">Burned counts today's runs, walks and lifting (Settings › Calories), not your resting burn.</div>
+            </section>
+
+            <section class="card" id="add">
+                <div class="row between"><div class="label">@(_editId is null ? "Add food" : "Edit")</div>
+                    @if (_editId is not null) { <button class="link-muted" @onclick="Cancel">Cancel</button> }
+                </div>
+                <form class="food-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                    <label class="field ff-name"><span>Name</span><div class="input"><input placeholder="e.g. Chicken bowl" maxlength="80" aria-label="Food name" @bind="_in.Name" /></div></label>
+                    <label class="field"><span>Calories</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="@(MacroKcal is { } mk ? mk.ToString() : "kcal")" aria-label="Calories" @bind="_in.Kcal" @bind:event="oninput" /><span>kcal</span></div></label>
+                    <label class="field"><span>Protein</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Protein in grams" @bind="_in.Protein" @bind:event="oninput" /><span>g</span></div></label>
+                    <label class="field"><span>Carbs</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Carbs in grams" @bind="_in.Carbs" @bind:event="oninput" /><span>g</span></div></label>
+                    <label class="field"><span>Fat</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Fat in grams" @bind="_in.Fat" @bind:event="oninput" /><span>g</span></div></label>
+                    <button class="btn primary ff-go" type="submit"><Icon Name="@(_editId is null ? "plus" : "check")" />@(_editId is null ? "Add" : "Save")</button>
+                </form>
+                <div class="muted small" style="margin-top:8px">
+                    @if (_in.Kcal is null && MacroKcal is { } k) { <span data-test="macro-kcal">From the macros: <b class="t2">@k kcal</b> (4 per g of protein and carbs, 9 per g of fat).</span> }
+                    else { <span>Leave calories blank to work them out from the macros.</span> }
+                </div>
+                @if (_error is { } err) { <div class="small" style="color:var(--amber);margin-top:6px">@err</div> }
+                @if (_recent.Count > 0 && _editId is null)
+                {
+                    <div class="chips" style="margin-top:12px" aria-label="Recent foods">
+                        @foreach (var r in _recent)
+                        {
+                            <button class="chip" @onclick="() => RepeatAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="card">
+                <div class="row between"><div class="label">@DayText(_day)</div><span class="muted small">@_items.Count @(_items.Count == 1 ? "entry" : "entries")</span></div>
+                @if (_items.Count == 0)
+                {
+                    <div class="muted" style="padding:12px 0">Nothing logged.</div>
+                }
+                <div style="margin-top:6px">
+                    @foreach (var f in _items.AsEnumerable().Reverse())
+                    {
+                        <div class="list-row food-row @(_editId == f.Id ? "on" : "")">
+                            <button class="grow food-edit" style="min-width:0" @onclick="() => Edit(f)" aria-label="Edit @(f.Name.Length > 0 ? f.Name : "entry") at @Time(f)">
+                                <div style="font-weight:600" class="ellipsis">@(f.Name.Length > 0 ? f.Name : "Food")</div>
+                                <div class="muted small">@Time(f)@MacroText(f)</div>
+                            </button>
+                            <b class="num">@f.Kcal.ToString("N0")<small class="muted"> kcal</small></b>
+                            <button class="btn icon ghost" aria-label="Delete @(f.Name.Length > 0 ? f.Name : "entry") at @Time(f)" @onclick="() => DeleteAsync(f)"><Icon Name="trash" Class="sm" /></button>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <div class="col gap20">
+            <section class="card">
+                <div class="row between"><div class="label">Last 7 days</div><span class="muted small">avg @Avg.ToString("N0") kcal</span></div>
+                @{ var max = Math.Max(_week.Select(d => d.Kcal).DefaultIfEmpty(0).Max(), target); }
+                <div class="tbars" role="img" aria-label="kcal eaten each day of the last 7 days">
+                    @foreach (var d in _week)
+                    {
+                        <a class="tb" href="@DayHref(d.Date)" title="@DayText(d.Date): @d.Kcal.ToString("N0") kcal">
+                            <span class="tv">@(d.Kcal > 0 ? d.Kcal >= 1000 ? $"{d.Kcal / 1000m:0.#}k" : d.Kcal.ToString() : "")</span>
+                            <div class="tbw @(target > 0 ? "tgt" : "")" style="@(target > 0 && max > 0 ? $"--tgt:{Math.Round(target * 100m / max)}%" : "")">
+                                <i class="@(d.Date == _day ? "" : "dim")" style="height:@(max == 0 ? 0 : Math.Max(d.Kcal > 0 ? 3 : 0, (int)Math.Round(d.Kcal * 100m / max)))%"></i>
+                            </div>
+                            <span class="tl">@d.Date.ToString("ddd", En)[..2]</span>
+                        </a>
+                    }
+                </div>
+                @if (target > 0) { <div class="muted small" style="margin-top:8px">The line is your target.</div> }
+            </section>
+
+            <section class="card col gap12">
+                <div>
+                    <div class="label">Daily targets</div>
+                    <div class="muted small" style="margin-top:4px">Optional. 0 means no target.</div>
+                </div>
+                <div class="steps">
+                    <Stepper Label="Calories a day" Value="Settings.FoodKcalTarget" Step="50" Min="0" Max="10000" Display="@(Settings.FoodKcalTarget > 0 ? Settings.FoodKcalTarget.ToString("N0") : "none")" Unit="@(Settings.FoodKcalTarget > 0 ? "kcal" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodKcalTarget, v)" />
+                    <Stepper Label="Protein a day" Value="Settings.FoodProteinTarget" Step="5" Min="0" Max="600" Display="@(Settings.FoodProteinTarget > 0 ? null : "none")" Unit="@(Settings.FoodProteinTarget > 0 ? "g" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodProteinTarget, v)" />
+                    <Stepper Label="Carbs a day" Value="Settings.FoodCarbsTarget" Step="5" Min="0" Max="1000" Display="@(Settings.FoodCarbsTarget > 0 ? null : "none")" Unit="@(Settings.FoodCarbsTarget > 0 ? "g" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodCarbsTarget, v)" />
+                    <Stepper Label="Fat a day" Value="Settings.FoodFatTarget" Step="5" Min="0" Max="400" Display="@(Settings.FoodFatTarget > 0 ? null : "none")" Unit="@(Settings.FoodFatTarget > 0 ? "g" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodFatTarget, v)" />
+                </div>
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "d")] public string? D { get; set; }
+
+    private static readonly CultureInfo En = CultureInfo.GetCultureInfo("en-US");
+
+    private sealed class Form
+    {
+        public string? Name { get; set; }
+        public int? Kcal { get; set; }
+        public decimal? Protein { get; set; }
+        public decimal? Carbs { get; set; }
+        public decimal? Fat { get; set; }
+    }
+
+    private bool _loaded;
+    private DateOnly _day;
+    private IReadOnlyList<FoodItem> _items = [];
+    private IReadOnlyList<FoodItem> _recent = [];
+    private IReadOnlyList<FoodDay> _week = [];
+    private FoodDay _totals = new(default, 0, 0, 0, 0, 0);
+    private int _burned;
+    private Form _in = new();
+    private int? _editId;
+    private string? _error;
+
+    private int? MacroKcal => Nutrition.KcalFromMacros(_in.Protein, _in.Carbs, _in.Fat);
+    private int Avg => _week.Count(d => d.Entries > 0) is var n && n > 0 ? _week.Sum(d => d.Kcal) / n : 0;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        var today = History.Today;
+        _day = DateOnly.TryParseExact(D, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d <= today ? d : today;
+        Cancel();
+        await LoadAsync();
+    }
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.FoodChanged or AppEventKind.WorkoutFinished or AppEventKind.SessionChanged
+            or AppEventKind.SettingsChanged or AppEventKind.BodyWeightChanged)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _items = await Food.DayAsync(_day);
+        _week = await Food.DaysAsync(_day.AddDays(-6), _day);
+        _totals = _week[^1];
+        _recent = await Food.RecentAsync(8);
+        var snap = await History.GetAsync();
+        _burned = snap.Stats(new Period("day", _day, _day), await Body.CaloriesAsync()).Calories;
+        _loaded = true;
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        var input = new FoodInput(_in.Name, _in.Kcal, _in.Protein, _in.Carbs, _in.Fat, _day);
+        try
+        {
+            if (_editId is { } id) await Food.UpdateAsync(id, input);
+            else await Food.AddAsync(input);
+        }
+        catch (ArgumentException ex) { _error = ex.Message; return; }
+        Cancel();
+        await LoadAsync();
+    }
+
+    private async Task RepeatAsync(FoodItem f)
+    {
+        await Food.AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG, _day));
+        await LoadAsync();
+    }
+
+    private void Edit(FoodItem f)
+    {
+        _editId = f.Id;
+        _error = null;
+        _in = new() { Name = f.Name, Kcal = f.Kcal, Protein = f.ProteinG, Carbs = f.CarbsG, Fat = f.FatG };
+    }
+
+    private void Cancel()
+    {
+        _editId = null;
+        _error = null;
+        _in = new();
+    }
+
+    private async Task DeleteAsync(FoodItem f)
+    {
+        await Food.DeleteAsync(f.Id);
+        if (_editId == f.Id) Cancel();
+        await LoadAsync();
+    }
+
+    private string DayHref(DateOnly d) => d == History.Today ? "food" : $"food?d={d:yyyy-MM-dd}";
+
+    private string DayText(DateOnly d) =>
+        d == History.Today ? "Today" : d == History.Today.AddDays(-1) ? "Yesterday" : d.ToString(d.Year == History.Today.Year ? "ddd, MMM d" : "MMM d, yyyy", En);
+
+    private static string Time(FoodItem f) => f.Local.ToString("h:mm tt", En);
+
+    private static string MacroText(FoodItem f) => !f.HasMacros ? ""
+        : $" · P {Format.Lb(f.ProteinG ?? 0)} · C {Format.Lb(f.CarbsG ?? 0)} · F {Format.Lb(f.FatG ?? 0)}";
+
+    private static string Signed(int v) => v > 0 ? $"+{v:N0}" : v < 0 ? $"−{-v:N0}" : "0";
+
+    private static int Pct(decimal v, decimal of) => of <= 0 ? 0 : (int)Math.Clamp(Math.Round(v * 100 / of), 0, 100);
+
+    private RenderFragment Macro(string name, decimal grams, int target, string color) => __builder =>
+    {
+        <div class="macro">
+            <div class="label">@name</div>
+            <div class="num macro-v"><b>@Format.Lb(Math.Round(grams))</b><small>@(target > 0 ? $" / {target} g" : " g")</small></div>
+            @if (target > 0) { <div class="meter thin"><i style="width:@Pct(grams, target)%;background:@color"></i></div> }
+            else { <div class="macro-dot" style="background:@color"></div> }
+        </div>
+    };
+}

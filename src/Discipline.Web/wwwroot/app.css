@@ -295,6 +295,10 @@ a.list-row:hover .row-title { color: var(--accent); }
 .plan7.fixed .sel { width: 100%; justify-content: center; text-align: center; text-overflow: ellipsis; padding: 0 6px; }
 .plan7.fixed .pday.rest .sel { color: var(--muted); font-weight: 500; }
 .cycle-row { margin-top: 14px; }
+.sep { height: 1px; background: var(--line); }
+details.adv { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+details.adv summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+details.adv[open] summary { margin-bottom: 2px; }
 .seg.sm button { padding: 5px 10px; min-height: 28px; font-size: 12.5px; }
 .week-head { margin-top: 16px; font-size: 13.5px; min-height: 24px; }
 .week-head + .plan7 { margin-top: 8px; }
@@ -693,6 +697,33 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .bw-log .btn { height: 44px; }
 @media (max-width: 560px) { .bw-log { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bw-log .btn { grid-column: 1 / -1; } }
 .bw-row { gap: 10px; }
+/* Food [NUT-01..03] */
+.day-nav { align-items: center; }
+.day-nav-d { min-width: 110px; text-align: center; font-size: 15px; }
+.meter { height: 10px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.meter.thin { height: 6px; margin-top: 6px; }
+.meter i { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.meter i.over { background: var(--amber); }
+.macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 16px; }
+.macro-v { margin-top: 4px; white-space: nowrap; }
+.macro-v b { font-size: 17px; }
+.macro-v small { color: var(--muted); font-size: 12.5px; }
+.macro-dot { height: 3px; margin-top: 8px; border-radius: 99px; opacity: .5; width: 28px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips .chip { display: inline-flex; align-items: center; gap: 6px; }
+.food-form { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin-top: 12px; }
+.food-form .btn { height: 44px; }
+@media (max-width: 900px) { .food-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } .food-form .ff-name { grid-column: 1 / -1; } .food-form .ff-go { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .food-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.food-row .food-edit { text-align: left; }
+.food-row.on { background: var(--accent-soft); margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 10px; }
+.food-row small { font-size: 12px; }
+.tbw.tgt { position: relative; }
+.tbw.tgt::after { content: ""; position: absolute; left: -2px; right: -2px; bottom: var(--tgt); border-top: 1.5px dashed var(--text-2); opacity: .6; }
+.tb i.dim { opacity: .45; }
+a.tb { color: inherit; text-decoration: none; }
+.quick-food { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto; gap: 8px; margin-top: 12px; }
+.quick-food .btn { height: 44px; }
 .tbars { display: flex; align-items: stretch; gap: 4px; height: 170px; margin-top: 16px; }
 .tb { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
 .tbw { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; }

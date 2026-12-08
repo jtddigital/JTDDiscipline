@@ -16,6 +16,8 @@
 
 **Runs and walks:** add Run, Walk, Hike or a treadmill version to a workout. Log distance and time; you'll see your pace and estimated calories. In the builder, a run can add distance or time each session.
 
+**Food:** log what you eat on the Food screen, with protein, carbs and fat, and set daily targets. On Today, the Food today card adds calories in one step and repeats recent foods with one tap. Today's totals show calories burned and eaten for the period.
+
 **Body & trends:** log your body weight, or let a Home Assistant scale fill it in. See your weight and training over a week, months or years. On Today, the ⋯ button on the stats card picks the period the totals cover, including a start date.
 
 On a phone, use the Home Assistant Companion app. The screen stays awake during a workout.
@@ -26,8 +28,8 @@ Everything is set in the app's own **Settings** page, not on this app's Configur
 
 - **Appearance:** accent color, glow, chart colors, big numbers, haptics.
 - **Equipment:** how many of each plate you own, your bars, dumbbells, kettlebells and other gear. Target weights round to what you can actually load. The **Plate calculator** shows what to put on each side, and the **My equipment** filter on Exercises hides what you can't do.
-- **Cardio:** how calories are estimated. Choose the body weight to use (your latest logged weight, or a fixed one), gross or net calories, treadmill incline, outdoor grade, and an adjustment % to match your watch.
-- **Body weight:** choose a Home Assistant sensor that reports your weight, such as a smart scale (kg or lb). It's read every 15 minutes, or now with **Sync now**, and its recorded history is imported when you first choose it. Without a sensor, log your weight on Body & trends.
+- **Calories:** how calories burned are counted. Runs and walks use the ACSM equations (from pace, grade and body weight, with adjustable constants) or a fixed number per mile. Strength sessions count at a MET you set. Also: which body weight to use, gross or net calories, and an adjustment % to match your watch.
+- **Body weight:** choose a Home Assistant sensor that reports your weight, such as a smart scale (kg or lb). It's read every 15 minutes, or now with **Sync now**, and its recorded history is imported when you first choose it. Without a sensor, log your weight on Body & trends. **Import past readings** brings in older weights from Home Assistant's history and long-term statistics, back to a date you choose.
 - **Rest timer:** auto-start and a haptic alert when rest is over.
 - **Home Assistant:** turn sensors and events on or off.
 - **Data & export:** export every set as CSV, or download the database.

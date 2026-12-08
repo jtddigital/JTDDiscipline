@@ -88,6 +88,15 @@ public sealed class BodyService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         return added;
     }
 
+    /// <summary>Local days that have a reading since <paramref name="from"/>, deleted sensor readings included [BW-03].</summary>
+    public async Task<HashSet<DateOnly>> DaysWithReadingsAsync(DateOnly from)
+    {
+        var utc = TimeZoneInfo.ConvertTimeToUtc(from.AddDays(-1).ToDateTime(TimeOnly.MinValue), history.Zone);
+        await using var db = await dbf.CreateDbContextAsync();
+        var times = await db.BodyWeights.AsNoTracking().Where(b => b.AtUtc >= utc).Select(b => b.AtUtc).ToListAsync();
+        return times.Select(t => DateOnly.FromDateTime(history.ToLocal(t))).ToHashSet();
+    }
+
     /// <summary>The calorie parameters, with the body weight resolved [CAR-04].</summary>
     public async Task<CalorieSettings> CaloriesAsync()
     {
@@ -99,6 +108,14 @@ public sealed class BodyService(IDbContextFactory<AppDb> dbf, AppEvents events, 
             TreadmillGradePct = settings.CardioTreadmillGrade,
             OutdoorGradePct = settings.CardioOutdoorGrade,
             AdjustPct = settings.CardioAdjust,
+            Method = settings.CardioMethod,
+            RunKcalPerMile = settings.CardioRunPerMile,
+            WalkKcalPerMile = settings.CardioWalkPerMile,
+            WalkMaxMph = settings.CardioWalkMaxMph,
+            RunMinMph = settings.CardioRunMinMph,
+            KcalPerLitre = settings.CardioKcalPerLitre,
+            HikeGradePct = settings.CardioHikeGrade,
+            StrengthMet = settings.StrengthMet,
         };
     }
 

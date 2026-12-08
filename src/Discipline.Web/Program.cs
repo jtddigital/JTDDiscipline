@@ -30,6 +30,7 @@ builder.Services.AddSingleton<HistoryService>();
 builder.Services.AddSingleton<ProgramService>();
 builder.Services.AddSingleton<GoalService>();
 builder.Services.AddSingleton<BodyService>();
+builder.Services.AddSingleton<FoodService>();
 builder.Services.AddSingleton<ExportService>();
 builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
 {
@@ -38,6 +39,7 @@ builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
 });
 builder.Services.AddSingleton<HaBridge>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HaBridge>());
+builder.Services.AddSingleton<IHaStatistics, HaStatistics>();
 builder.Services.AddSingleton<BodySensor>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<BodySensor>());
 

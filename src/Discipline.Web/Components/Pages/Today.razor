@@ -7,6 +7,7 @@
 @inject GoalService Goals
 @inject NavigationManager Nav
 @inject BodyService Body
+@inject FoodService Food
 
 <PageTitle>Today · Discipline</PageTitle>
 
@@ -212,9 +213,15 @@
                     <div class="stats3" style="margin-top:14px">
                         <div class="stat"><div class="label">Distance</div><div class="v" style="margin-top:6px">@Format.Miles(Math.Round(_stats.Miles, 1))<small>mi</small></div></div>
                         <div class="stat"><div class="label">Run time</div><div class="v" style="margin-top:6px">@Ui.Hours(TimeSpan.FromSeconds(_stats.RunSeconds))<small>h</small></div></div>
-                        <div class="stat"><div class="label">Calories</div><div class="v" style="margin-top:6px">@_stats.Calories.ToString("N0")<small>kcal</small></div></div>
+                        <div class="stat"><div class="label">Pace</div><div class="v" style="margin-top:6px">@(Cardio.Pace(_stats.Miles, _stats.RunSeconds) is { } pace ? pace.Replace(" /mi", "") : "–")<small>/mi</small></div></div>
                     </div>
                 }
+                @* Calories burned and eaten over the period [NUT-04] *@
+                <div class="stats3" style="margin-top:14px">
+                    <div class="stat"><div class="label">Burned</div><div class="v" style="margin-top:6px" data-test="period-burned">@_stats.Calories.ToString("N0")<small>kcal</small></div></div>
+                    <div class="stat"><div class="label">Eaten</div><div class="v" style="margin-top:6px" data-test="period-eaten">@_eaten.Kcal.ToString("N0")<small>kcal</small></div></div>
+                    <div class="stat"><div class="label">Eaten / day</div><div class="v" style="margin-top:6px">@(_eaten.Days > 0 ? (_eaten.Kcal / _eaten.Days).ToString("N0") : "–")<small>kcal</small></div></div>
+                </div>
                 <a class="list-row bw-today" href="body" style="margin-top:12px">
                     <div class="ico-tile"><Icon Name="scale" /></div>
                     <div class="grow" style="min-width:0">
@@ -224,6 +231,35 @@
                     @if (_bwLatest is { } lb) { <div class="ex-target">@Format.Lb(lb) lb</div> }
                     <Icon Name="right" Class="sm muted" />
                 </a>
+            </section>
+
+            @* Food today, with a quick add [NUT-03] *@
+            <section class="card food-today">
+                <div class="row between"><div class="label">Food today</div><a class="link-muted" href="food">Food &amp; macros<Icon Name="right" Class="sm" /></a></div>
+                @{ var target = Settings.FoodKcalTarget; }
+                <div class="row between baseline gap12 wrap-row" style="margin-top:8px">
+                    <div class="bw-now" style="margin-top:0"><b class="num" data-test="today-eaten">@_foodToday.Kcal.ToString("N0")</b><small>@(target > 0 ? $"/ {target:N0} kcal eaten" : "kcal eaten")</small></div>
+                    <div class="muted small row gap6"><Icon Name="flame" Class="sm" /><span data-test="today-burned">@_burnedToday.ToString("N0") kcal burned</span></div>
+                </div>
+                @if (target > 0)
+                {
+                    <div class="meter" style="margin-top:10px"><i class="@(_foodToday.Kcal > target ? "over" : "")" style="width:@(Math.Clamp(_foodToday.Kcal * 100 / target, 0, 100))%"></i></div>
+                }
+                <form class="quick-food" @onsubmit="QuickFoodAsync" @onsubmit:preventDefault>
+                    <div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="kcal" aria-label="Calories to add" @bind="_quickKcal" @bind:event="oninput" /></div>
+                    <div class="input"><input placeholder="What?" maxlength="80" aria-label="Food name" @bind="_quickName" /></div>
+                    <button class="btn primary" type="submit" disabled="@(_quickKcal is not > 0)"><Icon Name="plus" />Add</button>
+                </form>
+                @if (_quickError is { } qe) { <div class="small" style="color:var(--amber);margin-top:6px">@qe</div> }
+                @if (_recentFood.Count > 0)
+                {
+                    <div class="chips" style="margin-top:10px" aria-label="Recent foods">
+                        @foreach (var r in _recentFood)
+                        {
+                            <button class="chip" @onclick="() => RepeatFoodAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
+                        }
+                    </div>
+                }
             </section>
 
             @if (_goals.Count > 0)
@@ -281,11 +317,19 @@
     private List<GoalView> _goals = [];
     /// <summary>Today's stats period [TOD-01].</summary>
     private Period _period = Periods.Of("week", DateOnly.MinValue.AddYears(1));
-    private PeriodStats _stats = new(default, 0, 0, 0, 0, 0, 0, 0);
+    private PeriodStats _stats = new(default, 0, 0, 0, 0, 0, 0, 0, 0);
     private WeightTrend? _bw;
     private decimal? _bwLatest;
     private bool _menu;
     private DateOnly? _sinceDraft;
+    /// <summary>Food [NUT-03, NUT-04].</summary>
+    private (int Kcal, int Days) _eaten;
+    private FoodDay _foodToday = new(default, 0, 0, 0, 0, 0);
+    private int _burnedToday;
+    private IReadOnlyList<FoodItem> _recentFood = [];
+    private int? _quickKcal;
+    private string? _quickName;
+    private string? _quickError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -316,10 +360,31 @@
         if (_lifts.All(l => l.Id != _chartLift)) _chartLift = _lifts.FirstOrDefault().Id;
         _goals = (await Goals.ListAsync()).Where(g => !g.Reached).Take(3).ToList();
         _period = Periods.Of(Settings.TodayPeriod, _today, Settings.TodaySince);
-        _stats = _snap.Stats(_period, await Body.CaloriesAsync());
+        var cal = await Body.CaloriesAsync();
+        _stats = _snap.Stats(_period, cal);
+        _eaten = await Food.TotalAsync(_period);
+        _foodToday = (await Food.DaysAsync(_today, _today))[0];
+        _burnedToday = _snap.Stats(new Period("day", _today, _today), cal).Calories;
+        _recentFood = await Food.RecentAsync(4);
         (_bw, _) = await Body.TrendAsync(_period);
         _bwLatest = await Body.LatestAsync();
         _loaded = true;
+    }
+
+    /// <summary>Logs kcal for today in one step [NUT-03].</summary>
+    private async Task QuickFoodAsync()
+    {
+        _quickError = null;
+        try { await Food.AddAsync(new(_quickName, _quickKcal)); }
+        catch (ArgumentException ex) { _quickError = ex.Message; return; }
+        (_quickKcal, _quickName) = (null, null);
+        await LoadAsync();
+    }
+
+    private async Task RepeatFoodAsync(FoodItem f)
+    {
+        await Food.AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG));
+        await LoadAsync();
     }
 
     /// <summary>"Back Squat" → "Squat", "Bulgarian Split Squat" → "Split Squat" for the chart selector.</summary>

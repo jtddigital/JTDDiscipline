@@ -207,6 +207,39 @@ namespace Discipline.Web.Data.Migrations
                     b.ToTable("Exercises");
                 });
 
+            modelBuilder.Entity("Discipline.Web.Data.FoodEntry", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("CarbsG")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("FatG")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kcal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ProteinG")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtUtc");
+
+                    b.ToTable("Foods");
+                });
+
             modelBuilder.Entity("Discipline.Web.Data.Goal", b =>
                 {
                     b.Property<int>("Id")

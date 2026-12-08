@@ -3,6 +3,15 @@ namespace Discipline.Core;
 /// <summary>Which ACSM equation a run or walk uses [CAR-03].</summary>
 public enum Gait { Walk, Run }
 
+/// <summary>How calories for runs and walks are worked out [CAR-05].</summary>
+public enum CalorieMethod
+{
+    /// <summary>ACSM walking and running equations from speed, grade and body weight.</summary>
+    Acsm,
+    /// <summary>A fixed number of kcal per mile.</summary>
+    PerMile,
+}
+
 /// <summary>The calorie parameters from Settings › Cardio [CAR-04].</summary>
 public sealed record CalorieSettings
 {
@@ -14,8 +23,23 @@ public sealed record CalorieSettings
     public decimal TreadmillGradePct { get; init; }
     /// <summary>Average grade used for outdoor runs and walks, in percent.</summary>
     public decimal OutdoorGradePct { get; init; }
-    /// <summary>Scales the result, e.g. +10 to match a watch.</summary>
+    /// <summary>Scales the ACSM result, e.g. +10 to match a watch.</summary>
     public decimal AdjustPct { get; init; }
+    public CalorieMethod Method { get; init; } = CalorieMethod.Acsm;
+    /// <summary>Per mile method: kcal per mile run [CAR-05].</summary>
+    public decimal RunKcalPerMile { get; init; } = 100;
+    /// <summary>Per mile method: kcal per mile walked or hiked [CAR-05].</summary>
+    public decimal WalkKcalPerMile { get; init; } = 80;
+    /// <summary>ACSM: at or below this speed it is always a walk [CAR-05].</summary>
+    public decimal WalkMaxMph { get; init; } = 3.7m;
+    /// <summary>ACSM: above this speed it is always a run; in between the exercise decides [CAR-05].</summary>
+    public decimal RunMinMph { get; init; } = 5m;
+    /// <summary>ACSM: energy per litre of oxygen [CAR-05].</summary>
+    public decimal KcalPerLitre { get; init; } = 5m;
+    /// <summary>ACSM: average grade used for hikes, in percent [CAR-05].</summary>
+    public decimal HikeGradePct { get; init; }
+    /// <summary>MET for strength sessions; 0 leaves them out [CAR-06].</summary>
+    public decimal StrengthMet { get; init; } = 5m;
 
     public static CalorieSettings Default { get; } = new();
 }
@@ -25,8 +49,6 @@ public static class Cardio
 {
     private const decimal MetersPerMile = 1609.344m;
     private const decimal KgPerLb = 0.45359237m;
-    /// <summary>Energy per litre of oxygen (ACSM).</summary>
-    private const decimal KcalPerLitre = 5m;
     private const decimal RestingVo2 = 3.5m;
 
     /// <summary>Walks and hikes use the walking equation; anything else is a run.</summary>
@@ -38,9 +60,12 @@ public static class Cardio
     public static bool IsTreadmill(string exerciseName) =>
         exerciseName.Contains("treadmill", StringComparison.OrdinalIgnoreCase);
 
+    public static bool IsHike(string exerciseName) =>
+        exerciseName.Contains("hike", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The grade from Settings for this exercise, in percent.</summary>
     public static decimal GradeFor(string exerciseName, CalorieSettings c) =>
-        IsTreadmill(exerciseName) ? c.TreadmillGradePct : c.OutdoorGradePct;
+        IsTreadmill(exerciseName) ? c.TreadmillGradePct : IsHike(exerciseName) ? c.HikeGradePct : c.OutdoorGradePct;
 
     public static decimal? Mph(decimal miles, int seconds) =>
         miles > 0 && seconds > 0 ? miles / seconds * 3600m : null;
@@ -55,26 +80,51 @@ public static class Cardio
 
     /// <summary>
     /// Oxygen cost in ml/kg/min by the ACSM equations: walking 0.1·S + 1.8·S·G + 3.5, running 0.2·S + 0.9·S·G + 3.5,
-    /// with S in m/min and G the grade as a fraction. Below 3.7 mph is always walking and above 5 mph always running;
-    /// in between the gait decides.
+    /// with S in m/min and G the grade as a fraction. Up to <paramref name="walkMax"/> mph (3.7) is always walking and
+    /// above <paramref name="runMin"/> mph (5) always running; in between the gait decides.
     /// </summary>
-    public static decimal Vo2(decimal mph, decimal gradePct, Gait gait)
+    public static decimal Vo2(decimal mph, decimal gradePct, Gait gait, decimal walkMax = 3.7m, decimal runMin = 5m)
     {
         var s = mph * MetersPerMile / 60m;
         var g = Math.Max(0, gradePct) / 100m;
-        var run = mph > 5m || (mph >= 3.7m && gait == Gait.Run);
+        var run = mph > runMin || (mph > walkMax && gait == Gait.Run);
         return run ? 0.2m * s + 0.9m * s * g + RestingVo2 : 0.1m * s + 1.8m * s * g + RestingVo2;
     }
 
-    /// <summary>Estimated kcal for a run or walk; 0 without both a distance and a time [CAR-03].</summary>
+    /// <summary>
+    /// Estimated kcal for a run or walk [CAR-03, CAR-05]. Per mile needs only the distance; ACSM needs a distance and
+    /// a time, and is 0 without them.
+    /// </summary>
     public static int Calories(Gait gait, decimal miles, int seconds, decimal gradePct, CalorieSettings c)
     {
+        if (c.Method == CalorieMethod.PerMile)
+            return Round(Math.Max(0, miles) * (gait == Gait.Walk ? c.WalkKcalPerMile : c.RunKcalPerMile));
         if (Mph(miles, seconds) is not { } mph || c.BodyLb <= 0) return 0;
-        var vo2 = Vo2(mph, gradePct, gait) - (c.Net ? RestingVo2 : 0);
-        var kcal = vo2 * c.BodyLb * KgPerLb / 1000m * KcalPerLitre * (seconds / 60m) * (1 + c.AdjustPct / 100m);
-        return (int)Math.Round(Math.Max(0, kcal), MidpointRounding.AwayFromZero);
+        var vo2 = Vo2(mph, gradePct, gait, c.WalkMaxMph, c.RunMinMph) - (c.Net ? RestingVo2 : 0);
+        return Round(vo2 * c.BodyLb * KgPerLb / 1000m * c.KcalPerLitre * (seconds / 60m) * (1 + c.AdjustPct / 100m));
     }
+
+    /// <summary>
+    /// Strength training by MET: MET × kg × hours, less one MET for net [CAR-06]. 0 when the MET is 0.
+    /// </summary>
+    public static int StrengthCalories(int seconds, CalorieSettings c)
+    {
+        if (c.StrengthMet <= 0 || seconds <= 0 || c.BodyLb <= 0) return 0;
+        var met = c.Net ? c.StrengthMet - 1 : c.StrengthMet;
+        return Round(met * c.BodyLb * KgPerLb * (seconds / 3600m));
+    }
+
+    private static int Round(decimal kcal) => (int)Math.Round(Math.Max(0, kcal), MidpointRounding.AwayFromZero);
 
     public static int Calories(string exerciseName, decimal miles, int seconds, CalorieSettings c) =>
         Calories(GaitOf(exerciseName), miles, seconds, GradeFor(exerciseName, c), c);
+}
+
+/// <summary>Food: kcal and macros [NUT-01].</summary>
+public static class Nutrition
+{
+    /// <summary>kcal from macros at 4 kcal/g protein and carbs and 9 kcal/g fat; null with no macros.</summary>
+    public static int? KcalFromMacros(decimal? proteinG, decimal? carbsG, decimal? fatG) =>
+        proteinG is null && carbsG is null && fatG is null ? null
+            : (int)Math.Round(4 * (proteinG ?? 0) + 4 * (carbsG ?? 0) + 9 * (fatG ?? 0), MidpointRounding.AwayFromZero);
 }

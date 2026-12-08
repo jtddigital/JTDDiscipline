@@ -38,6 +38,18 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
         public const string CardioTreadmillGrade = "cardio.treadmillGrade";
         public const string CardioOutdoorGrade = "cardio.outdoorGrade";
         public const string CardioAdjust = "cardio.adjust";
+        public const string CardioMethod = "cardio.method";
+        public const string CardioRunPerMile = "cardio.runPerMile";
+        public const string CardioWalkPerMile = "cardio.walkPerMile";
+        public const string CardioWalkMaxMph = "cardio.walkMaxMph";
+        public const string CardioRunMinMph = "cardio.runMinMph";
+        public const string CardioKcalPerLitre = "cardio.kcalPerLitre";
+        public const string CardioHikeGrade = "cardio.hikeGrade";
+        public const string StrengthMet = "cardio.strengthMet";
+        public const string FoodKcalTarget = "food.kcal";
+        public const string FoodProteinTarget = "food.protein";
+        public const string FoodCarbsTarget = "food.carbs";
+        public const string FoodFatTarget = "food.fat";
         public const string BodySensor = "body.sensor";
         public const string TodayPeriod = "today.period";
         public const string TodaySince = "today.since";
@@ -148,6 +160,21 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
     public decimal CardioTreadmillGrade => Dec(Keys.CardioTreadmillGrade, 0);
     public decimal CardioOutdoorGrade => Dec(Keys.CardioOutdoorGrade, 0);
     public decimal CardioAdjust => Dec(Keys.CardioAdjust, 0);
+    // [CAR-05, CAR-06]
+    public CalorieMethod CardioMethod => Get(Keys.CardioMethod) == "perMile" ? CalorieMethod.PerMile : CalorieMethod.Acsm;
+    public decimal CardioRunPerMile => Dec(Keys.CardioRunPerMile, 100);
+    public decimal CardioWalkPerMile => Dec(Keys.CardioWalkPerMile, 80);
+    public decimal CardioWalkMaxMph => Dec(Keys.CardioWalkMaxMph, 3.7m);
+    public decimal CardioRunMinMph => Dec(Keys.CardioRunMinMph, 5m);
+    public decimal CardioKcalPerLitre => Dec(Keys.CardioKcalPerLitre, 5m);
+    public decimal CardioHikeGrade => Dec(Keys.CardioHikeGrade, 0);
+    public decimal StrengthMet => Dec(Keys.StrengthMet, 5m);
+
+    // Food targets, 0 for none [NUT-02]
+    public int FoodKcalTarget => (int)Dec(Keys.FoodKcalTarget, 0);
+    public int FoodProteinTarget => (int)Dec(Keys.FoodProteinTarget, 0);
+    public int FoodCarbsTarget => (int)Dec(Keys.FoodCarbsTarget, 0);
+    public int FoodFatTarget => (int)Dec(Keys.FoodFatTarget, 0);
 
     /// <summary>The Home Assistant entity body weight is read from, or null [BW-02].</summary>
     public string? BodySensor => string.IsNullOrWhiteSpace(Get(Keys.BodySensor)) ? null : Get(Keys.BodySensor)!.Trim();

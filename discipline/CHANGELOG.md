@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.8.0
+
+- **Food:** a new screen in the sidebar for what you eat. Log a name, calories, and protein, carbs and fat. Leave calories blank and they're worked out from the macros. Edit or delete any entry, move between days, and see the last 7 days against your target. Set optional daily targets for calories and each macro.
+- **Quick add on Today:** a Food today card shows what you've eaten against your target and what you've burned. Type the calories, with a name if you like, and tap **Add**. Tap a recent food to log it again.
+- **Calories burned and eaten** now appear in Today's totals for the period you've chosen, with your average eaten per day.
+- **Strength sessions burn calories too:** each session's time, less any runs, counts at a MET you set (5 by default; 0 leaves them out).
+- **More control over calories.** In **Settings › Calories** (formerly Cardio), pick how runs and walks are counted:
+  - **Per mile:** a fixed number per mile, 100 for running and 80 for walking by default.
+  - **ACSM equations**, now with a hike grade, and under **Equation constants** the walking and running speed limits and the energy per litre of oxygen.
+- **Import past weights** from your Home Assistant scale in **Settings › Body weight**:
+  - It brings in every reading Home Assistant recorded since a date you pick.
+  - For older days, it uses the daily average from Home Assistant's long-term statistics.
+  - Days when the scale wasn't used are skipped, as are readings you already have or deleted.
+
 ## 1.7.0
 
 - **Two-week schedules:** on a program's page, choose **1 week** or **2 weeks** under Schedule. With 2 weeks, Week 1 and Week 2 each get their own plan. In **Fixed days**, pick a workout for each weekday of each week, for example A · B · A, then B · A · B. In **Rotation**, pick different training days each week, for example Mon/Wed/Fri, then Tue/Thu.

@@ -10,7 +10,14 @@ public sealed record SessionSummary(int Id, string Name, int? ProgramId, DateTim
     public DateOnly Date => DateOnly.FromDateTime(StartedLocal);
     public decimal Miles => Runs.Sum(r => r.Miles);
     public int RunSeconds => Runs.Sum(r => r.Seconds);
-    public int Calories(CalorieSettings c) => Runs.Sum(r => r.Calories(c));
+    /// <summary>Completed working sets other than runs and walks.</summary>
+    public bool HasStrength => SetsDone > Runs.Count;
+    public int RunCalories(CalorieSettings c) => Runs.Sum(r => r.Calories(c));
+    /// <summary>The session's time less its runs, at the strength MET [CAR-06]. A session left open counts 4 hours at most.</summary>
+    public int StrengthCalories(CalorieSettings c) => HasStrength
+        ? Cardio.StrengthCalories((int)Math.Clamp(Duration.TotalSeconds - RunSeconds, 0, 4 * 3600), c) : 0;
+    /// <summary>Calories burned: runs, walks and strength [NUT-04].</summary>
+    public int Calories(CalorieSettings c) => RunCalories(c) + StrengthCalories(c);
 }
 
 /// <summary>One completed run or walk set [CAR-01, CAR-03].</summary>
@@ -19,12 +26,15 @@ public sealed record RunLog(string Exercise, decimal Miles, int Seconds)
     public int Calories(CalorieSettings c) => Cardio.Calories(Exercise, Miles, Seconds, c);
 }
 
-/// <summary>Training totals over a period [TRD-01, TOD-01].</summary>
-public sealed record PeriodStats(DateOnly From, int Workouts, decimal Volume, int Sets, int Prs, decimal Miles, int RunSeconds, int Calories, TimeSpan Time = default)
+/// <summary>Training totals over a period [TRD-01, TOD-01]; <see cref="Calories"/> is everything burned [NUT-04].</summary>
+public sealed record PeriodStats(DateOnly From, int Workouts, decimal Volume, int Sets, int Prs, decimal Miles, int RunSeconds,
+    int RunCalories, int StrengthCalories, TimeSpan Time = default)
 {
+    public int Calories => RunCalories + StrengthCalories;
+
     public static PeriodStats Of(DateOnly from, IReadOnlyCollection<SessionSummary> s, CalorieSettings c) => new(from, s.Count,
-        s.Sum(x => x.Volume), s.Sum(x => x.SetsDone), s.Sum(x => x.Prs), s.Sum(x => x.Miles), s.Sum(x => x.RunSeconds), s.Sum(x => x.Calories(c)),
-        TimeSpan.FromTicks(s.Sum(x => x.Duration.Ticks)));
+        s.Sum(x => x.Volume), s.Sum(x => x.SetsDone), s.Sum(x => x.Prs), s.Sum(x => x.Miles), s.Sum(x => x.RunSeconds),
+        s.Sum(x => x.RunCalories(c)), s.Sum(x => x.StrengthCalories(c)), TimeSpan.FromTicks(s.Sum(x => x.Duration.Ticks)));
 }
 
 public sealed record PersonalRecord(int ExerciseId, string Exercise, TrackingType Tracking, int SessionId, DateTime Local,

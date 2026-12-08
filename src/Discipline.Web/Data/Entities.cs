@@ -284,3 +284,15 @@ public class BodyWeight
     /// <summary>A deleted sensor reading is kept hidden, so the next sync doesn't bring it back.</summary>
     public bool Hidden { get; set; }
 }
+
+/// <summary>Something eaten [NUT-01].</summary>
+public class FoodEntry
+{
+    public int Id { get; set; }
+    public DateTime AtUtc { get; set; } = DateTime.UtcNow;
+    public string Name { get; set; } = "";
+    public int Kcal { get; set; }
+    public decimal? ProteinG { get; set; }
+    public decimal? CarbsG { get; set; }
+    public decimal? FatG { get; set; }
+}

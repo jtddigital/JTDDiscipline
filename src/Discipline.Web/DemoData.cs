@@ -96,8 +96,28 @@ public static class DemoData
                     Source = rng.NextDouble() < .7 ? BodyWeight.Sensor : BodyWeight.Manual,
                 });
             }
+            // Food over the last three weeks, with today's breakfast [NUT-01].
+            (string Name, int Kcal, decimal P, decimal C, decimal F, int Hour)[] meals =
+            [
+                ("Oats and berries", 420, 18, 66, 9, 7), ("Protein shake", 160, 30, 4, 2, 10),
+                ("Chicken rice bowl", 650, 48, 72, 16, 13), ("Greek yogurt", 150, 20, 8, 4, 16),
+                ("Salmon and potatoes", 720, 45, 55, 32, 19), ("Dark chocolate", 210, 3, 15, 15, 21),
+            ];
+            for (var day = todayLocal.AddDays(-20); day <= todayLocal; day = day.AddDays(1))
+                foreach (var m in meals)
+                {
+                    if (day == todayLocal && m.Hour > 10) break;
+                    if (rng.NextDouble() < .12) continue;
+                    db.Foods.Add(new FoodEntry
+                    {
+                        AtUtc = At(day, m.Hour, zone).AddMinutes(rng.Next(0, 40)).UtcDateTime,
+                        Name = m.Name, Kcal = m.Kcal, ProteinG = m.P, CarbsG = m.C, FatG = m.F,
+                    });
+                }
             await db.SaveChangesAsync();
         }
+        await settings.SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
+        await settings.SetAsync(SettingsService.Keys.FoodProteinTarget, 180);
         await settings.SetAsync(SettingsService.Keys.ActiveSince, At(start, 0, zone).UtcDateTime.ToString("O"));
     }
 

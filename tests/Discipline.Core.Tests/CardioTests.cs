@@ -145,3 +145,50 @@ public class CardioTests
         Assert.False(Periods.Of("3m", tue).ByMonth(tue));
     }
 }
+
+/// <summary>[CAR-05, CAR-06, NUT-01] Calorie methods, settable constants, strength and food.</summary>
+public class CalorieMethodTests
+{
+    private static readonly CalorieSettings Lb180 = new() { BodyLb = 180 };
+
+    [Fact] // CAR-05 acceptance: per mile
+    public void Per_mile_counts_distance_only()
+    {
+        var c = Lb180 with { Method = CalorieMethod.PerMile };
+        Assert.Equal(300, Cardio.Calories("Run", 3, 1800, c));
+        Assert.Equal(160, Cardio.Calories("Walk", 2, 2400, c));
+        Assert.Equal(300, Cardio.Calories("Run", 3, 0, c)); // no time needed
+        Assert.Equal(330, Cardio.Calories("Run", 3, 1800, c with { RunKcalPerMile = 110 }));
+    }
+
+    [Fact] // CAR-05 acceptance: the ACSM constants
+    public void Acsm_constants_can_be_changed()
+    {
+        // 2 mi in 26:05 is 4.6 mph: a walk by default, a run once runs start above 4.5 mph.
+        var walk = Cardio.Calories("Walk", 2, 1565, Lb180);
+        var asRun = Cardio.Calories("Walk", 2, 1565, Lb180 with { RunMinMph = 4.5m });
+        Assert.True(asRun > walk);
+        Assert.Equal(Cardio.Calories("Run", 2, 1565, Lb180), asRun);
+        // Below the walking limit a run uses the walking equation.
+        Assert.Equal(Cardio.Calories("Walk", 2, 1800, Lb180 with { WalkMaxMph = 4.5m }), Cardio.Calories("Run", 2, 1800, Lb180 with { WalkMaxMph = 4.5m }));
+        Assert.Equal(424, Cardio.Calories(Gait.Run, 3, 1800, 0, Lb180 with { KcalPerLitre = 4.85m }));
+        Assert.True(Cardio.Calories("Hike", 3, 3600, Lb180 with { HikeGradePct = 8 }) > Cardio.Calories("Walk", 3, 3600, Lb180 with { HikeGradePct = 8 }));
+    }
+
+    [Fact] // CAR-06 acceptance: 60 minutes at MET 5
+    public void Strength_counts_by_met()
+    {
+        Assert.Equal(408, Cardio.StrengthCalories(3600, Lb180));
+        Assert.Equal(327, Cardio.StrengthCalories(3600, Lb180 with { Net = true }));
+        Assert.Equal(0, Cardio.StrengthCalories(3600, Lb180 with { StrengthMet = 0 }));
+        Assert.Equal(204, Cardio.StrengthCalories(1800, Lb180));
+    }
+
+    [Fact] // NUT-01 acceptance
+    public void Kcal_come_from_macros()
+    {
+        Assert.Equal(495, Nutrition.KcalFromMacros(40, 50, 15));
+        Assert.Equal(120, Nutrition.KcalFromMacros(30, null, null));
+        Assert.Null(Nutrition.KcalFromMacros(null, null, null));
+    }
+}
