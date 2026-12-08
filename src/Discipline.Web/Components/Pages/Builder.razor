@@ -208,7 +208,7 @@ else
                     }
                 </div>
                 <div class="divider"></div>
-                <div class="row gap10 t2" style="font-size:13px"><Icon Name="plus" />Can't find it? <a class="link" href="exercises/new">Create a custom exercise</a></div>
+                <div class="row gap10 t2" style="font-size:13px"><Icon Name="plus" />Can't find it? <a class="link" href="@NewExerciseHref">Create a custom exercise</a></div>
             </aside>
         </div>
     }
@@ -216,6 +216,11 @@ else
 
 @code {
     [Parameter] public int Id { get; set; }
+    /// <summary>The workout tab to open, so coming back lands where you were [GEN-11].</summary>
+    [SupplyParameterFromQuery(Name = "day")] public int? DayQuery { get; set; }
+    /// <summary>An exercise just created from this screen, to add to that workout [WD-08].</summary>
+    [SupplyParameterFromQuery(Name = "added")] public int? Added { get; set; }
+    private int? _appliedDay;
 
     private WorkoutProgram? _p;
     private int _day;
@@ -242,6 +247,35 @@ else
     {
         await LoadAsync();
         _library = await Programs.ExercisesAsync();
+        if (_p is null) return;
+        if (DayQuery is { } d && d != _appliedDay)
+        {
+            _appliedDay = d;
+            _day = Math.Clamp(d, -1, _p.Days.Count - 1);
+            _open = null;
+        }
+        if (Added is { } exerciseId)
+        {
+            if (Day is { } day && _library.Any(e => e.Id == exerciseId))
+            {
+                var existing = day.Exercises.FirstOrDefault(x => x.ExerciseId == exerciseId);
+                if (existing is not null) _open = existing.Id;
+                else await AddLiftAsync(day, exerciseId);
+            }
+            // Drop "added" from the address so a reload doesn't add it again.
+            Nav.NavigateTo(Nav.GetUriWithQueryParameter("added", (int?)null), replace: true);
+        }
+    }
+
+    /// <summary>Create a custom exercise, then come back to this workout with it added [WD-08].</summary>
+    private string NewExerciseHref
+    {
+        get
+        {
+            var back = Nav.ToBaseRelativePath(Nav.GetUriWithQueryParameters(new Dictionary<string, object?> { ["day"] = _day, ["added"] = null }));
+            var href = $"exercises/new?back={Uri.EscapeDataString(back)}&backLabel={Uri.EscapeDataString(Day?.Name ?? _p!.Name)}";
+            return _q.Trim() is { Length: > 0 } q ? $"{href}&name={Uri.EscapeDataString(q)}" : href;
+        }
     }
 
     private async Task LoadAsync()
@@ -315,10 +349,12 @@ else
         _day = Math.Max(0, _day - 1);
     }
 
-    private async Task AddLiftAsync(WorkoutDay d, Exercise e)
+    private Task AddLiftAsync(WorkoutDay d, Exercise e) => AddLiftAsync(d, e.Id);
+
+    private async Task AddLiftAsync(WorkoutDay d, int exerciseId)
     {
         var id = 0;
-        await Saved(async () => id = await Programs.AddLiftAsync(d.Id, e.Id));
+        await Saved(async () => id = await Programs.AddLiftAsync(d.Id, exerciseId));
         _open = id;
     }
 

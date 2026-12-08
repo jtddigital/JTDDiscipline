@@ -655,3 +655,4 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .fc-row .fc-name { grid-column: 1 / -1; }
   .fc-row > span i { display: block; font-style: normal; font-size: 10.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; font-weight: 600; margin-bottom: 2px; }
 }
+.legend i.dash { height: 0; border-top: 2px dashed var(--muted); background: none; }

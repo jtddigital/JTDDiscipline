@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- **Back goes back to where you came from.** For example, an exercise opened from a program page returns to that program, and a session opened from Today returns to Today. Pages opened directly still go back to their list.
+- **Create an exercise while editing a program:** "Create a custom exercise" in the builder fills in what you searched for. After **Create**, you're back on the same workout with the new exercise added and open, ready to set up.
+- **History shows the forecast:** the main-lift chart continues each line 8 weeks ahead along your program's plan, drawn dashed, with a marker for today. Turn it off with **Forecast**. Works with Weight, e1RM and Volume.
+- **History shows your goals** and the program forecast table, the same as the Goals screen.
+
 ## 1.3.0
 
 - **Goals:** a new screen in the sidebar and the phone tab bar. Set a target on any exercise:

@@ -7,3 +7,6 @@
 .lc-x:last-of-type { transform: translateX(-100%); }
 .lc-y { position: absolute; left: 0; width: 30px; text-align: right; transform: translateY(-50%); font-size: 11px; color: var(--muted); }
 .lc-empty { height: 100%; display: grid; place-items: center; color: var(--muted); font-size: 13px; border: 1px dashed var(--line-2); border-radius: 14px; }
+/* Today, on charts that run into the forecast [GOAL-08]. */
+.lc-now { position: absolute; top: 0; width: 0; border-left: 1px dashed var(--line-2); pointer-events: none; }
+.lc-now i { position: absolute; top: -2px; left: 6px; font-style: normal; font-size: 10.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }

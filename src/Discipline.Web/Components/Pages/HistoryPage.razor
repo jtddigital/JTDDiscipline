@@ -2,11 +2,14 @@
 @inherits LiveComponent
 @inject HistoryService History
 @inject SettingsService Settings
+@inject NavigationManager Nav
+@inject GoalService Goals
 
 <PageTitle>History · Discipline</PageTitle>
 
 @if (_snap is not null)
 {
+    var lines = Lines;
     <div class="head">
         <div>
             <h1>History</h1>
@@ -60,26 +63,46 @@
                     <div>
                         <div class="label">@(_metric switch { "e1RM" => "Estimated 1-rep max", "Volume" => "Volume per session", _ => "Working weight" }) · main lifts</div>
                         <div class="legend" style="margin-top:10px">
-                            @foreach (var l in Lines)
+                            @foreach (var l in lines.Where(l => !l.Dashed))
                             {
                                 <span><i style="background:@l.Color"></i>@l.Name @(l.Points.Count > 0 ? Ui.N((decimal)l.Points[^1].Y) : "")</span>
                             }
+                            @if (lines.Any(l => l.Dashed))
+                            {
+                                <span class="muted"><i class="dash"></i>Plan, 8 weeks</span>
+                            }
                         </div>
                     </div>
-                    <div class="seg">
-                        @foreach (var m in new[] { "Weight", "e1RM", "Volume" })
+                    <div class="row gap8 wrap-row">
+                        @if (_projection.Count > 0)
                         {
-                            <button class="@(_metric == m ? "on" : "")" @onclick="() => _metric = m">@m</button>
+                            <button class="chip @(_showForecast ? "on" : "")" aria-pressed="@(_showForecast ? "true" : "false")" @onclick="() => _showForecast = !_showForecast"><Icon Name="trend" Class="sm" />Forecast</button>
                         }
+                        <div class="seg">
+                            @foreach (var m in new[] { "Weight", "e1RM", "Volume" })
+                            {
+                                <button class="@(_metric == m ? "on" : "")" @onclick="() => _metric = m">@m</button>
+                            }
+                        </div>
                     </div>
                 </div>
                 <div style="margin-top:12px">
-                    <LineChart Series="Lines" Height="300" Grid="4" YLabels="true" Empty="Log a few sessions of your main lifts to see them climb." />
+                    <LineChart Series="lines" Height="300" Grid="4" YLabels="true" Today="@(lines.Any(l => l.Dashed) ? History.ToLocal(DateTime.UtcNow) : null)" Empty="Log a few sessions of your main lifts to see them climb." />
                 </div>
             </section>
+
+            @if (_forecast is { Rows.Count: > 0 } fc)
+            {
+                <ForecastTable Forecast="fc" Today="_today" BackLabel="History" GoalLifts="@(_goals.Select(g => g.Exercise.Id).ToHashSet())" />
+            }
         </div>
 
         <div class="col gap20">
+            @if (_goals.Count > 0 || _forecast is not null)
+            {
+                <GoalsCard Goals="_goals" Today="_today" />
+            }
+
             <section class="card" style="padding-bottom:6px">
                 <div class="row between"><div class="label">Sessions</div><span class="muted small">@InRange.Count() in range</span></div>
                 <div style="margin-top:8px">
@@ -108,7 +131,7 @@
                         {
                             var b = _snap.Best[f.ExerciseId];
                             <tr>
-                                <td><a href="exercises/@b.ExerciseId">@b.Exercise</a></td>
+                                <td><a href="@Ui.Via(Nav, $"exercises/{b.ExerciseId}", "History")">@b.Exercise</a></td>
                                 <td class="n">@b.Display</td>
                                 <td class="n accent">@(b.Tracking == TrackingType.WeightReps ? Format.Lb(Math.Round(b.Score)) : "–")</td>
                             </tr>
@@ -130,6 +153,11 @@
     private Dictionary<DateOnly, decimal> _dayVolume = [];
     private Dictionary<DateOnly, int> _dayCount = [];
     private decimal _maxVolume;
+    /// <summary>Open goals, the program forecast and each program lift's planned sessions [GOAL-08].</summary>
+    private List<GoalView> _goals = [];
+    private ProgramForecast? _forecast;
+    private Dictionary<int, List<PlanPoint>> _projection = [];
+    private bool _showForecast = true;
 
     // The library's fixed meaning colors, so a lift keeps its color whatever the accent [TH-05].
     private static readonly string[] Palette = ["#9B8CFF", "#52D8FF", "#FFB648", "#FF6B9A"];
@@ -138,7 +166,8 @@
 
     protected override async Task OnAppEventAsync(AppEvent e)
     {
-        if (e.Kind is AppEventKind.WorkoutFinished or AppEventKind.SessionChanged) await LoadAsync();
+        if (e.Kind is AppEventKind.WorkoutFinished or AppEventKind.SessionChanged or AppEventKind.GoalsChanged
+            or AppEventKind.ProgramsChanged or AppEventKind.SettingsChanged) await LoadAsync();
     }
 
     private async Task LoadAsync()
@@ -148,6 +177,9 @@
         _dayVolume = _snap.Sessions.GroupBy(s => DateOnly.FromDateTime(s.StartedLocal)).ToDictionary(g => g.Key, g => g.Sum(s => s.Volume));
         _dayCount = _snap.Sessions.GroupBy(s => DateOnly.FromDateTime(s.StartedLocal)).ToDictionary(g => g.Key, g => g.Count());
         _maxVolume = _dayVolume.Count == 0 ? 0 : _dayVolume.Values.Max();
+        _goals = (await Goals.ListAsync()).Where(g => !g.Reached).Take(4).ToList();
+        _forecast = await Goals.ProgramForecastAsync();
+        _projection = await Goals.ProjectAsync();
     }
 
     private int? RangeWeeks => Ranges[_range];
@@ -189,23 +221,32 @@
         return r < .34m ? "l1" : r < .67m ? "l2" : "l3";
     }
 
+    /// <summary>The main lifts, each continued along the program's plan when the forecast is on [HIS-03, GOAL-08].</summary>
     private IReadOnlyList<LineChart.Line> Lines
     {
         get
         {
+            var forecasts = new List<LineChart.Line>();
             var lifts = _snap!.Frequent
                 .Where(f => _snap.Series.TryGetValue(f.ExerciseId, out var s) && s.Tracking == TrackingType.WeightReps && s.Points.Count >= 2)
                 .OrderByDescending(f => _snap.Series[f.ExerciseId].Equipment == Equipment.Barbell).ThenByDescending(f => f.Count)
                 .Take(4).ToList();
-            return lifts.Select((f, i) =>
+            var actual = lifts.Select((f, i) =>
             {
                 var s = _snap.Series[f.ExerciseId];
                 var color = i == 0 && Settings.ChartAccent ? "var(--accent)" : Palette[i % Palette.Length];
                 var pts = s.Points.Where(p => From is null || p.Local >= From)
                     .Select(p => new LineChart.Point(p.Local, (double)(_metric switch { "e1RM" => p.E1rm, "Volume" => p.Volume, _ => p.Value })))
                     .ToList();
+                if (_showForecast && pts.Count > 0 && _projection.TryGetValue(f.ExerciseId, out var plan))
+                {
+                    var ahead = plan.Select(p => new LineChart.Point(p.Date.ToDateTime(new TimeOnly(12, 0)),
+                        (double)(_metric switch { "e1RM" => p.E1rm, "Volume" => p.Volume, _ => p.Value }))).Where(p => p.Y > 0);
+                    forecasts.Add(new LineChart.Line(s.Name + " plan", color, [pts[^1], .. ahead], Dashed: true));
+                }
                 return new LineChart.Line(s.Name, color, pts, Area: i == 0);
             }).Where(l => l.Points.Count > 0).Reverse().ToList();
+            return forecasts.Where(l => l.Points.Count > 1).Concat(actual).ToList();
         }
     }
 }

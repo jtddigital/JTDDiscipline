@@ -97,7 +97,7 @@
                     <div style="margin-top:8px">
                         @foreach (var se in _recent)
                         {
-                            <a class="list-row" href="history/@se.SessionId">
+                            <a class="list-row" href="@Ui.Via(Nav, $"history/{se.SessionId}", _e.Name)">
                                 <div class="grow" style="min-width:0">
                                     <div class="row-title ellipsis">@WorkoutService.Summarize(_e.Tracking, se.Sets.Where(s => s.Completed && s.Kind != SetKind.Warmup).OrderBy(s => s.Index).ToList())</div>
                                     <div class="muted small">@Ui.Date(History.ToLocal(se.Session.StartedAt)) · @se.Session.Name</div>
@@ -153,7 +153,12 @@
     {
         _e!.SecondaryMuscles = string.Join(',', _secondary.Where(m => m != _e.PrimaryMuscle));
         var id = await Programs.SaveExerciseAsync(_e);
-        if (_isNew) { Nav.NavigateTo($"exercises/{id}"); return; }
+        if (_isNew)
+        {
+            // Made from the builder: back to the workout being edited, which adds it [WD-08].
+            Nav.NavigateTo(Ui.BackTarget(Nav) is { } back ? Ui.WithQuery(back.Href, $"added={id}") : $"exercises/{id}");
+            return;
+        }
         _flash = "Saved";
     }
 

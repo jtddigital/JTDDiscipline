@@ -36,6 +36,9 @@ public enum ForecastWhen { Next, In4Weeks, In8Weeks, End }
 /// <summary>A forecast column: the next session, or the last session on or before a date.</summary>
 public sealed record ForecastColumn(ForecastWhen When, DateOnly? Date);
 
+/// <summary>One planned session of a lift, measured as History charts it [GOAL-08].</summary>
+public sealed record PlanPoint(DateOnly Date, decimal Value, decimal E1rm, decimal Volume);
+
 public sealed record ForecastRow(string Exercise, int ExerciseId, IReadOnlyList<string> Values);
 
 /// <summary>The active program run forward, every session hit [GOAL-05]. Columns are in date order.</summary>
@@ -295,5 +298,44 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
         }
         // A lift on two tracks (e.g. heavy and light days) shows each once.
         return new(ctx.Program, ctx.EndsOn, columns, rows.DistinctBy(r => (r.ExerciseId, string.Join('|', r.Values))).ToList());
+    }
+
+    /// <summary>
+    /// Each program lift's upcoming sessions for the next <paramref name="days"/> days, every session hit as planned,
+    /// measured like History's chart points: top working weight (reps or seconds without weight), e1RM and volume [GOAL-08].
+    /// A lift on two tracks uses its first.
+    /// </summary>
+    public async Task<Dictionary<int, List<PlanPoint>>> ProjectAsync(int days = 56)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        if (await ActiveProgram(db) is not { } ctx) return [];
+        var until = history.Today.AddDays(days);
+        var loading = settings.Loading;
+        var result = new Dictionary<int, List<PlanPoint>>();
+        foreach (var t in Tracks(ctx).DistinctBy(t => t.Exercise.Id))
+        {
+            var dates = Dates(ctx, t).TakeWhile(d => d <= until).ToList();
+            if (dates.Count == 0) continue;
+            var plans = GoalMath.Simulate(t.Lift.ToPrescription(), t.State, loading, dates.Count).ToList();
+            result[t.Exercise.Id] = dates.Select((d, i) => Measure(t.Exercise.Tracking, d, plans[Math.Min(i, plans.Count - 1)])).ToList();
+        }
+        return result;
+    }
+
+    private static PlanPoint Measure(TrackingType tracking, DateOnly date, IReadOnlyList<PlannedSet> plan)
+    {
+        var w = plan.Where(p => p.IsWorking).ToList();
+        if (w.Count == 0) return new(date, 0, 0, 0);
+        decimal value = tracking switch
+        {
+            TrackingType.WeightReps or TrackingType.WeightTime => w.Max(x => x.WeightLb ?? 0),
+            TrackingType.Reps => w.Max(x => x.Reps ?? 0),
+            _ => w.Max(x => x.Seconds ?? 0),
+        };
+        var e1rm = tracking == TrackingType.WeightReps
+            ? w.Where(x => x.WeightLb is > 0 && x.Reps is > 0).Select(x => Strength.EstimatedOneRepMax(x.WeightLb!.Value, x.Reps!.Value)).DefaultIfEmpty(0).Max()
+            : 0;
+        var volume = w.Sum(x => (x.WeightLb ?? 0) * (x.Reps ?? 0));
+        return new(date, value, e1rm, volume);
     }
 }

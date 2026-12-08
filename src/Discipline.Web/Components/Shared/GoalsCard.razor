@@ -1,0 +1,35 @@
+@* Open goals with progress and forecast date, linking to the Goals screen [GOAL-06, GOAL-08]. *@
+<section class="card" style="padding-bottom:8px">
+    <div class="row between"><div class="label">Goals</div><a class="link-muted" href="goals">All goals<Icon Name="right" Class="sm" /></a></div>
+    <div style="margin-top:8px">
+        @foreach (var g in Goals)
+        {
+            <a class="list-row" href="goals">
+                <div class="ico-tile acc"><Icon Name="target" /></div>
+                <div class="grow" style="min-width:0">
+                    <div class="row-title ellipsis">@g.Target.Describe()</div>
+                    <div class="muted small ellipsis">@g.Exercise.Name · @When(g)</div>
+                    <div class="progress" style="margin-top:8px;height:4px"><i style="width:@GoalUi.Percent(g)%"></i></div>
+                </div>
+                <div class="ex-target">@GoalUi.Percent(g)%</div>
+            </a>
+        }
+        @if (Goals.Count == 0)
+        {
+            <a class="list-row" href="goals">
+                <div class="ico-tile"><Icon Name="target" /></div>
+                <div class="grow muted">No open goals. Set one and see when your program gets you there.</div>
+            </a>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<GoalView> Goals { get; set; } = [];
+    [Parameter] public DateOnly Today { get; set; }
+
+    private string When(GoalView g) =>
+        g.Plan is { } p ? $"{GoalUi.Sessions(p.Sessions).ToLowerInvariant()}, {GoalUi.Date(p.Date, Today)}"
+        : g.Trend?.Eta is { } eta ? $"trend: {GoalUi.Date(eta, Today)}"
+        : $"best {GoalUi.Value(g.Target, g.Best)}";
+}

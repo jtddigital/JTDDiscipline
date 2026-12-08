@@ -3,6 +3,7 @@
 @inject GoalService Goals
 @inject ProgramService Programs
 @inject HistoryService History
+@inject NavigationManager Nav
 
 @* Goals tied to the program, with plan and trend forecasts, and the program run forward [GOAL-01..05]. *@
 
@@ -174,44 +175,7 @@
 
     @if (_forecast is { Rows.Count: > 0 } fc)
     {
-        <section class="card" style="margin-top:20px">
-            <div class="row between start wrap-row gap12">
-                <div>
-                    <div class="label">Program forecast</div>
-                    <div class="muted small" style="margin-top:6px">@fc.Program.Name, run forward with every session hit as planned.</div>
-                </div>
-                <a class="link-muted" href="programs/@fc.Program.Id">Program<Icon Name="right" Class="sm" /></a>
-            </div>
-            <div class="fc" style="--cols:@fc.Columns.Count" role="table" aria-label="Program forecast">
-                <div class="fc-row fc-head" role="row">
-                    <span role="columnheader">Lift</span>
-                    @foreach (var c in fc.Columns)
-                    {
-                        <span role="columnheader">@Heading(c)</span>
-                    }
-                </div>
-                @{
-                    var goalLifts = _goals.Where(g => !g.Reached).Select(g => g.Exercise.Id).ToHashSet();
-                    var rows = fc.Rows.OrderByDescending(r => goalLifts.Contains(r.ExerciseId)).ToList();
-                    var shown = _allRows ? rows : rows.Take(Math.Max(FirstRows, goalLifts.Count)).ToList();
-                }
-                @foreach (var r in shown)
-                {
-                    var goal = goalLifts.Contains(r.ExerciseId);
-                    <div class="fc-row @(goal ? "has-goal" : "")" role="row">
-                        <b class="fc-name" role="cell">@if (goal) {<Icon Name="target" Class="sm" />}@r.Exercise</b>
-                        @for (var i = 0; i < r.Values.Count; i++)
-                        {
-                            <span role="cell" class="@(i > 0 && r.Values[i] == r.Values[i - 1] ? "muted" : "")"><i>@Heading(fc.Columns[i])</i>@r.Values[i]</span>
-                        }
-                    </div>
-                }
-            </div>
-            @if (rows.Count > shown.Count)
-            {
-                <button class="btn ghost sm" style="margin-top:12px" @onclick="() => _allRows = true"><Icon Name="down" Class="sm" />Show all @rows.Count lifts</button>
-            }
-        </section>
+        <div style="margin-top:20px"><ForecastTable Forecast="fc" Today="_today" BackLabel="Goals" GoalLifts="@(open.Select(g => g.Exercise.Id).ToHashSet())" /></div>
     }
     else if (_forecast is null && _programName is null && _goals.Count > 0)
     {
@@ -228,7 +192,7 @@
                     var id = g.Goal.Id;
                     <div class="list-row">
                         <div class="ico-tile vio"><Icon Name="trophy" /></div>
-                        <a class="grow" style="min-width:0" href="history/@g.ReachedSessionId">
+                        <a class="grow" style="min-width:0" href="@Ui.Via(Nav, $"history/{g.ReachedSessionId}", "Goals")">
                             <div class="row-title">@g.Target.Describe()</div>
                             <div class="muted small ellipsis">@g.Exercise.Name · reached @GoalUi.Date(g.ReachedOn!.Value, _today)</div>
                         </a>
@@ -249,14 +213,6 @@
 
 @code {
     private static string Pct(double share) => $"{Math.Clamp(share, 0, 1) * 100:0.#}%";
-
-    private string Heading(ForecastColumn c) => c.When switch
-    {
-        ForecastWhen.Next => "Next",
-        ForecastWhen.In4Weeks => "In 4 weeks",
-        ForecastWhen.In8Weeks => "In 8 weeks",
-        _ => $"End · {GoalUi.Date(c.Date!.Value, _today)}",
-    };
 
     /// <summary>300.00 → 300 in the inputs.</summary>
     private static decimal? Tidy(decimal? v) => v is { } x ? x / 1.000000000000000000000000000000000m : null;
@@ -289,8 +245,6 @@
     private Form? _form;
     private int? _editId;
     private int? _confirmDelete;
-    private bool _allRows;
-    private const int FirstRows = 6;
 
     protected override async Task OnInitializedAsync()
     {

@@ -1,0 +1,62 @@
+@inject NavigationManager Nav
+
+@* The active program run forward: each lift next session, in 4 and 8 weeks and at the end [GOAL-05].
+   Used on Goals and History [GOAL-08]. Lifts with a goal come first. *@
+@{
+    var fc = Forecast;
+    var rows = fc.Rows.OrderByDescending(r => GoalLifts.Contains(r.ExerciseId)).ToList();
+    var shown = _all ? rows : rows.Take(Math.Max(FirstRows, GoalLifts.Count)).ToList();
+}
+<section class="card">
+    <div class="row between start wrap-row gap12">
+        <div>
+            <div class="label">Program forecast</div>
+            <div class="muted small" style="margin-top:6px">@fc.Program.Name, run forward with every session hit as planned.</div>
+        </div>
+        <a class="link-muted" href="@Ui.Via(Nav, $"programs/{fc.Program.Id}", BackLabel)">Program<Icon Name="right" Class="sm" /></a>
+    </div>
+    <div class="fc" style="--cols:@fc.Columns.Count" role="table" aria-label="Program forecast">
+        <div class="fc-row fc-head" role="row">
+            <span role="columnheader">Lift</span>
+            @foreach (var c in fc.Columns)
+            {
+                <span role="columnheader">@Heading(c)</span>
+            }
+        </div>
+        @foreach (var r in shown)
+        {
+            var goal = GoalLifts.Contains(r.ExerciseId);
+            <div class="fc-row @(goal ? "has-goal" : "")" role="row">
+                <b class="fc-name" role="cell">@if (goal) {<Icon Name="target" Class="sm" />}@r.Exercise</b>
+                @for (var i = 0; i < r.Values.Count; i++)
+                {
+                    <span role="cell" class="@(i > 0 && r.Values[i] == r.Values[i - 1] ? "muted" : "")"><i>@Heading(fc.Columns[i])</i>@r.Values[i]</span>
+                }
+            </div>
+        }
+    </div>
+    @if (rows.Count > shown.Count)
+    {
+        <button class="btn ghost sm" style="margin-top:12px" @onclick="() => _all = true"><Icon Name="down" Class="sm" />Show all @rows.Count lifts</button>
+    }
+</section>
+
+@code {
+    [Parameter, EditorRequired] public ProgramForecast Forecast { get; set; } = null!;
+    /// <summary>Exercises with an open goal: listed first and marked.</summary>
+    [Parameter] public IReadOnlySet<int> GoalLifts { get; set; } = new HashSet<int>();
+    [Parameter] public DateOnly Today { get; set; }
+    /// <summary>This page's name, for the program page's Back button.</summary>
+    [Parameter, EditorRequired] public string BackLabel { get; set; } = "";
+    [Parameter] public int FirstRows { get; set; } = 6;
+
+    private bool _all;
+
+    private string Heading(ForecastColumn c) => c.When switch
+    {
+        ForecastWhen.Next => "Next",
+        ForecastWhen.In4Weeks => "In 4 weeks",
+        ForecastWhen.In8Weeks => "In 8 weeks",
+        _ => $"End · {GoalUi.Date(c.Date!.Value, Today)}",
+    };
+}

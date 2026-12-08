@@ -125,7 +125,7 @@
             <button class="btn" style="height:54px;border-radius:16px;flex:none;width:54px;padding:0" aria-label="Notes" @onclick="() => _showNotes = !_showNotes"><Icon Name="note" /></button>
             <button class="btn primary big grow" @onclick="DoneAsync">Done</button>
         </div>
-        <div class="center" style="margin-top:14px"><a class="link-muted" href="history/@_s.Id">View full session<Icon Name="right" Class="sm" /></a></div>
+        <div class="center" style="margin-top:14px"><a class="link-muted" href="@Ui.Via(Nav, $"history/{_s.Id}", "Summary")">View full session<Icon Name="right" Class="sm" /></a></div>
     </div>
 }
 

@@ -1,6 +1,8 @@
 using System.Globalization;
 using Discipline.Core;
 using Discipline.Web.Data;
+using Microsoft.AspNetCore.Components;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace Discipline.Web.Components.Shared;
 
@@ -37,6 +39,34 @@ public static class Ui
             < 7 => local.ToString("ddd", En),
             _ => local.ToString("MMM d", En),
         };
+    }
+
+    // ───────── Back navigation [GEN-11] ─────────
+    // A link into a drill-down page carries where it came from (back) and what to call it (backLabel),
+    // so its Back button returns there. Paths are app-relative, which keeps them working under HA ingress.
+
+    /// <summary><paramref name="href"/> with a way back to the current page, called <paramref name="label"/>.</summary>
+    public static string Via(NavigationManager nav, string href, string label) =>
+        WithQuery(href, $"back={Uri.EscapeDataString(nav.ToBaseRelativePath(nav.Uri))}&backLabel={Uri.EscapeDataString(label)}");
+
+    public static string WithQuery(string href, string query) => href + (href.Contains('?') ? '&' : '?') + query;
+
+    /// <summary>The page to go back to and its label, when this page was opened with one.</summary>
+    public static (string Href, string Label)? BackTarget(NavigationManager nav)
+    {
+        var q = QueryHelpers.ParseQuery(new Uri(nav.Uri).Query);
+        if (!q.TryGetValue("back", out var back) || SafePath(back.ToString()) is not { } href) return null;
+        var label = q.TryGetValue("backLabel", out var l) && l.ToString().Trim() is { Length: > 0 } t ? t : "Back";
+        return (href, label);
+    }
+
+    /// <summary>An app-relative path, or null for anything that could leave the app (another site, a script).</summary>
+    public static string? SafePath(string? path)
+    {
+        if (path is null) return null;
+        path = path.Trim();
+        if (path.StartsWith('/') || path.StartsWith('\\') || path.Contains(':') || path.Contains('\\')) return null;
+        return Uri.TryCreate(path, UriKind.Relative, out _) ? path : null;
     }
 
     public static long Epoch(DateTime utc) => new DateTimeOffset(DateTime.SpecifyKind(utc, DateTimeKind.Utc)).ToUnixTimeMilliseconds();

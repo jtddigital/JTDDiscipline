@@ -27,10 +27,21 @@
                         </defs>
                         <path d="@($"{d} L{F(X(s.Points[^1].X))},{F(Height - PadB)} L{F(X(s.Points[0].X))},{F(Height - PadB)} Z")" fill="url(#@($"{_id}-{i}"))" />
                     }
-                    <path d="@d" fill="none" stroke="@s.Color" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                    if (s.Dashed)
+                    {
+                        <path d="@d" fill="none" stroke="@s.Color" stroke-width="2" stroke-dasharray="5 5" stroke-opacity=".75" stroke-linecap="round" vector-effect="non-scaling-stroke" class="lc-forecast" />
+                    }
+                    else
+                    {
+                        <path d="@d" fill="none" stroke="@s.Color" stroke-width="2.2" stroke-linecap="round" vector-effect="non-scaling-stroke" />
+                    }
                 }
             </svg>
-            @foreach (var s in Series.Where(s => s.Points.Count > 0))
+            @if (Today is { } now && now > _t0 && now < _t1)
+            {
+                <b class="lc-now" style="left:@F(X(now))%;bottom:@(F(PadB))px" aria-hidden="true"><i>Today</i></b>
+            }
+            @foreach (var s in Series.Where(s => s.Points.Count > 0 && !s.Dashed))
             {
                 var last = s.Points[^1];
                 <span class="lc-dot" style="left:@F(X(last.X))%;top:@(F(Y(last.Y)))px;--c:@s.Color"></span>
@@ -60,13 +71,16 @@
 
 @code {
     public sealed record Point(DateTime X, double Y);
-    public sealed record Line(string Name, string Color, IReadOnlyList<Point> Points, bool Area = false);
+    /// <param name="Dashed">A forecast: drawn dashed, without an end dot [GOAL-08].</param>
+    public sealed record Line(string Name, string Color, IReadOnlyList<Point> Points, bool Area = false, bool Dashed = false);
 
     [Parameter, EditorRequired] public IReadOnlyList<Line> Series { get; set; } = [];
     [Parameter] public int Height { get; set; } = 126;
     [Parameter] public int Grid { get; set; }
     [Parameter] public bool YLabels { get; set; }
     [Parameter] public bool XLabels { get; set; } = true;
+    /// <summary>Marks today, for charts that run into the future.</summary>
+    [Parameter] public DateTime? Today { get; set; }
     [Parameter] public string Empty { get; set; } = "Log a few sessions to see the trend.";
 
     private const double PadT = 12;

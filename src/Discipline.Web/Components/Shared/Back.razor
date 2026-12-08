@@ -1,7 +1,17 @@
-@* Large, thumb-sized back button for drill-down pages; inside HA there is no browser back button. *@
-<a class="back" href="@Href" aria-label="Back to @Label"><Icon Name="left" /><span class="ellipsis">@Label</span></a>
+@implements IDisposable
+@inject NavigationManager Nav
+
+@* Large, thumb-sized back button for drill-down pages; inside HA there is no browser back button [GEN-09].
+   It returns to the page that opened this one when the link said so (Ui.Via), else to Href [GEN-11]. *@
+@{ var (href, label) = Ui.BackTarget(Nav) ?? (Href, Label); }
+<a class="back" href="@href" aria-label="Back to @label"><Icon Name="left" /><span class="ellipsis">@label</span></a>
 
 @code {
     [Parameter, EditorRequired] public string Href { get; set; } = "";
     [Parameter, EditorRequired] public string Label { get; set; } = "";
+
+    // The same page can be reached again with a different way back; parameters alone wouldn't re-render it.
+    protected override void OnInitialized() => Nav.LocationChanged += OnLocationChanged;
+    private void OnLocationChanged(object? sender, Microsoft.AspNetCore.Components.Routing.LocationChangedEventArgs e) => InvokeAsync(StateHasChanged);
+    public void Dispose() => Nav.LocationChanged -= OnLocationChanged;
 }

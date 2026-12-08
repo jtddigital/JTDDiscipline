@@ -31,7 +31,7 @@
                 <div class="detail-ex">
                     <div class="row between gap10 wrap-row">
                         <div style="min-width:0">
-                            <a class="row-title" href="exercises/@e.ExerciseId">@e.Exercise.Name</a>
+                            <a class="row-title" href="@Ui.Via(Nav, $"exercises/{e.ExerciseId}", _s.Name)">@e.Exercise.Name</a>
                             <div class="muted small">@e.Exercise.Subtitle@(e.Skipped ? " · skipped" : "")</div>
                         </div>
                         <div class="row gap6">

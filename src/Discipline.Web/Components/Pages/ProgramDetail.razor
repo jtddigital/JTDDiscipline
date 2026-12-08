@@ -68,7 +68,7 @@
                             <div class="ex-row">
                                 <div class="ex-ix">@(j + 1)</div>
                                 <div style="min-width:0">
-                                    <a class="ex-name ellipsis" style="display:block" href="exercises/@l.ExerciseId">@l.Exercise.Name</a>
+                                    <a class="ex-name ellipsis" style="display:block" href="@Ui.Via(Nav, $"exercises/{l.ExerciseId}", _p.Name)">@l.Exercise.Name</a>
                                     <div class="ex-meta ellipsis">@Ui.RuleSummary(l)</div>
                                 </div>
                                 <span class="delta"><span class="tag">@Ui.RuleTag(l)</span></span>

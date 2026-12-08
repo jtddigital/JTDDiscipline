@@ -1,5 +1,6 @@
 @* One session in a list: Today (compact) and History (with a date tile). *@
-<a class="@(Compact ? "list-row" : "sess")" href="history/@Session.Id">
+@inject NavigationManager Nav
+<a class="@(Compact ? "list-row" : "sess")" href="@(BackLabel is null ? $"history/{Session.Id}" : Ui.Via(Nav, $"history/{Session.Id}", BackLabel))">
     @if (Compact)
     {
         <div class="ico-tile @(Session.Prs > 0 ? "acc" : "")"><Icon Name="dumbbell" /></div>
@@ -34,6 +35,8 @@
     [Parameter, EditorRequired] public SessionSummary Session { get; set; } = null!;
     [Parameter] public DateOnly Today { get; set; }
     [Parameter] public bool Compact { get; set; }
+    /// <summary>Name of this page, for the session's Back button [GEN-11]; null when Back's own default (History) is right.</summary>
+    [Parameter] public string? BackLabel { get; set; }
 
     private string SetsText => Session.SetsDone == Session.SetsPlanned ? $"{Session.SetsDone} sets" : $"{Session.SetsDone} of {Session.SetsPlanned} sets";
 }

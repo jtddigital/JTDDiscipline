@@ -159,4 +159,29 @@ public class GoalServiceTests
         Assert.Contains("5 × 5 @ 315 lb", html);
         Assert.Contains("href=\"goals\"", html);
     }
+
+    [Fact] // GOAL-08
+    public async Task History_shows_the_goals_and_continues_the_chart_along_the_plan()
+    {
+        using var app = new AppFactory();
+        _ = app.Server;
+        var goals = app.Get<GoalService>();
+        var workouts = app.Get<WorkoutService>();
+        var (_, squat) = await SquatProgram(app);
+        await DoNextSessionAsync(workouts); // 300
+        await DoNextSessionAsync(workouts); // 305
+        await goals.CreateAsync(FiveByFive(squat, 315));
+
+        var plan = (await goals.ProjectAsync())[squat];
+        Assert.Equal(310, plan[0].Value);
+        Assert.Equal(315, plan[1].Value);
+        Assert.True(plan[^1].Date <= Today.AddDays(56));
+        Assert.Equal(5 * 5 * 310, plan[0].Volume);
+
+        var html = System.Net.WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/history"));
+        Assert.Contains("5 × 5 @ 315 lb", html);
+        Assert.Contains("Program forecast", html);
+        Assert.Contains("lc-forecast", html);
+        Assert.Contains("Plan, 8 weeks", html);
+    }
 }

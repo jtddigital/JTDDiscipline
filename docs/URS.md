@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.14 |
-| **Date** | 2026-12-07 |
-| **Status** | Baselined 2026-12-05. v1.3.0: 30 Verified, 59 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Version** | 0.15 |
+| **Date** | 2026-12-08 |
+| **Status** | Baselined 2026-12-05. v1.4.0: 30 Verified, 62 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -27,6 +27,8 @@
 | **U4** | Answers to the open items: Pi, public repo, HA integration in v1, more programs, Volt default, all requirements approved |
 | **U6** | Plate math calculator for barbell and dumbbell; an equipment inventory with plate counts and other equipment; a "My equipment" filter on Exercises |
 | **U5** | Feedback from the first real install: easier back button, weekday labels on day grids, and buttons that stopped responding (programs, filters, Quick workout, Copy to edit) |
+| **U10** | "A goals and forecast screen that ties into the program: a goal could be a normal program day (5 × 5 at 315), an e1RM, etc." |
+| **U11** | "A better way to go back": creating an exercise while editing a program returns to the program editor; History shows the forecast and goals |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -47,6 +49,7 @@
 | GEN-08 | The UI **shall** use a dark theme only. | M | U2 | There is no light-mode toggle. All screens render dark. | M0 | Verified |
 | GEN-09 | Every drill-down page (program, program builder, exercise, session) **shall** have a large back button at the top, because inside HA there is no browser back button. | M | U5 | Each of these pages shows a ≥ 40 px back control that returns to its parent list. | M6 | Implemented |
 | GEN-10 | Every day-of-week grid **shall** label its days M, T, W, Th, F, Sa, Su: in the top-left corner of each cell, or beside each row where the cells are too small for text (history heatmap). | M | U5 | Today's week strip, program schedules, the builder schedule and the heatmap all show the labels. Each box in Today's week strip holds the weekday, the date and the day's status together (U9). | M6 | Implemented |
+| GEN-11 | A back button **shall** return to the screen it was opened from, with that screen's place kept (the builder's workout, for example); opened directly, it returns to its parent list as GEN-09. | M | U11 | Program page → exercise → Back returns to the program page; Session opened from Today → Back returns to Today. | M11 | Implemented |
 
 ## 2. Exercise database
 
@@ -69,6 +72,7 @@
 | WD-05 | The app **could** generate warm-up sets automatically. | C | D | With the toggle on, the bar / 50% / 70% / 85% warm-up sets appear before the working sets. | M6 | Implemented |
 | WD-06 | The user **should** be able to run a quick, ad-hoc workout without a program. | S | D | Quick workout → add exercises → log → it appears in history. | M3 | Implemented |
 | WD-07 | The user **shall** choose how a program's workouts fall on the week, on the program page, for built-in and custom programs alike: **Rotation** (pick training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today and the week strip follow the choice. | M | U9 | Rotation: toggling a weekday makes it a training day and the order is shown. Fixed: with Upper A on Monday and Lower A on Tuesday, Today shows Upper A on Monday; once it is done, Today shows Lower A for Tuesday. Copies keep the assignment; deleting a workout frees its weekdays. | M9 | Verified |
+| WD-08 | Creating a custom exercise from the program builder **shall** return to the builder on the same workout, with the new exercise added to it. | M | U11 | Builder on Lower A → Create a custom exercise → Create: the builder shows Lower A with the new exercise added and open. | M11 | Implemented |
 
 ## 4. Prebuilt programs
 
@@ -205,6 +209,7 @@ Added in 0.13 (U10). A goal is a target on one exercise; the forecast says when 
 | GOAL-05 | The Goals screen **shall** forecast the active program: for each lift, the target now, in 4 and 8 weeks, and at the program's end when it has a length, assuming every session is hit. | S | U10 | Each lift of the active program is listed with those columns, matching the plan simulation. | M10 | Implemented |
 | GOAL-06 | Today **should** show the active goals with their progress and forecast date. | S | U10 | With goals set, Today lists up to three, each linking to the Goals screen. | M10 | Implemented |
 | GOAL-07 | The Goals screen **shall** be reachable from the sidebar and the phone tab bar. | M | U10 | Both show a Goals entry that opens the screen. | M10 | Implemented |
+| GOAL-08 | History **shall** show the goals and the forecast: the main-lift chart continues each line 8 weeks ahead along the program's plan (drawn dashed), and History lists the open goals and the program forecast (GOAL-05). | M | U11 | With an active program, each charted program lift has a dashed continuation that matches the program forecast; the goals card and the forecast table are on History. | M11 | Implemented |
 
 ---
 
@@ -243,6 +248,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M8 | Equipment and plate math | EQ-01…03, -05, -06 |
 | M9 | Week schedule | WD-07 · GEN-10 |
 | M10 | Goals and forecast | GOAL-01…07 |
+| M11 | Back navigation; forecast on History | GEN-11 · WD-08 · GOAL-08 |
 
 ## Change log
 
@@ -262,3 +268,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.12 | 2026-12-07 | v1.2.0 implements WD-07 (Verified) and the GEN-10 week boxes. Evidence: `Discipline.Web.Tests` `ScheduleTests` (rotation toggles and labels, Fixed days today and the next weekday after finishing, mode switches carry the training days, copies keep and deleting a workout frees its weekdays, built-ins accept a schedule and the page renders it). Browser run on desktop and phone: both modes on the program page and in the builder, Today follows Fixed days, week boxes show weekday, date and status. No scope change. |
 | 0.13 | 2026-12-07 | U10: added §14 Goals and forecast (GOAL-01…07) and milestone M10. Goals are Sets × reps, estimated 1RM, reps or hold time on one exercise, tied to the active program; forecasts simulate the program's rules and schedule, plus the recent trend. |
 | 0.14 | 2026-12-07 | v1.3.0: GOAL-01…07 Implemented. Progress shows the best so far as a share of the target, with the part gained since the goal was set; the program forecast puts its columns (next, 4 weeks, 8 weeks, program end) in date order. |
+| 0.15 | 2026-12-08 | U11: added GEN-11 (back returns to where you came from), WD-08 (a custom exercise created from the builder is added to the workout being edited) and GOAL-08 (History shows the goals and the forecast); milestone M11. Implemented in v1.4.0. |
