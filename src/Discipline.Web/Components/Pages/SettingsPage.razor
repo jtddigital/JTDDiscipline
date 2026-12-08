@@ -356,7 +356,7 @@
                 <section class="card col gap16" data-test="csv-import">
                     <div>
                         <div style="font-weight:650;font-size:17px">Import from CSV</div>
-                        <div class="muted" style="margin-top:4px;font-size:13px">Add body weight, food or workouts from a spreadsheet or another app. You'll see what will be added before anything is saved, and nothing you have is changed.</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">Add body weight, food or workouts from a spreadsheet or another app. You'll see what will be added before anything is saved. Nothing you have is changed unless you choose to replace workouts.</div>
                     </div>
                     <div class="seg" role="radiogroup" aria-label="What to import">
                         @foreach (var (kind, text) in ImportKinds)
@@ -365,10 +365,23 @@
                         }
                     </div>
                     <div class="muted small" data-test="csv-format">@((MarkupString)FormatHint)</div>
+                    @if (_csvKind == ImportKind.Workouts)
+                    {
+                        <div class="field">
+                            <span>Workouts you already have</span>
+                            <div class="seg sm" role="radiogroup" aria-label="Workouts you already have">
+                                <button role="radio" aria-checked="@(_csvReplace ? "false" : "true")" class="@(_csvReplace ? "" : "on")" @onclick="@(() => SetReplaceAsync(false))">Skip</button>
+                                <button role="radio" aria-checked="@(_csvReplace ? "true" : "false")" class="@(_csvReplace ? "on" : "")" @onclick="@(() => SetReplaceAsync(true))">Replace</button>
+                            </div>
+                            <span class="muted small">@(_csvReplace
+                                ? "A workout in the file with the same start time and name as one you have replaces it, sets and all. It keeps its place in your program; progression isn't changed."
+                                : "A workout in the file with the same start time and name as one you have is left out.")</span>
+                        </div>
+                    }
                     <div class="row gap10 wrap-row">
                         <label class="btn ghost">
                             <Icon Name="upload" />Choose CSV file
-                            <InputFile class="sr-only" accept=".csv,.txt,.tsv,text/csv" aria-label="CSV file to import" OnChange="LoadCsvAsync" />
+                            <InputFile @key="_fileKey" class="sr-only" accept=".csv,.txt,.tsv,text/csv" aria-label="CSV file to import" OnChange="LoadCsvAsync" />
                         </label>
                         @if (_csvName is not null) { <span class="small muted" style="align-self:center">@_csvName</span> }
                     </div>
@@ -408,6 +421,12 @@
                                 <div style="font-weight:600" data-test="csv-add">Nothing new to import.</div>
                             }
                             @if (pv.Skipped > 0) { <div class="small">@pv.Skipped.ToString("N0") @pv.Noun(pv.Skipped) already stored, skipped.</div> }
+                            @if (pv.Replaced > 0)
+                            {
+                                <div class="small" style="color:@(pv.Saved ? "inherit" : "var(--amber)")" data-test="csv-replaced">
+                                    @(pv.Saved ? $"Replaced {pv.Replaced:N0} stored {pv.Noun(pv.Replaced)}." : (pv.Replaced == 1 ? "1 of them replaces a workout you have: its sets are deleted and the file's kept." : $"{pv.Replaced:N0} of them replace workouts you have: their sets are deleted and the file's kept."))
+                                </div>
+                            }
                             @if (pv.NewExercises is { Count: > 0 } ne)
                             {
                                 <div class="small">@(pv.Saved ? "Added" : "Adds") @ne.Count new custom exercise@(ne.Count == 1 ? "" : "s"): @string.Join(", ", ne.Take(12))@(ne.Count > 12 ? $" and {ne.Count - 12} more" : "")</div>
@@ -430,7 +449,7 @@
                             <div class="row gap10 wrap-row">
                                 @if (!pv.Saved && pv.Add > 0)
                                 {
-                                    <button class="btn" @onclick="SaveCsvAsync" disabled="@_csvBusy" data-test="csv-import-button"><Icon Name="check" />Import @pv.Add.ToString("N0") @pv.Noun(pv.Add)</button>
+                                    <button class="btn" @onclick="SaveCsvAsync" disabled="@_csvBusy" data-test="csv-import-button"><Icon Name="check" />Import @pv.Add.ToString("N0") @pv.Noun(pv.Add)@(pv.Replaced > 0 ? $", replace {pv.Replaced:N0}" : "")</button>
                                 }
                                 <button class="btn ghost" @onclick="ClearCsv">@(pv.Saved || pv.Add == 0 ? "Done" : "Cancel")</button>
                             </div>
@@ -542,8 +561,15 @@
     }
 
     // Re-render on any change (e.g. from the phone).
-    protected override Task OnAppEventAsync(AppEvent e) =>
-        e.Kind is AppEventKind.SettingsChanged or AppEventKind.BodyWeightChanged ? LoadBodyAsync() : Task.CompletedTask;
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.SettingsChanged or AppEventKind.BodyWeightChanged) await LoadBodyAsync();
+        if (e.Kind is AppEventKind.SessionChanged or AppEventKind.WorkoutFinished or AppEventKind.WorkoutDiscarded)
+        {
+            var snap = await History.GetAsync();
+            (_sessions, _prs) = (snap.Sessions.Count, snap.Records.Count);
+        }
+    }
 
     /// <summary>Chooses the sensor; the first read imports its history [BW-02].</summary>
     private async Task SetSensorAsync(string? id)
@@ -560,7 +586,9 @@
 
     private static readonly (ImportKind, string)[] ImportKinds = [(ImportKind.Weight, "Body weight"), (ImportKind.Food, "Food"), (ImportKind.Workouts, "Workouts")];
     private ImportKind _csvKind = ImportKind.Weight;
-    private bool _csvKg, _csvDayFirst, _csvBusy;
+    private bool _csvKg, _csvDayFirst, _csvBusy, _csvReplace;
+    // A new file input after each import, so choosing the same file again is noticed.
+    private int _fileKey;
     private string? _csvText, _csvName, _csvError;
     private ImportReport? _preview;
 
@@ -568,12 +596,18 @@
     {
         ImportKind.Weight => "Needs a <b>date</b> and a <b>weight</b> column, e.g. <code>date,weight</code> then <code>2026-12-08,182.4</code>. A time column, a unit column or kg in the header are read too. Days that already have a reading are skipped.",
         ImportKind.Food => "Needs a <b>date</b> and <b>calories</b> (or the macros) column; <b>name</b>, <b>protein</b>, <b>carbs</b>, <b>fat</b> (g) and time are optional. Blank calories are worked out from the macros. Entries you already have are skipped.",
-        _ => "One row per set: <b>date</b> (and time), <b>workout</b>, <b>exercise</b>, and <b>lb</b>, <b>reps</b>, <b>seconds</b> or <b>miles</b>; set, kind, done and duration are optional. Sets as CSV below is this format. Exercises not in the library are added as custom ones. Workouts you already have are skipped, and your programs' progression isn't changed.",
+        _ => "One row per set: <b>date</b> (and time), <b>workout</b>, <b>exercise</b>, and <b>lb</b>, <b>reps</b>, <b>seconds</b> or <b>miles</b>; set, kind, done and duration are optional. Sets as CSV below is this format. Exercises not in the library are added as custom ones. Your programs' progression isn't changed.",
     };
 
     private async Task SetKindAsync(ImportKind kind)
     {
         _csvKind = kind;
+        await PreviewCsvAsync();
+    }
+
+    private async Task SetReplaceAsync(bool replace)
+    {
+        _csvReplace = replace;
         await PreviewCsvAsync();
     }
 
@@ -610,20 +644,25 @@
     private async Task PreviewCsvAsync()
     {
         if (_csvText is null) return;
-        _preview = await Importer.RunAsync(_csvKind, _csvText, Importer.Options(_csvKg, _csvDayFirst), save: false);
+        _preview = await Importer.RunAsync(_csvKind, _csvText, Importer.Options(_csvKg, _csvDayFirst), save: false, _csvReplace);
     }
 
     private async Task SaveCsvAsync()
     {
         if (_csvText is null || _csvBusy) return;
         _csvBusy = true;
-        try { _preview = await Importer.RunAsync(_csvKind, _csvText, Importer.Options(_csvKg, _csvDayFirst), save: true); }
+        try { _preview = await Importer.RunAsync(_csvKind, _csvText, Importer.Options(_csvKg, _csvDayFirst), save: true, _csvReplace); }
         catch (Exception ex) { _csvError = "Import failed: " + ex.Message; }
         finally { _csvBusy = false; }
         _csvText = null;
+        _fileKey++;
     }
 
-    private void ClearCsv() => (_preview, _csvText, _csvName, _csvError) = (null, null, null, null);
+    private void ClearCsv()
+    {
+        (_preview, _csvText, _csvName, _csvError) = (null, null, null, null);
+        _fileKey++;
+    }
     private string? _importResult;
 
     private async Task ImportAsync()

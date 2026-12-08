@@ -9,8 +9,9 @@ namespace Discipline.Web.Services;
 /// <param name="Skipped">Items already stored.</param>
 /// <param name="Sets">For workouts, the sets in the sessions to add.</param>
 /// <param name="NewExercises">For workouts, exercises not in the library, created as custom exercises.</param>
+/// <param name="Replaced">For workouts, how many of <paramref name="Add"/> replace a stored workout [IMP-06].</param>
 public sealed record ImportReport(ImportKind Kind, int Rows, int Add, int Skipped, IReadOnlyList<CsvError> Errors,
-    IReadOnlyList<string> Columns, int Sets = 0, IReadOnlyList<string>? NewExercises = null, bool Saved = false)
+    IReadOnlyList<string> Columns, int Sets = 0, IReadOnlyList<string>? NewExercises = null, bool Saved = false, int Replaced = 0)
 {
     public string Noun(int n) => (Kind, n == 1) switch
     {
@@ -33,11 +34,12 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
 
     public CsvOptions Options(bool kg, bool dayFirst) => new(kg, dayFirst, history.Zone);
 
-    public Task<ImportReport> RunAsync(ImportKind kind, string text, CsvOptions o, bool save) => kind switch
+    /// <param name="replace">For workouts: replace stored workouts the file also has, instead of skipping them [IMP-06].</param>
+    public Task<ImportReport> RunAsync(ImportKind kind, string text, CsvOptions o, bool save, bool replace = false) => kind switch
     {
         ImportKind.Weight => WeightAsync(text, o, save),
         ImportKind.Food => FoodAsync(text, o, save),
-        _ => WorkoutsAsync(text, o, save),
+        _ => WorkoutsAsync(text, o, save, replace),
     };
 
     private DateTime Utc(DateOnly d, TimeOnly? t) =>
@@ -110,7 +112,7 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
 
     // ---- Workouts [IMP-04] -----------------------------------------------------------------------------------------
 
-    private async Task<ImportReport> WorkoutsAsync(string text, CsvOptions o, bool save)
+    private async Task<ImportReport> WorkoutsAsync(string text, CsvOptions o, bool save, bool replace)
     {
         var parsed = CsvImport.Workouts(text, o);
         await using var db = await dbf.CreateDbContextAsync();
@@ -120,15 +122,23 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
             .GroupBy(r => (Start: Utc(r.Date, r.Time is { } t ? new TimeOnly(t.Hour, t.Minute) : null), Name: r.Workout))
             .OrderBy(g => g.Key.Start)
             .ToList();
-        var known = new HashSet<(long, string)>();
+        // Stored workouts by start minute and name: skipped, or replaced when asked [IMP-04, IMP-06].
+        static (long, string) Key(DateTime start, string name) => (Minute(start), name.Trim().ToLowerInvariant());
+        var stored = new Dictionary<(long, string), List<Session>>();
         if (sessions.Count > 0)
         {
             var from = sessions[0].Key.Start.AddMinutes(-1);
-            known = (await db.Sessions.AsNoTracking().Where(s => s.Status == SessionStatus.Completed && s.StartedAt >= from)
-                    .Select(s => new { s.StartedAt, s.Name }).ToListAsync())
-                .Select(s => (Minute(s.StartedAt), s.Name.Trim().ToLowerInvariant())).ToHashSet();
+            foreach (var s in await db.Sessions.Include(s => s.Exercises)
+                         .Where(s => s.Status == SessionStatus.Completed && s.StartedAt >= from).ToListAsync())
+            {
+                var k = Key(s.StartedAt, s.Name);
+                if (stored.TryGetValue(k, out var list)) list.Add(s);
+                else stored[k] = [s];
+            }
         }
-        var add = sessions.Where(g => known.Add((Minute(g.Key.Start), g.Key.Name.Trim().ToLowerInvariant()))).ToList();
+        var seen = new HashSet<(long, string)>();
+        var add = sessions.Where(g => seen.Add(Key(g.Key.Start, g.Key.Name)) && (replace || !stored.ContainsKey(Key(g.Key.Start, g.Key.Name)))).ToList();
+        var replacing = add.Select(g => stored.GetValueOrDefault(Key(g.Key.Start, g.Key.Name))).Where(l => l is not null).ToList();
 
         // Exercises by name; new ones are created as custom exercises, tracked by what their sets record.
         var library = (await db.Exercises.ToListAsync())
@@ -163,6 +173,13 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
                 {
                     Name = g.Key.Name, StartedAt = start, FinishedAt = start.AddMinutes(Math.Max(1, minutes)), Status = SessionStatus.Completed,
                 };
+                // A replaced workout goes, and its place in a program stays; progression is left as it is [IMP-06].
+                if (stored.GetValueOrDefault(Key(start, g.Key.Name)) is { } old)
+                {
+                    var keep = old[0];
+                    (session.ProgramId, session.WorkoutDayId, session.Notes) = (keep.ProgramId, keep.WorkoutDayId, keep.Notes);
+                    db.Sessions.RemoveRange(old);
+                }
                 var order = 0;
                 foreach (var ex in rows.GroupBy(r => r.Exercise.Trim().ToLowerInvariant()))
                 {
@@ -185,13 +202,14 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
                 db.Sessions.Add(session);
             }
             await db.SaveChangesAsync();
-            log.LogInformation("Imported {Sessions} workouts ({Sets} sets, {New} new exercises) from CSV", add.Count, setCount, newNames.Count);
+            log.LogInformation("Imported {Sessions} workouts ({Sets} sets, {New} new exercises, {Replaced} replaced) from CSV",
+                add.Count, setCount, newNames.Count, replacing.Count);
             // SessionChanged refreshes history and the screens; it fires no Home Assistant event.
             if (newNames.Count > 0) events.Raise(new(AppEventKind.ProgramsChanged));
             events.Raise(new(AppEventKind.SessionChanged));
         }
         return new(ImportKind.Workouts, parsed.DataRows, add.Count, sessions.Count - add.Count, parsed.Errors, parsed.Columns,
-            setCount, newNames, save);
+            setCount, newNames, save, replacing.Count);
     }
 
     private static long Minute(DateTime utc) => utc.Ticks / TimeSpan.TicksPerMinute;

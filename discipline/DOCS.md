@@ -35,7 +35,7 @@ Everything is set in the app's own **Settings** page, not on this app's Configur
 - **Import & export:** import body weight, food or workouts from a CSV file, from a spreadsheet or another app. A preview shows what will be added, what you already have, and any row that can't be read, before anything is saved. Export sets, body weight or food as CSV (each imports back), or download the database.
   - **Body weight:** a date column and a weight column. A time column, a unit column, or a unit in the header such as "Weight (kg)" is read too. Days that already have a reading are skipped.
   - **Food:** a date column and calories, or the macros. Name, protein, carbs, fat (g) and time are optional.
-  - **Workouts:** one row per set, with date (and time), workout, exercise, and lb, reps, seconds or miles. Set number, kind (warm-up, AMRAP), done and duration are optional. Without a duration, each set counts as 2 minutes plus any timed seconds. Exercises not in the library become custom exercises. Imported workouts don't change your programs' progression or send Home Assistant events.
+  - **Workouts:** one row per set, with date (and time), workout, exercise, and lb, reps, seconds or miles. Set number, kind (warm-up, AMRAP), done and duration are optional. Without a duration, each set counts as 2 minutes plus any timed seconds. Exercises not in the library become custom exercises. A workout you already have (same start time and name) is skipped, or replaced if you choose **Replace**; a replaced workout keeps its place in your program. Imported workouts don't change your programs' progression or send Home Assistant events.
 
 ## Home Assistant entities
 

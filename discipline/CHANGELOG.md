@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.9.1
+
+- **Replace workouts when importing:** with **Workouts** chosen in **Settings › Import & export**, pick what happens to workouts you already have, **Skip** (as before) or **Replace**. A workout in the file with the same start time and name as one you have replaces it, sets and all. It keeps its place in your program, and your program's progression doesn't change. The preview and the Import button say how many will be replaced.
+- **Fixed:** choosing the same file again after an import did nothing.
+
 ## 1.9.0
 
 - **Import from CSV** in **Settings › Import & export** (formerly Data & export). Pick **Body weight**, **Food** or **Workouts**, then choose a file.

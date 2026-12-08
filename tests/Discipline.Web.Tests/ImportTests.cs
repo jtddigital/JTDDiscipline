@@ -98,6 +98,66 @@ public class ImportTests
         Assert.Single((await app.Get<HistoryService>().GetAsync()).Sessions);
     }
 
+    [Fact] // IMP-06 acceptance: skip or replace a stored program workout
+    public async Task Stored_workouts_are_skipped_or_replaced()
+    {
+        using var app = new AppFactory();
+        _ = app.Server;
+        var programs = app.Get<ProgramService>();
+        var workouts = app.Get<WorkoutService>();
+        var programId = (await programs.ListAsync()).First(p => p.Key == "upper-lower").Id;
+        await programs.ActivateAsync(programId);
+        var sessionId = await workouts.StartAsync();
+        var session = (await workouts.GetSessionAsync(sessionId))!;
+        foreach (var set in session.Exercises.SelectMany(e => e.Sets))
+            await workouts.LogSetAsync(set.Id, set.TargetWeightLb, set.TargetReps, set.TargetSeconds);
+        await workouts.FinishAsync(sessionId);
+        var tracks = await LiftTracksAsync(app);
+        var before = (await app.Get<HistoryService>().GetAsync()).Sessions.Single();
+
+        // The same session from the file, with 5 lb more on every set of the first lift.
+        var csv = await app.CreateClient().GetStringAsync("/export/sets.csv");
+        var lines = csv.TrimStart('\uFEFF').TrimEnd().Split('\n');
+        var first = lines[1].Split(',')[3];
+        var reps = 0;
+        var edited = string.Join("\n", lines.Select((l, i) =>
+        {
+            var c = l.Split(',');
+            if (i == 0 || c[3] != first || c[9].Length == 0) return l;
+            if (c[5] != "Warmup") reps += int.Parse(c[10]); // volume counts working sets
+            c[9] = (decimal.Parse(c[9]) + 5).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            return string.Join(',', c);
+        }));
+        Assert.True(reps > 0);
+
+        var import = app.Get<ImportService>();
+        var skip = await import.RunAsync(ImportKind.Workouts, edited, Lb(app), save: true);
+        Assert.Equal((0, 1, 0), (skip.Add, skip.Skipped, skip.Replaced));
+
+        var preview = await import.RunAsync(ImportKind.Workouts, edited, Lb(app), save: false, replace: true);
+        Assert.Equal((1, 0, 1), (preview.Add, preview.Skipped, preview.Replaced));
+        Assert.Equal(before.Volume, (await app.Get<HistoryService>().GetAsync()).Sessions.Single().Volume); // nothing changed yet
+
+        for (var i = 0; i < 2; i++) // replacing again replaces the replacement
+        {
+            var done = await import.RunAsync(ImportKind.Workouts, edited, Lb(app), save: true, replace: true);
+            Assert.Equal((1, 1, true), (done.Add, done.Replaced, done.Saved));
+            var after = (await app.Get<HistoryService>().GetAsync()).Sessions.Single();
+            Assert.Equal(before.Volume + 5 * reps, after.Volume);
+            Assert.Equal(programId, after.ProgramId);
+        }
+        await using (var db = await app.Get<IDbContextFactory<AppDb>>().CreateDbContextAsync())
+        {
+            var stored = await db.Sessions.SingleAsync();
+            Assert.Equal(session.WorkoutDayId, stored.WorkoutDayId);
+            Assert.Equal(await db.SessionExercises.CountAsync(), session.Exercises.Count); // the old sets are gone
+        }
+        Assert.Equal(tracks, await LiftTracksAsync(app)); // the program's next targets are unchanged
+
+        var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/settings?s=data"));
+        Assert.DoesNotContain("Workouts you already have", html); // only with Workouts chosen
+    }
+
     [Fact] // IMP-04: exercises not in the library
     public async Task Unknown_exercises_become_custom_ones()
     {
