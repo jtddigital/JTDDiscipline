@@ -8,7 +8,7 @@
 4. On **Today**, tap **Start workout**. Log each set with **Log set**; the rest timer starts on its own.
 5. Tap **Finish**. The summary shows what changes next time.
 
-**Schedule:** on a program's page, choose **Rotation** (pick your training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today follows it.
+**Schedule:** on a program's page, choose **Rotation** (pick your training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today follows it. Choose **2 weeks** to give each week of a two-week cycle its own days, and **Make this week Week 2** if the weeks are the wrong way round.
 
 **Your weights:** on a program's page, tap a lift's target to set where it starts or where it is now. This works on built-in programs too.
 

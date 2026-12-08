@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.17 |
+| **Version** | 0.18 |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.6.0: 30 Verified, 72 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.7.0: 30 Verified, 74 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -31,6 +31,7 @@
 | **U11** | "A better way to go back": creating an exercise while editing a program returns to the program editor; History shows the forecast and goals |
 | **U12** | "Set a linear progression for just reps or time; set the starting weight for a program exercise" |
 | **U13** | "Track run mileage and time and estimate calories burned, with the calorie parameters in Settings; runs in a program like any other exercise; track body weight by hand or from a configurable HA sensor; trends over weeks, months and years; configurable time periods on Today, including a start date, hidden in a menu" |
+| **U14** | "Add Body & trends to the phone tab bar; allow scheduling a program over 2 weeks" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -75,6 +76,7 @@
 | WD-06 | The user **should** be able to run a quick, ad-hoc workout without a program. | S | D | Quick workout → add exercises → log → it appears in history. | M3 | Implemented |
 | WD-07 | The user **shall** choose how a program's workouts fall on the week, on the program page, for built-in and custom programs alike: **Rotation** (pick training days; workouts go in order and a missed one waits) or **Fixed days** (pick the workout for each weekday). Today and the week strip follow the choice. | M | U9 | Rotation: toggling a weekday makes it a training day and the order is shown. Fixed: with Upper A on Monday and Lower A on Tuesday, Today shows Upper A on Monday; once it is done, Today shows Lower A for Tuesday. Copies keep the assignment; deleting a workout frees its weekdays. | M9 | Verified |
 | WD-08 | Creating a custom exercise from the program builder **shall** return to the builder on the same workout, with the new exercise added to it. | M | U11 | Builder on Lower A → Create a custom exercise → Create: the builder shows Lower A with the new exercise added and open. | M11 | Implemented |
+| WD-09 | A program's schedule **shall** span **1 or 2 weeks**, chosen on the program page in both modes. With 2 weeks, Week 1 and Week 2 each have their own training days (Rotation) or workout per weekday (Fixed days), and the user **shall** say which of the two the current week is. Today, the week strip, Up next and the forecasts **shall** follow the cycle. Going back to 1 week keeps Week 1. | M | U14 | Fixed, 2 weeks, Week 1 Mon A · Wed B · Fri A and Week 2 Mon B · Wed A · Fri B, this week = Week 1: Today shows A on this Monday and B on next Monday. Rotation, 2 weeks, Week 1 M/W/F and Week 2 Tu/Th: the forecast dates follow that pattern. Marking this week as Week 2 swaps them. | M14 | Implemented |
 
 ## 4. Prebuilt programs
 
@@ -229,6 +231,7 @@ Added in 0.17 (U13). Distances are in miles, matching GEN-07's US units; body we
 | BW-02 | Body weight **may** come from a Home Assistant sensor, chosen in Settings › Body weight from the sensors that report a weight (or typed as an entity id). Readings in kg **shall** be converted to lb. The app **shall** read the sensor every 15 minutes and on demand, import the recorder's history when the sensor is chosen, and skip readings already stored. Manual logging **shall** keep working with or without a sensor, and with the HA API down the app **shall** work as before. | M | U13 | With `sensor.scale_weight` at 82.5 kg, "Sync now" stores 181.9 lb once; a second sync adds nothing. With the API down, Settings shows the error and logging still works. | M13 | Implemented |
 | TRD-01 | The app **shall** show trends over a chosen period: 1 week, 4 weeks, 3 months, 6 months, 1 year or all time. Body weight: the chart with a 7-day average, the change, the rate per week, low and high. Training: workouts, volume, distance, time and calories, by week (or by month for 6 months and longer). | M | U13 | On the Body weight page each period redraws the chart and the numbers; a 4-week weight loss of 4 lb shows −4 lb, −1 lb/wk. | M13 | Implemented |
 | TOD-01 | Today's stats **shall** cover a configurable period: this week, the last 7 days, 4 weeks, 3 months, 6 months, 1 year, all time, or since a chosen start date. The choice **shall** sit behind a menu button so the screen stays clean, and **shall** persist. | M | U13 | Choosing "Since" Nov 1 shows the workouts, volume, miles and calories since Nov 1, and the choice is kept after a reload. | M13 | Implemented |
+| TRD-02 | Body & trends **shall** be reachable from the sidebar and the phone tab bar. | M | U14 | The phone tab bar shows a Body entry that opens Body & trends, and all its entries fit a 360 px wide screen. | M14 | Implemented |
 
 ---
 
@@ -270,6 +273,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M11 | Back navigation; forecast on History | GEN-11 · WD-08 · GOAL-08 |
 | M12 | Reps and time progression; set start weights | PROG-08, -09 |
 | M13 | Cardio, body weight, trends, Today period | CAR-01…04 · BW-01, -02 · TRD-01 · TOD-01 |
+| M14 | Two-week schedules; Body in the tab bar | WD-09 · TRD-02 |
 
 ## Change log
 
@@ -292,3 +296,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.15 | 2026-12-08 | U11: added GEN-11 (back returns to where you came from), WD-08 (a custom exercise created from the builder is added to the workout being edited) and GOAL-08 (History shows the goals and the forecast); milestone M11. Implemented in v1.4.0. |
 | 0.16 | 2026-12-08 | U12: added PROG-08 (linear progression by reps alone at the same weight, or by time alone, with an optional cap) and PROG-09 (set a lift's start or current weight on any program, built-in included); milestone M12. Implemented in v1.5.0; a copy of a program starts each lift where it stands in the original. |
 | 0.17 | 2026-12-08 | U13: added §15, cardio (CAR-01…04: distance and time, runs in programs, calorie estimate and its Settings parameters), body weight (BW-01 manual log, BW-02 from an HA sensor), trends over periods (TRD-01) and Today's period menu (TOD-01); milestone M13. Implemented in v1.6.0; a reading deleted in the app stays deleted when the sensor syncs again, and Body & trends is in the sidebar. |
+| 0.18 | 2026-12-08 | U14: added WD-09 (a 1- or 2-week schedule cycle in Rotation and Fixed days, with the current week settable) and TRD-02 (Body & trends in the phone tab bar); milestone M14. Implemented in v1.7.0: going to 2 weeks copies Week 1 into Week 2 and makes the current week Week 1; Days a week on a program is its busier week. |

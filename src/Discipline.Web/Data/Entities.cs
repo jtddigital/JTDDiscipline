@@ -52,14 +52,18 @@ public class WorkoutProgram
     public int? Weeks { get; set; }
     public int Minutes { get; set; } = 45;
     /// <summary>
-    /// Seven comma-separated day labels Mon..Sun, "-" for rest. In <see cref="ScheduleMode.Rotation"/> it is the
+    /// Comma-separated day labels Mon..Sun, seven a week of the cycle, "-" for rest. In <see cref="ScheduleMode.Rotation"/> it is the
     /// source of the training days; in <see cref="ScheduleMode.Fixed"/> it mirrors <see cref="FixedDays"/>.
     /// Kept in step by <c>ProgramSchedule.Sync</c> [WD-07].
     /// </summary>
     public string Schedule { get; set; } = "";
     public ScheduleMode ScheduleMode { get; set; }
-    /// <summary>Seven comma-separated <see cref="WorkoutDay"/> ids Mon..Sun, "-" for rest (Fixed days mode) [WD-07].</summary>
+    /// <summary>Comma-separated <see cref="WorkoutDay"/> ids Mon..Sun, seven a week of the cycle, "-" for rest (Fixed days mode) [WD-07].</summary>
     public string FixedDays { get; set; } = "";
+    /// <summary>Weeks in the schedule cycle: 1 or 2 [WD-09].</summary>
+    public int ScheduleWeeks { get; set; } = 1;
+    /// <summary>The Monday of a Week 1, which sets where a 2-week cycle stands [WD-09].</summary>
+    public DateOnly? ScheduleAnchor { get; set; }
     public string ProgressionSummary { get; set; } = "";
     public bool IsBuiltIn { get; set; }
     public int Order { get; set; }

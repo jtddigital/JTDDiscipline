@@ -537,7 +537,13 @@ namespace Discipline.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<DateOnly?>("ScheduleAnchor")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ScheduleMode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ScheduleWeeks")
                         .HasColumnType("INTEGER");
 
                     b.Property<int?>("Weeks")

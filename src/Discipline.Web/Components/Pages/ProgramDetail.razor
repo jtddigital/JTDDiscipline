@@ -49,8 +49,7 @@
                             <h3 style="padding:0">@d.Name</h3>
                             @if (isFixed)
                             {
-                                var on = Enumerable.Range(0, 7).Where(w => fixedDays[w]?.Id == d.Id).Select(w => WeekdayNames[w]).ToList();
-                                <span class="day-when">@(on.Count > 0 ? string.Join(" · ", on) : "Not scheduled")</span>
+                                <span class="day-when">@When(d, fixedDays)</span>
                             }
                         </div>
                         @if (isActive && d.Id == _nextDayId)
@@ -278,4 +277,17 @@
         await Programs.DeleteAsync(Id);
         Nav.NavigateTo("programs");
     }
+
+    /// <summary>"Mon · Thu", or "Wk 1 Mon · Fri · Wk 2 Wed" over a 2-week cycle [WD-09].</summary>
+    private string When(WorkoutDay d, WorkoutDay?[] fixedDays)
+    {
+        var weeks = fixedDays.Length / 7;
+        var parts = Enumerable.Range(0, weeks).Select(wk =>
+        {
+            var on = Enumerable.Range(0, 7).Where(w => fixedDays[wk * 7 + w]?.Id == d.Id).Select(w => WeekdayNames[w]).ToList();
+            return on.Count == 0 ? null : (weeks == 2 ? $"Wk {wk + 1} " : "") + string.Join(" · ", on);
+        }).OfType<string>().ToList();
+        return parts.Count > 0 ? string.Join(" · ", parts) : "Not scheduled";
+    }
 }
+

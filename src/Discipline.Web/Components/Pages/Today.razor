@@ -304,7 +304,7 @@
         _active = await Workouts.GetActiveAsync();
         _next = await Workouts.GetNextAsync(_swapDayId);
         _snap = await History.GetAsync();
-        _week = _snap.Week(_today, _next?.Program.Schedule, Settings.ActiveSince is { } since ? DateOnly.FromDateTime(History.ToLocal(since)) : null);
+        _week = _snap.Week(_today, _next is null ? null : ProgramSchedule.WeekLabels(_next.Program, _today), Settings.ActiveSince is { } since ? DateOnly.FromDateTime(History.ToLocal(since)) : null);
         _streak = _snap.StreakWeeks(_today);
         _lifts = _snap.Frequent
             .Where(f => _snap.Series.TryGetValue(f.ExerciseId, out var s) && s.Points.Count >= 2 && s.Tracking == TrackingType.WeightReps)
@@ -356,7 +356,7 @@
 
     private IEnumerable<SessionSummary> ThisWeek => _snap!.Between(HistorySnapshot.WeekStart(_today), HistorySnapshot.WeekStart(_today).AddDays(7));
     private int WeekDone => ThisWeek.Select(s => DateOnly.FromDateTime(s.StartedLocal)).Distinct().Count();
-    private int WeekPlanned => Math.Max(WeekDone, _next?.Program.DaysPerWeek ?? _week.Count(d => d.State != DayState.Rest && !d.IsToday));
+    private int WeekPlanned => Math.Max(WeekDone, (_next is null ? null : (int?)ProgramSchedule.TrainingThisWeek(_next.Program, _today)) ?? _week.Count(d => d.State != DayState.Rest && !d.IsToday));
     private decimal WeekVolume => _stats.Volume;
     private string VolumeValue => WeekVolume >= 1000 ? (WeekVolume / 1000).ToString("0.#", CultureInfo.InvariantCulture) : Ui.N(WeekVolume);
     private string VolumeUnit => WeekVolume >= 1000 ? "k lb" : "lb";

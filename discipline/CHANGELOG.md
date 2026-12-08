@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0
+
+- **Two-week schedules:** on a program's page, choose **1 week** or **2 weeks** under Schedule. With 2 weeks, Week 1 and Week 2 each get their own plan. In **Fixed days**, pick a workout for each weekday of each week, for example A · B · A, then B · A · B. In **Rotation**, pick different training days each week, for example Mon/Wed/Fri, then Tue/Thu.
+  - Today, the week strip, Up next and the goal forecasts follow the cycle.
+  - The week you're in is marked **This week**. Tap **Make this week Week 2** to swap.
+  - Switching to 2 weeks starts Week 2 as a copy of Week 1. Going back to 1 week keeps Week 1.
+- **Body** is now on the phone tab bar.
+
 ## 1.6.0
 
 - **Runs and walks:** log distance (mi) and time, and see your pace. The library adds Run, Treadmill Run, Walk, Treadmill Walk and Hike under a new Cardio group. During a workout, **Start timer** times the run and **Log run** saves it.

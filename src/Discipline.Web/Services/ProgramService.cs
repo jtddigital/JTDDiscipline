@@ -66,8 +66,16 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
     }
 
     public Task SetScheduleModeAsync(int programId, ScheduleMode mode) => EditScheduleAsync(programId, p => ProgramSchedule.SetMode(p, mode));
-    public Task ToggleTrainingDayAsync(int programId, int weekday) => EditScheduleAsync(programId, p => ProgramSchedule.Toggle(p, weekday));
-    public Task SetFixedDayAsync(int programId, int weekday, int? dayId) => EditScheduleAsync(programId, p => ProgramSchedule.Assign(p, weekday, dayId));
+    /// <summary>Rotation: toggles a day of the cycle (0–6 Week 1, 7–13 Week 2).</summary>
+    public Task ToggleTrainingDayAsync(int programId, int slot) => EditScheduleAsync(programId, p => ProgramSchedule.Toggle(p, slot));
+    /// <summary>Fixed days: sets the workout for a day of the cycle (0–6 Week 1, 7–13 Week 2).</summary>
+    public Task SetFixedDayAsync(int programId, int slot, int? dayId) => EditScheduleAsync(programId, p => ProgramSchedule.Assign(p, slot, dayId));
+    /// <summary>A 1- or 2-week cycle; going to 2 weeks makes this week Week 1 [WD-09].</summary>
+    public Task SetScheduleWeeksAsync(int programId, int weeks) => EditScheduleAsync(programId, p => ProgramSchedule.SetWeeks(p, weeks, Today));
+    /// <summary>Says which week of the cycle this week is (0 or 1) [WD-09].</summary>
+    public Task SetCurrentWeekAsync(int programId, int week) => EditScheduleAsync(programId, p => ProgramSchedule.SetCurrentWeek(p, week, Today));
+
+    private DateOnly Today => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(clock.GetUtcNow().UtcDateTime, clock.LocalTimeZone));
 
     /// <summary>Re-derives the week labels after the program's workouts change.</summary>
     private static async Task SyncScheduleAsync(AppDb db, int programId)
@@ -106,6 +114,8 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
             Minutes = src.Minutes,
             Schedule = src.Schedule,
             ScheduleMode = src.ScheduleMode,
+            ScheduleWeeks = src.ScheduleWeeks,
+            ScheduleAnchor = src.ScheduleAnchor,
             ProgressionSummary = src.ProgressionSummary,
             CreatedAt = clock.GetUtcNow().UtcDateTime,
             Days = src.Days.Select(d => new WorkoutDay

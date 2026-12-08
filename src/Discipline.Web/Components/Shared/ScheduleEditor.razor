@@ -1,6 +1,7 @@
 @inject ProgramService Programs
+@inject HistoryService History
 
-@* How the program's workouts fall on the week: Rotation or Fixed days [WD-07]. *@
+@* How the program's workouts fall on the week: Rotation or Fixed days [WD-07], over 1 or 2 weeks [WD-09]. *@
 
 @{
     var p = Program;
@@ -8,13 +9,16 @@
     var isFixed = p.ScheduleMode == ScheduleMode.Fixed;
     var training = ProgramSchedule.Training(p);
     var fixedDays = ProgramSchedule.Fixed(p);
+    var weeks = ProgramSchedule.Weeks(p);
+    var current = ProgramSchedule.WeekOf(p, History.Today);
 }
 <section class="card sched-card">
     <div class="row between start wrap-row gap12">
         <div style="min-width:0">
             <div class="label">Schedule</div>
             <div class="muted small" style="margin-top:6px">
-                @(isFixed ? "The same workout on the same weekday, every week."
+                @(isFixed ? weeks == 2 ? "A set workout on each weekday, over a two-week cycle." : "The same workout on the same weekday, every week."
+                          : weeks == 2 ? "Workouts go in order on your training days, which can differ between the two weeks. Miss one and it waits for the next."
                           : "Workouts go in order on your training days. Miss one and it waits for the next.")
             </div>
         </div>
@@ -24,34 +28,57 @@
         </div>
     </div>
 
-    <div class="plan7 @(isFixed ? "fixed" : "rot")">
-        @for (var i = 0; i < 7; i++)
-        {
-            var w = i;
-            if (isFixed)
-            {
-                var d = fixedDays[w];
-                <label class="pday @(d is null ? "rest" : "on")">
-                    <span class="pwd"><span class="hide-mobile">@Short[w]</span><span class="only-mobile">@Long[w]</span></span>
-                    <select class="sel" aria-label="@Long[w] workout" @onchange="e => Assign(w, e)">
-                        <option value="" selected="@(d is null)">Rest</option>
-                        @foreach (var day in days)
-                        {
-                            <option value="@day.Id" selected="@(d?.Id == day.Id)">@day.Name</option>
-                        }
-                    </select>
-                </label>
-            }
-            else
-            {
-                <button class="pday @(training[w] ? "on" : "rest")" aria-pressed="@(training[w] ? "true" : "false")"
-                        aria-label="@Long[w]: @(training[w] ? "training day" : "rest day")" @onclick="() => Toggle(w)">
-                    <span class="pwd">@Short[w]</span>
-                    <span class="pstate">@if (training[w]) {<Icon Name="check" Class="sm" />}<span class="hide-tiny">@(training[w] ? "Train" : "Rest")</span></span>
-                </button>
-            }
-        }
+    <div class="row between wrap-row gap10 cycle-row">
+        <div class="seg sm" role="radiogroup" aria-label="Cycle length">
+            <button role="radio" class="@(weeks == 1 ? "on" : "")" aria-checked="@(weeks == 1 ? "true" : "false")" @onclick="() => SetWeeks(1)">1 week</button>
+            <button role="radio" class="@(weeks == 2 ? "on" : "")" aria-checked="@(weeks == 2 ? "true" : "false")" @onclick="() => SetWeeks(2)">2 weeks</button>
+        </div>
     </div>
+
+    @for (var wk = 0; wk < weeks; wk++)
+    {
+        var week = wk;
+        if (weeks == 2)
+        {
+            <div class="row between gap10 week-head">
+                <div class="row gap8"><b>Week @(week + 1)</b>@if (week == current) {<span class="tag up">This week</span>}</div>
+                @if (week != current)
+                {
+                    <button class="link-muted" @onclick="() => SetCurrent(week)">Make this week Week @(week + 1)</button>
+                }
+            </div>
+        }
+        <div class="plan7 @(isFixed ? "fixed" : "rot")" role="group" aria-label="@(weeks == 2 ? $"Week {week + 1}" : "Week")">
+            @for (var i = 0; i < 7; i++)
+            {
+                var w = i;
+                var slot = week * 7 + i;
+                var name = weeks == 2 ? $"Week {week + 1} {Long[w]}" : Long[w];
+                if (isFixed)
+                {
+                    var d = fixedDays[slot];
+                    <label class="pday @(d is null ? "rest" : "on")">
+                        <span class="pwd"><span class="hide-mobile">@Short[w]</span><span class="only-mobile">@Long[w]</span></span>
+                        <select class="sel" aria-label="@name workout" @onchange="e => Assign(slot, e)">
+                            <option value="" selected="@(d is null)">Rest</option>
+                            @foreach (var day in days)
+                            {
+                                <option value="@day.Id" selected="@(d?.Id == day.Id)">@day.Name</option>
+                            }
+                        </select>
+                    </label>
+                }
+                else
+                {
+                    <button class="pday @(training[slot] ? "on" : "rest")" aria-pressed="@(training[slot] ? "true" : "false")"
+                            aria-label="@name: @(training[slot] ? "training day" : "rest day")" @onclick="() => Toggle(slot)">
+                        <span class="pwd">@Short[w]</span>
+                        <span class="pstate">@if (training[slot]) {<Icon Name="check" Class="sm" />}<span class="hide-tiny">@(training[slot] ? "Train" : "Rest")</span></span>
+                    </button>
+                }
+            }
+        </div>
+    }
 
     @if (days.Count == 0)
     {
@@ -95,16 +122,29 @@
         await Changed.InvokeAsync();
     }
 
-    private async Task Toggle(int weekday)
+    private async Task Toggle(int slot)
     {
-        await Programs.ToggleTrainingDayAsync(Program.Id, weekday);
+        await Programs.ToggleTrainingDayAsync(Program.Id, slot);
         await Changed.InvokeAsync();
     }
 
-    private async Task Assign(int weekday, ChangeEventArgs e)
+    private async Task Assign(int slot, ChangeEventArgs e)
     {
         int? id = int.TryParse(e.Value?.ToString(), out var v) ? v : null;
-        await Programs.SetFixedDayAsync(Program.Id, weekday, id);
+        await Programs.SetFixedDayAsync(Program.Id, slot, id);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task SetWeeks(int weeks)
+    {
+        if (ProgramSchedule.Weeks(Program) == weeks) return;
+        await Programs.SetScheduleWeeksAsync(Program.Id, weeks);
+        await Changed.InvokeAsync();
+    }
+
+    private async Task SetCurrent(int week)
+    {
+        await Programs.SetCurrentWeekAsync(Program.Id, week);
         await Changed.InvokeAsync();
     }
 }
