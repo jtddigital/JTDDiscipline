@@ -3,6 +3,7 @@
 @inject WorkoutService Workouts
 @inject HistoryService History
 @inject NavigationManager Nav
+@inject BodyService Body
 
 <PageTitle>@(_s?.Name ?? "Session") · Discipline</PageTitle>
 
@@ -44,8 +45,7 @@
                         @foreach (var s in e.Sets.OrderBy(x => x.Index))
                         {
                             var label = s.Kind == SetKind.Warmup ? "Warm-up" : $"Set {++n}";
-                            var miss = s.Completed && s.Kind != SetKind.Warmup &&
-                                       ((s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts));
+                            var miss = s.Completed && s.Kind != SetKind.Warmup && Missed(s);
                             <div class="dset @(miss ? "miss" : "") @(s.Completed ? "" : "skip")">
                                 <div class="t">@label@(s.Kind == SetKind.Amrap ? " · AMRAP" : "")</div>
                                 <div style="font-weight:600">@(s.Completed ? Actual(e, s) : "not done")</div>
@@ -59,6 +59,15 @@
         </section>
         <div class="col gap20">
             <section class="card">
+                @if (Runs.Any())
+                {
+                    var runs = Runs.ToList();
+                    <div class="stats3" style="margin-bottom:16px">
+                        <div class="stat"><div class="label">Distance</div><div class="v" style="margin-top:6px">@Format.Miles(runs.Sum(r => r.Miles))<small>mi</small></div></div>
+                        <div class="stat"><div class="label">Run time</div><div class="v" style="margin-top:6px">@Format.Duration(runs.Sum(r => r.Seconds))</div></div>
+                        <div class="stat"><div class="label">Calories</div><div class="v" style="margin-top:6px">@runs.Sum(r => r.Calories(_cal)).ToString("N0")<small>kcal</small></div></div>
+                    </div>
+                }
                 <div class="stats3">
                     <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">@Ui.Volume(Volume)<small>lb</small></div></div>
                     <div class="stat"><div class="label">Sets</div><div class="v" style="margin-top:6px">@Done<small>/ @Planned</small></div></div>
@@ -98,6 +107,7 @@
     private HashSet<int> _prs = [];
     private string? _notes;
     private bool _confirm;
+    private CalorieSettings _cal = CalorieSettings.Default;
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
@@ -111,6 +121,7 @@
         _s = await Workouts.GetSessionAsync(Id);
         if (_s is null) { Nav.NavigateTo("history"); return; }
         _notes = _s.Notes;
+        _cal = await Body.CaloriesAsync();
         _prs = (await History.GetAsync()).Records.Where(r => r.SessionId == Id).Select(r => r.ExerciseId).ToHashSet();
     }
 
@@ -118,8 +129,21 @@
     private int Planned => _s!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup);
     private int Done => _s!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup && s.Completed);
 
-    private static string Actual(SessionExercise e, SessionSet s) => Describe(e.Exercise.Tracking, s.ActualWeightLb, s.ActualReps, s.ActualSeconds, null);
-    private static string Target(SessionExercise e, SessionSet s) => Describe(e.Exercise.Tracking, s.TargetWeightLb, s.TargetReps, s.TargetSeconds, s.TargetRepsMax);
+    private static bool Missed(SessionSet s) => s.TargetDistanceMi is { } td
+        ? (s.ActualDistanceMi ?? 0) < td
+        : (s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts);
+
+    private IEnumerable<RunLog> Runs => _s!.Exercises.Where(e => e.Exercise.Tracking == TrackingType.Distance)
+        .SelectMany(e => e.Sets.Where(x => x.Completed && x.Kind != SetKind.Warmup)
+            .Select(x => new RunLog(e.Exercise.Name, x.ActualDistanceMi ?? 0, x.ActualSeconds ?? 0)));
+
+    private string Actual(SessionExercise e, SessionSet s) => e.Exercise.Tracking == TrackingType.Distance
+        ? WorkoutService.Run(s) + (Cardio.Pace(s.ActualDistanceMi, s.ActualSeconds) is { } pace
+            ? $" · {pace} · ≈ {Cardio.Calories(e.Exercise.Name, s.ActualDistanceMi ?? 0, s.ActualSeconds ?? 0, _cal)} kcal" : "")
+        : Describe(e.Exercise.Tracking, s.ActualWeightLb, s.ActualReps, s.ActualSeconds, null);
+    private static string Target(SessionExercise e, SessionSet s) => e.Exercise.Tracking == TrackingType.Distance
+        ? s.TargetDistanceMi is { } mi ? $"{Format.Miles(mi)} mi" : Format.Seconds(s.TargetSeconds ?? 0)
+        : Describe(e.Exercise.Tracking, s.TargetWeightLb, s.TargetReps, s.TargetSeconds, s.TargetRepsMax);
 
     private static string Describe(TrackingType t, decimal? w, int? r, int? sec, int? rmax) => t switch
     {

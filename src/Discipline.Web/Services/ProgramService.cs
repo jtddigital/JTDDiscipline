@@ -280,7 +280,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         var ex = await db.Exercises.FirstAsync(e => e.Id == exerciseId);
         var order = await db.DayExercises.Where(x => x.WorkoutDayId == dayId).Select(x => (int?)x.Order).MaxAsync() ?? -1;
         var reps = ex.Tracking is TrackingType.WeightReps ? (ex.Equipment == Equipment.Barbell ? "5" : "8-12") : ex.Tracking == TrackingType.Reps ? "8-12" : null;
-        var lift = Seeder.Lift(new Seeder.LiftSeed(ex.Key, Reps: reps), order + 1, ex);
+        var lift = Seeder.Lift(new Seeder.LiftSeed(ex.Key, Sets: ex.Tracking == TrackingType.Distance ? 1 : 3, Reps: reps), order + 1, ex);
         lift.Exercise = null!;
         lift.ExerciseId = ex.Id;
         lift.WorkoutDayId = dayId;
@@ -295,7 +295,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
         await using var db = await dbf.CreateDbContextAsync();
         var lift = await db.DayExercises.Include(x => x.WorkoutDay).Include(x => x.Exercise).FirstAsync(x => x.Id == liftId);
         await Editable(db, lift.WorkoutDay.ProgramId);
-        var before = (lift.StartWeightLb, lift.TrainingMaxLb, lift.Seconds, lift.RepsMin, lift.Rule);
+        var before = (lift.StartWeightLb, lift.TrainingMaxLb, lift.Seconds, lift.RepsMin, lift.Rule, lift.DistanceMi);
         edit(lift);
         lift.RepsMax = Math.Max(lift.RepsMin, lift.RepsMax);
         lift.Sets = Math.Clamp(lift.Sets, 1, 20);
@@ -315,6 +315,7 @@ public sealed class ProgramService(IDbContextFactory<AppDb> dbf, SettingsService
                 if (lift.StartWeightLb != before.StartWeightLb) s = s with { WeightLb = lift.StartWeightLb, ConsecutiveMisses = 0 };
                 if (lift.TrainingMaxLb != before.TrainingMaxLb && lift.TrainingMaxLb is { } tm) s = s with { TrainingMaxLb = tm, ConsecutiveMisses = 0 };
                 if (lift.Seconds != before.Seconds) s = s with { Seconds = lift.Seconds, ConsecutiveMisses = 0 };
+                if (lift.DistanceMi != before.DistanceMi) s = s with { DistanceMi = lift.DistanceMi, ConsecutiveMisses = 0 };
                 if (lift.RepsMin != before.RepsMin || lift.Rule != before.Rule)
                     s = s with { Reps = lift.Rule == RuleType.DoubleProgression ? Math.Clamp(s.Reps, lift.RepsMin, lift.RepsMax) : lift.RepsMin };
                 track.Apply(s);

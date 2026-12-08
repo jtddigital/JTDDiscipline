@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 namespace Discipline.Web.Services;
 
 /// <summary>What the user types into the goal form.</summary>
-public sealed record GoalInput(int ExerciseId, GoalKind Kind, decimal? WeightLb, int? Reps, int? Sets, int? Seconds, DateOnly? TargetDate);
+public sealed record GoalInput(int ExerciseId, GoalKind Kind, decimal? WeightLb, int? Reps, int? Sets, int? Seconds, DateOnly? TargetDate, decimal? DistanceMi = null);
 
 /// <summary>When the program gets there if every session is hit [GOAL-03].</summary>
 public sealed record PlanForecast(int Sessions, DateOnly Date, bool AfterProgramEnds);
@@ -54,6 +54,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
     {
         TrackingType.WeightReps => [GoalKind.SetsReps, GoalKind.E1rm],
         TrackingType.Reps => [GoalKind.Reps],
+        TrackingType.Distance => [GoalKind.Distance],
         _ => [GoalKind.Time],
     };
 
@@ -62,6 +63,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
         GoalKind.SetsReps => "Sets × reps",
         GoalKind.E1rm => "Estimated 1RM",
         GoalKind.Reps => "Reps",
+        GoalKind.Distance => "Distance",
         _ => "Hold time",
     };
 
@@ -105,6 +107,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
         goal.Reps = kind is GoalKind.SetsReps or GoalKind.Reps ? Math.Clamp(input.Reps ?? 1, 1, 500) : null;
         goal.Sets = kind == GoalKind.SetsReps ? Math.Clamp(input.Sets ?? 1, 1, 20) : null;
         goal.Seconds = kind == GoalKind.Time ? Math.Clamp(input.Seconds ?? 30, 1, 36000) : null;
+        goal.DistanceMi = kind == GoalKind.Distance ? Math.Clamp(Math.Round(input.DistanceMi ?? 1, 2), 0.05m, 500) : null;
         goal.TargetDate = input.TargetDate;
         if (measureStart)
         {
@@ -134,6 +137,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
                 top?.Reps ?? lift?.Lift.RepsMin ?? 5, lift is { } l ? Math.Max(1, plan!.Count(p => p.Kind == SetKind.Working || p.Kind == SetKind.Amrap)) : 5,
                 null, null),
             GoalKind.Reps => new(ex.Id, kind, null, Math.Max(10, (int)Math.Ceiling((top?.Reps ?? 8) * 1.5)), null, null, null),
+            GoalKind.Distance => new(ex.Id, kind, null, null, null, null, null, Math.Max(3.1m, Math.Ceiling((top?.DistanceMi ?? 1) * 2))),
             _ => new(ex.Id, kind, null, null, null, Math.Max(60, (int)Math.Ceiling((top?.Seconds ?? 30) * 1.5 / 15) * 15), null),
         };
     }
@@ -161,7 +165,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
             {
                 se.ExerciseId, se.SessionId, se.Session.StartedAt,
                 Sets = se.Sets.Where(s => s.CompletedAt != null && s.Kind != SetKind.Warmup)
-                    .Select(s => new { s.ActualWeightLb, s.ActualReps, s.ActualSeconds }).ToList(),
+                    .Select(s => new { s.ActualWeightLb, s.ActualReps, s.ActualSeconds, s.ActualDistanceMi }).ToList(),
             })
             .ToListAsync();
         return rows.OrderBy(r => r.StartedAt)
@@ -169,7 +173,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
             .ToDictionary(g => g.Key, g => g
                 .GroupBy(r => r.SessionId) // an exercise twice in one session counts together
                 .Select(s => new DoneSession(s.Key, DateOnly.FromDateTime(history.ToLocal(s.First().StartedAt)),
-                    s.SelectMany(r => r.Sets).Select(x => new GoalSet(x.ActualWeightLb, x.ActualReps, x.ActualSeconds)).ToList()))
+                    s.SelectMany(r => r.Sets).Select(x => new GoalSet(x.ActualWeightLb, x.ActualReps, x.ActualSeconds, x.ActualDistanceMi)).ToList()))
                 .ToList());
     }
 
@@ -330,6 +334,7 @@ public sealed class GoalService(IDbContextFactory<AppDb> dbf, SettingsService se
         {
             TrackingType.WeightReps or TrackingType.WeightTime => w.Max(x => x.WeightLb ?? 0),
             TrackingType.Reps => w.Max(x => x.Reps ?? 0),
+            TrackingType.Distance => w.Max(x => x.DistanceMi ?? 0),
             _ => w.Max(x => x.Seconds ?? 0),
         };
         var e1rm = tracking == TrackingType.WeightReps

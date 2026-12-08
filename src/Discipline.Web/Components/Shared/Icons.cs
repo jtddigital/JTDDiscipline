@@ -27,6 +27,8 @@ public static class Icons
         ["timer"] = "<circle cx=\"12\" cy=\"13.5\" r=\"7.5\"/><path d=\"M12 9.5v4l2.5 2M10 2.5h4M18.5 6l1.5-1.5\"/>",
         ["clock"] = "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M12 7.5V12l3 2\"/>",
         ["grip"] = "<g fill=\"currentColor\" stroke=\"none\"><circle cx=\"9\" cy=\"6\" r=\"1.4\"/><circle cx=\"15\" cy=\"6\" r=\"1.4\"/><circle cx=\"9\" cy=\"12\" r=\"1.4\"/><circle cx=\"15\" cy=\"12\" r=\"1.4\"/><circle cx=\"9\" cy=\"18\" r=\"1.4\"/><circle cx=\"15\" cy=\"18\" r=\"1.4\"/></g>",
+        ["run"] = "<circle cx=\"15\" cy=\"4.5\" r=\"1.8\"/><path d=\"M7.5 10 11 7.5l3.5 1.5 1.5 3 3 1M11 7.5l-1.8 5 3.6 2.5-1.3 5.5M9.2 12.5 7.5 16H4\"/>",
+        ["scale"] = "<rect x=\"3.5\" y=\"3.5\" width=\"17\" height=\"17\" rx=\"4\"/><path d=\"M8.2 10a4.8 4.8 0 0 1 7.6 0\"/><path d=\"m12 10.5 1.6-2.3\"/>",
         ["calendar"] = "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"3\"/><path d=\"M3.5 10h17M8 3v4M16 3v4\"/>",
         ["more"] = "<g fill=\"currentColor\" stroke=\"none\"><circle cx=\"5.5\" cy=\"12\" r=\"1.6\"/><circle cx=\"12\" cy=\"12\" r=\"1.6\"/><circle cx=\"18.5\" cy=\"12\" r=\"1.6\"/></g>",
         ["phone"] = "<rect x=\"7\" y=\"2.5\" width=\"10\" height=\"19\" rx=\"2.5\"/><path d=\"M11 18h2\"/>",

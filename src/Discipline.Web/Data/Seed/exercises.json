@@ -174,5 +174,10 @@
   {"key": "sled-push", "name": "Sled Push", "primary": "FullBody", "secondary": ["Quads", "Glutes"], "equipment": "Other", "tracking": "WeightTime", "increment": 10, "unilateral": false, "needs": ["Sled"]},
   {"key": "bear-crawl", "name": "Bear Crawl", "primary": "FullBody", "secondary": ["Shoulders", "Core"], "equipment": "Bodyweight", "tracking": "Time", "increment": 5, "unilateral": false},
   {"key": "jumping-jacks", "name": "Jumping Jacks", "primary": "FullBody", "secondary": ["Calves"], "equipment": "Bodyweight", "tracking": "Time", "increment": 10, "unilateral": false},
-  {"key": "high-knees", "name": "High Knees", "primary": "FullBody", "secondary": ["Quads", "Core"], "equipment": "Bodyweight", "tracking": "Time", "increment": 5, "unilateral": false}
+  {"key": "high-knees", "name": "High Knees", "primary": "FullBody", "secondary": ["Quads", "Core"], "equipment": "Bodyweight", "tracking": "Time", "increment": 5, "unilateral": false},
+  {"key": "run", "name": "Run", "primary": "Cardio", "secondary": ["Quads", "Calves"], "equipment": "Bodyweight", "tracking": "Distance", "increment": 0.25, "unilateral": false},
+  {"key": "treadmill-run", "name": "Treadmill Run", "primary": "Cardio", "secondary": ["Quads", "Calves"], "equipment": "Other", "tracking": "Distance", "increment": 0.25, "unilateral": false, "needs": ["Treadmill"]},
+  {"key": "walk", "name": "Walk", "primary": "Cardio", "secondary": ["Calves"], "equipment": "Bodyweight", "tracking": "Distance", "increment": 0.25, "unilateral": false},
+  {"key": "treadmill-walk", "name": "Treadmill Walk", "primary": "Cardio", "secondary": ["Calves"], "equipment": "Other", "tracking": "Distance", "increment": 0.25, "unilateral": false, "needs": ["Treadmill"]},
+  {"key": "hike", "name": "Hike", "primary": "Cardio", "secondary": ["Quads", "Glutes"], "equipment": "Bodyweight", "tracking": "Distance", "increment": 0.5, "unilateral": false}
 ]

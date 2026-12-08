@@ -11,20 +11,23 @@ public enum GoalKind
     Reps,
     /// <summary>Seconds held in one set.</summary>
     Time,
+    /// <summary>Miles in one run or walk [CAR-01].</summary>
+    Distance,
 }
 
 /// <summary>A goal's target. Unused fields are null.</summary>
-public sealed record GoalTarget(GoalKind Kind, decimal? WeightLb = null, int? Reps = null, int? Sets = null, int? Seconds = null)
+public sealed record GoalTarget(GoalKind Kind, decimal? WeightLb = null, int? Reps = null, int? Sets = null, int? Seconds = null, decimal? DistanceMi = null)
 {
     /// <summary>The number a measurement must reach: lb for SetsReps and E1rm, reps, or seconds.</summary>
     public decimal Value => Kind switch
     {
         GoalKind.SetsReps or GoalKind.E1rm => WeightLb ?? 0,
         GoalKind.Reps => Reps ?? 0,
+        GoalKind.Distance => DistanceMi ?? 0,
         _ => Seconds ?? 0,
     };
 
-    public string Unit => Kind switch { GoalKind.Reps => "reps", GoalKind.Time => "s", _ => "lb" };
+    public string Unit => Kind switch { GoalKind.Reps => "reps", GoalKind.Time => "s", GoalKind.Distance => "mi", _ => "lb" };
 
     /// <summary>"5 × 5 @ 315 lb", "e1RM 405 lb", "20 reps", "2 min".</summary>
     public string Describe() => Kind switch
@@ -33,12 +36,13 @@ public sealed record GoalTarget(GoalKind Kind, decimal? WeightLb = null, int? Re
         GoalKind.E1rm => $"e1RM {Format.Lb(WeightLb ?? 0)} lb",
         GoalKind.Reps when WeightLb is > 0 => $"{Reps} reps @ +{Format.Lb(WeightLb.Value)} lb",
         GoalKind.Reps => $"{Reps} reps",
+        GoalKind.Distance => $"{Format.Miles(DistanceMi ?? 0)} mi",
         _ => Format.Seconds(Seconds ?? 0),
     };
 }
 
 /// <summary>One completed working set, as the goal math sees it.</summary>
-public readonly record struct GoalSet(decimal? WeightLb, int? Reps, int? Seconds);
+public readonly record struct GoalSet(decimal? WeightLb, int? Reps, int? Seconds, decimal? DistanceMi = null);
 
 /// <summary>A dated measurement, for the trend.</summary>
 public readonly record struct GoalPoint(DateOnly Date, decimal Value);
@@ -77,6 +81,11 @@ public static class GoalMath
                 var reps = list.Where(s => (s.WeightLb ?? 0) >= min && s.Reps is > 0).Select(s => s.Reps!.Value).DefaultIfEmpty(0).Max();
                 return reps > 0 ? reps : null;
             }
+            case GoalKind.Distance:
+            {
+                var mi = list.Where(s => s.DistanceMi is > 0).Select(s => s.DistanceMi!.Value).DefaultIfEmpty(0).Max();
+                return mi > 0 ? mi : null;
+            }
             default:
             {
                 var secs = list.Where(s => s.Seconds is > 0).Select(s => s.Seconds!.Value).DefaultIfEmpty(0).Max();
@@ -89,7 +98,7 @@ public static class GoalMath
 
     /// <summary>A plan's sets as if every one were done as written.</summary>
     public static IEnumerable<GoalSet> AsDone(IEnumerable<PlannedSet> plan) =>
-        plan.Where(p => p.IsWorking).Select(p => new GoalSet(p.WeightLb, p.Reps, p.Seconds));
+        plan.Where(p => p.IsWorking).Select(p => new GoalSet(p.WeightLb, p.Reps, p.Seconds, p.DistanceMi));
 
     /// <summary>
     /// Runs the program forward, every session hit as planned. Returns the plan of each session in turn,
@@ -102,7 +111,7 @@ public static class GoalMath
         {
             var plan = SetPlanner.Plan(p, s, loading);
             yield return plan;
-            var performed = plan.Select(x => new PerformedSet(x.Kind, x.WeightLb, x.Reps, x.Seconds, x.WeightLb, x.Reps, x.Seconds, true)).ToList();
+            var performed = plan.Select(x => new PerformedSet(x.Kind, x.WeightLb, x.Reps, x.Seconds, x.WeightLb, x.Reps, x.Seconds, true, x.DistanceMi, x.DistanceMi)).ToList();
             var next = ProgressionEngine.Evaluate(p, s, performed, loading).Next;
             if (next == s) yield break; // the rule no longer moves (manual, or at a cap)
             s = next;

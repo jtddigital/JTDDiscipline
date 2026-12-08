@@ -14,6 +14,10 @@
 
 **Goals:** set a target on an exercise (sets × reps at a weight, estimated 1RM, reps or hold time). The Goals screen shows your progress, the session and date your program gets you there if you hit every session, where your recent trend lands, and every lift of your program 4 and 8 weeks out. History shows them too, and its chart continues each lift along the plan.
 
+**Runs and walks:** add Run, Walk, Hike or a treadmill version to a workout. Log distance and time; you'll see your pace and estimated calories. In the builder, a run can add distance or time each session.
+
+**Body & trends:** log your body weight, or let a Home Assistant scale fill it in. See your weight and training over a week, months or years. On Today, the ⋯ button on the stats card picks the period the totals cover, including a start date.
+
 On a phone, use the Home Assistant Companion app. The screen stays awake during a workout.
 
 ## Settings
@@ -22,6 +26,8 @@ Everything is set in the app's own **Settings** page, not on this app's Configur
 
 - **Appearance:** accent color, glow, chart colors, big numbers, haptics.
 - **Equipment:** how many of each plate you own, your bars, dumbbells, kettlebells and other gear. Target weights round to what you can actually load. The **Plate calculator** shows what to put on each side, and the **My equipment** filter on Exercises hides what you can't do.
+- **Cardio:** how calories are estimated. Choose the body weight to use (your latest logged weight, or a fixed one), gross or net calories, treadmill incline, outdoor grade, and an adjustment % to match your watch.
+- **Body weight:** choose a Home Assistant sensor that reports your weight, such as a smart scale (kg or lb). It's read every 15 minutes, or now with **Sync now**, and its recorded history is imported when you first choose it. Without a sensor, log your weight on Body & trends.
 - **Rest timer:** auto-start and a haptic alert when rest is over.
 - **Home Assistant:** turn sensors and events on or off.
 - **Data & export:** export every set as CSV, or download the database.
@@ -77,3 +83,5 @@ Report problems at <https://github.com/jtddigital/JTDDiscipline/issues>.
 ## Troubleshooting
 
 **Buttons or filters don't respond.** Discipline's buttons work over a live connection between your browser and the app. If that connection can't start, a notice appears at the top of the page with the reason. Open **Settings → Apps → Discipline → Log** (in older versions, **Settings → Add-ons**). It shows a line each time a page connects (`Live connection … opened`), how it connected (`Hub WebSocket opening`), and any errors the browser reported (`Browser …`). Copy those lines into an issue on GitHub.
+
+**The body weight sensor doesn't update.** Settings › Body weight shows the last result under the sensor. "No such entity" means the entity id is wrong. A unit other than kg, lb or st means the sensor isn't reporting a weight. Readings the sensor reports as `unknown` or `unavailable` are skipped.

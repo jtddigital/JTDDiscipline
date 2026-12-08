@@ -7,6 +7,7 @@
 @inject NavigationManager Nav
 @inject IJSRuntime JS
 @inject TimeProvider Clock
+@inject BodyService Body
 
 <PageTitle>@(_s?.Name ?? "Workout") · Discipline</PageTitle>
 
@@ -103,7 +104,63 @@ else
                                     <span class="muted" style="font-size:12px">Last time: @last</span>
                                 }
                             </div>
-                            @if (IsTimed(ex) && _holdStart is { } started)
+                            @if (IsRun(ex))
+                            {
+                                @* Runs and walks: distance and time, pace and calories [CAR-01, CAR-03] *@
+                                @if (_holdStart is { } runStart)
+                                {
+                                    <div class="hold" data-timer>
+                                        <div class="label">@(set.TargetDistanceMi is null && set.TargetSeconds is { } ts ? $"Target {Format.Seconds(ts)}" : "Running")</div>
+                                        @if (set.TargetDistanceMi is null && set.TargetSeconds is { } goal)
+                                        {
+                                            <div class="clock" data-ends="@Ui.Epoch(runStart.AddSeconds(goal))" data-total="@goal" data-overtime data-buzz></div>
+                                        }
+                                        else
+                                        {
+                                            <div class="clock" data-since="@Ui.Epoch(runStart)"></div>
+                                        }
+                                        <div class="muted small">@(set.TargetDistanceMi is { } tmi ? $"Target {Format.Miles(tmi)} mi" : "Stop when you're done")</div>
+                                    </div>
+                                    <button class="btn primary log-btn" @onclick="StopRun"><Icon Name="check" />Stop timer</button>
+                                    <button class="btn ghost block" style="margin-top:6px" @onclick="() => _holdStart = null">Cancel timer</button>
+                                }
+                                else
+                                {
+                                    <div class="steppers run">
+                                        <div class="bigstep">
+                                            <button class="pm" aria-label="Shorter distance" @onclick="() => _mi = Math.Max(0, (_mi ?? 0) - 0.1m)"><Icon Name="minus" /></button>
+                                            <b><input inputmode="decimal" aria-label="Distance in miles" @bind:get="Ui.Mi(_mi ?? 0)" @bind:set="v => _mi = ParseDec(v, _mi)" @bind:event="onchange" style="width:@(Math.Max(2, Ui.Mi(_mi ?? 0).Length) + 0.5)ch" /><small>mi</small></b>
+                                            <button class="pm" aria-label="Longer distance" @onclick="() => _mi = (_mi ?? 0) + 0.1m"><Icon Name="plus" /></button>
+                                        </div>
+                                        <div class="bigstep">
+                                            <button class="pm" aria-label="Less time" @onclick="() => _sec = Math.Max(0, (_sec ?? 0) - 60)"><Icon Name="minus" /></button>
+                                            <b><input inputmode="text" aria-label="Time, minutes:seconds" placeholder="mm:ss" @bind:get="_sec is > 0 ? Format.Duration(_sec.Value) : string.Empty" @bind:set="v => _sec = Ui.ParseDuration(v) ?? _sec" @bind:event="onchange" style="width:@(Math.Max(4, (_sec is > 0 ? Format.Duration(_sec.Value) : "mm:ss").Length) + 0.5)ch" /><small>time</small></b>
+                                            <button class="pm" aria-label="More time" @onclick="() => _sec = (_sec ?? 0) + 60"><Icon Name="plus" /></button>
+                                        </div>
+                                    </div>
+                                    <div class="run-est row gap12 muted small" aria-live="polite">
+                                        @if (Cardio.Pace(_mi, _sec) is { } pace)
+                                        {
+                                            <span><b class="t2 num">@pace</b></span>
+                                            <span><Icon Name="flame" Class="sm" /><b class="t2 num">≈ @Cardio.Calories(ex.Exercise.Name, _mi ?? 0, _sec ?? 0, _cal)</b> kcal</span>
+                                        }
+                                        else
+                                        {
+                                            <span>Enter the distance and time for pace and calories</span>
+                                        }
+                                    </div>
+                                    <button class="btn primary log-btn" @onclick="() => LogAsync(set)" disabled="@_busy"><Icon Name="check" />@(set.Completed ? "Save" : "Log run")</button>
+                                    @if (set.Completed)
+                                    {
+                                        <button class="btn ghost block" style="margin-top:6px" @onclick="() => _editSetId = null">Cancel</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn ghost block" style="margin-top:6px" @onclick="StartHold"><Icon Name="timer" />Start timer</button>
+                                    }
+                                }
+                            }
+                            else if (IsTimed(ex) && _holdStart is { } started)
                             {
                                 <div class="hold" data-timer>
                                     <div class="label">Hold</div>
@@ -163,11 +220,19 @@ else
                         <button class="set @(set.Completed ? "done" : "todo") @(miss ? "miss" : "")" @onclick="() => TapSet(set)" disabled="@ex.Skipped"
                                 aria-label="@(set.Completed ? "Edit" : "Go to") set @label">
                             <span class="n @(set.Kind == SetKind.Warmup ? "w" : "")">@label</span>
-                            @if (HasWeight(ex))
+                            @if (IsRun(ex))
+                            {
+                                var mi = set.Completed ? set.ActualDistanceMi : set.TargetDistanceMi;
+                                var sec = set.Completed ? set.ActualSeconds : set.TargetSeconds;
+                                <span class="v">@(mi is { } m ? Format.Miles(m) : "–")<small>mi</small></span>
+                                <span class="v r">@(sec is > 0 ? Format.Duration(sec.Value) : "–")</span>
+                            }
+                            else if (HasWeight(ex))
                             {
                                 <span class="v">@Ui.Lb(set.Completed ? set.ActualWeightLb : set.TargetWeightLb)<small>lb</small></span>
                             }
-                            @if (IsTimed(ex))
+                            @if (IsRun(ex)) { }
+                            else if (IsTimed(ex))
                             {
                                 <span class="v r">@(set.Completed ? set.ActualSeconds : set.TargetSeconds)<small>s</small></span>
                             }
@@ -175,7 +240,7 @@ else
                             {
                                 <span class="v r">@(set.Completed ? set.ActualReps : set.TargetReps)@(!set.Completed && set.Kind == SetKind.Amrap ? "+" : "")<small>reps</small></span>
                             }
-                            @if (!HasWeight(ex)) { <span></span> }
+                            @if (!HasWeight(ex) && !IsRun(ex)) { <span></span> }
                             <span class="ck">@if (set.Completed) {<Icon Name="check" />}</span>
                         </button>
                     }
@@ -312,8 +377,9 @@ else
     private int _cur;
     private int? _editSetId;
     private int? _valuesFor;
-    private decimal? _w;
+    private decimal? _w, _mi;
     private int? _r, _sec;
+    private CalorieSettings _cal = CalorieSettings.Default;
     private DateTime? _holdStart;
     private Sheet _sheet;
     private string _query = "";
@@ -340,6 +406,7 @@ else
     protected override async Task OnInitializedAsync()
     {
         await ReloadAsync(jumpToOpen: true);
+        _cal = await Body.CaloriesAsync();
         if (_s is not null) _last = await Workouts.LastTimeAsync(_s.Id, _s.Exercises.Select(e => e.ExerciseId).ToList());
         _loaded = true;
     }
@@ -398,7 +465,7 @@ else
         _holdStart = null;
         if (set.Completed)
         {
-            (_w, _r, _sec) = (set.ActualWeightLb, set.ActualReps, set.ActualSeconds);
+            (_w, _r, _sec, _mi) = (set.ActualWeightLb, set.ActualReps, set.ActualSeconds, set.ActualDistanceMi);
             return;
         }
         // Carry a weight change forward within the same kind of set (e.g. went lighter on set 2).
@@ -406,16 +473,19 @@ else
         _w = prev is not null && prev.TargetWeightLb == set.TargetWeightLb ? prev.ActualWeightLb : set.TargetWeightLb;
         _r = set.TargetReps;
         _sec = set.TargetSeconds;
+        _mi = set.TargetDistanceMi;
         if (HasWeight(ex) && _w is null) _w = 0;
     }
 
     private static bool IsTimed(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime;
+    private static bool IsRun(SessionExercise ex) => ex.Exercise.Tracking == TrackingType.Distance;
     private static bool HasWeight(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.WeightReps or TrackingType.WeightTime
                                                          || (ex.Exercise.Tracking == TrackingType.Reps && ex.Sets.Any(s => s.TargetWeightLb is > 0));
     private decimal WeightStep(SessionExercise ex) => Settings.Loading.StepFor(ex.Exercise.Equipment);
 
     private static bool Missed(SessionSet s) =>
-        (s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts);
+        s.TargetDistanceMi is { } td ? (s.ActualDistanceMi ?? 0) < td
+        : (s.TargetReps is { } tr && (s.ActualReps ?? 0) < tr) || (s.TargetSeconds is { } ts && (s.ActualSeconds ?? 0) < ts);
 
     private sealed record PlateInfo(IReadOnlyList<decimal>? PerSide, decimal BaseLb, string What, string Href);
 
@@ -456,6 +526,7 @@ else
             TrackingType.WeightTime => $"{w.Count} × {Format.Seconds(w[0].TargetSeconds ?? 0)} @ {Ui.Lb(w[0].TargetWeightLb)} lb",
             TrackingType.Reps when w[0].TargetWeightLb is > 0 => $"{w.Count} × {reps} +{Ui.Lb(w[0].TargetWeightLb)} lb",
             TrackingType.Reps => $"{w.Count} × {reps}",
+            TrackingType.Distance => (w.Count > 1 ? $"{w.Count} × " : "") + (w[0].TargetDistanceMi is { } mi ? $"{Format.Miles(mi)} mi" : Format.Seconds(w[0].TargetSeconds ?? 0)),
             _ when w.Select(x => x.TargetWeightLb).Distinct().Count() > 1 => $"{w.Count} sets · top {Ui.Lb(w.Max(x => x.TargetWeightLb))} lb",
             _ => $"{w.Count} × {reps}{(w[^1].Kind == SetKind.Amrap ? "+" : "")} @ {Ui.Lb(w[0].TargetWeightLb)} lb",
         };
@@ -490,6 +561,7 @@ else
                     TrackingType.Time => Format.Seconds(s.TargetSeconds ?? 0),
                     TrackingType.WeightTime => $"{Ui.Lb(s.TargetWeightLb)} × {Format.Seconds(s.TargetSeconds ?? 0)}",
                     TrackingType.Reps => $"{s.TargetReps} reps",
+                    TrackingType.Distance => s.TargetDistanceMi is { } mi ? $"{Format.Miles(mi)} mi" : Format.Seconds(s.TargetSeconds ?? 0),
                     _ => $"{Ui.Lb(s.TargetWeightLb)} × {s.TargetReps}",
                 };
                 var setNo = s.Kind == SetKind.Warmup ? "warm-up" : $"set {e.Sets.Count(x => x.Kind != SetKind.Warmup && x.Index <= s.Index)}";
@@ -525,7 +597,8 @@ else
         try
         {
             var ex = Current!;
-            await Workouts.LogSetAsync(set.Id, HasWeight(ex) ? _w : null, IsTimed(ex) ? null : _r, IsTimed(ex) ? _sec : null);
+            if (IsRun(ex)) await Workouts.LogSetAsync(set.Id, null, null, _sec is > 0 ? _sec : null, _mi is >= 0 ? Math.Round(_mi.Value, 2) : null);
+            else await Workouts.LogSetAsync(set.Id, HasWeight(ex) ? _w : null, IsTimed(ex) ? null : _r, IsTimed(ex) ? _sec : null);
             if (Settings.Haptics) _ = JS.InvokeVoidAsync("discipline.vibrate", 25).AsTask();
             var wasEdit = set.Completed;
             _editSetId = null;
@@ -545,6 +618,14 @@ else
         _sec = Math.Max(1, (int)Math.Round((Clock.GetUtcNow().UtcDateTime - start).TotalSeconds));
         _holdStart = null;
         await LogAsync(set);
+    }
+
+    /// <summary>Stops the run timer and puts the time in; the distance is entered before logging [CAR-01].</summary>
+    private void StopRun()
+    {
+        if (_holdStart is not { } start) return;
+        _sec = Math.Max(1, (int)Math.Round((Clock.GetUtcNow().UtcDateTime - start).TotalSeconds));
+        _holdStart = null;
     }
 
     private async Task UndoAsync(SessionSet set)

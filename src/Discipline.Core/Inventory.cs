@@ -19,13 +19,14 @@ public enum Gear
     Ghd = 1 << 11,
     /// <summary>Loose plates (plate pinch, Svend press). Owned when any plate is.</summary>
     Plates = 1 << 12,
+    Treadmill = 1 << 13,
 }
 
 public static class GearInfo
 {
     /// <summary>Accessories the user toggles in Settings › Equipment, in display order.</summary>
     public static readonly Gear[] Toggles =
-        [Gear.Bench, Gear.Rack, Gear.PullUpBar, Gear.DipStation, Gear.Box, Gear.Ghd, Gear.Sled, Gear.JumpRope, Gear.BattleRopes, Gear.AbWheel];
+        [Gear.Bench, Gear.Rack, Gear.PullUpBar, Gear.DipStation, Gear.Box, Gear.Ghd, Gear.Sled, Gear.JumpRope, Gear.BattleRopes, Gear.AbWheel, Gear.Treadmill];
 
     public static string Label(this Gear g) => g switch
     {

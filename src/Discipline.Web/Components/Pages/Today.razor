@@ -6,6 +6,7 @@
 @inject SettingsService Settings
 @inject GoalService Goals
 @inject NavigationManager Nav
+@inject BodyService Body
 
 <PageTitle>Today · Discipline</PageTitle>
 
@@ -121,8 +122,10 @@
             @if (_lifts.Count > 0)
             {
                 var series = _snap!.Series[_chartLift];
-                var pts = series.Points;
-                var first = pts.FirstOrDefault(p => p.Local >= pts[^1].Local.AddDays(-56)) ?? pts[0];
+                // The chart follows Today's period when it holds at least two sessions [TOD-01].
+                var inPeriod = series.Points.Where(p => _period.Contains(DateOnly.FromDateTime(p.Local))).ToList();
+                var pts = inPeriod.Count >= 2 ? inPeriod : series.Points.TakeLast(24).ToList();
+                var first = inPeriod.Count >= 2 ? pts[0] : pts.FirstOrDefault(p => p.Local >= pts[^1].Local.AddDays(-56)) ?? pts[0];
                 var gain = pts[^1].Value - first.Value;
                 <section class="card">
                     <div class="row between start wrap-row gap12">
@@ -148,7 +151,7 @@
                         }
                     </div>
                     <div style="margin-top:12px">
-                        <LineChart Series="@([new LineChart.Line(series.Name, Settings.ChartAccent ? "var(--accent)" : "#9B8CFF", pts.TakeLast(24).Select(p => new LineChart.Point(p.Local, (double)p.Value)).ToList(), Area: true)])" Height="126" />
+                        <LineChart Series="@([new LineChart.Line(series.Name, Settings.ChartAccent ? "var(--accent)" : "#9B8CFF", pts.Select(p => new LineChart.Point(p.Local, (double)p.Value)).ToList(), Area: true)])" Height="126" />
                     </div>
                 </section>
             }
@@ -179,11 +182,48 @@
                     }
                 </div>
                 <div class="divider" style="margin:18px 0"></div>
-                <div class="stats3">
-                    <div class="stat"><div class="label">Streak</div><div class="v" style="margin-top:6px">@_streak<small>wk@(_streak == 1 ? "" : "s")</small></div></div>
-                    <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">@VolumeValue<small>@VolumeUnit</small></div></div>
-                    <div class="stat"><div class="label">Time</div><div class="v" style="margin-top:6px">@Ui.Hours(WeekTime)<small>h</small></div></div>
+                @* Stats over a period chosen from a menu [TOD-01] *@
+                <div class="row between" style="position:relative">
+                    <div class="label">Totals · <span data-test="period-label">@Periods.Label(_period)</span></div>
+                    <button class="btn icon ghost" aria-label="Choose the period" aria-haspopup="menu" aria-expanded="@(_menu ? "true" : "false")" @onclick="ToggleMenu"><Icon Name="more" /></button>
+                    @if (_menu)
+                    {
+                        <button class="pop-scrim" aria-label="Close" tabindex="-1" @onclick="() => _menu = false"></button>
+                        <div class="pop" role="menu" aria-label="Period">
+                            @foreach (var (key, label) in Periods.TodayOptions.Where(o => o.Key != "since"))
+                            {
+                                <button role="menuitemradio" aria-checked="@(_period.Key == key ? "true" : "false")" class="@(_period.Key == key ? "on" : "")" @onclick="() => SetPeriodAsync(key)">@label@if (_period.Key == key) {<Icon Name="check" Class="sm" />}</button>
+                            }
+                            <div class="pop-since">
+                                <span class="@(_period.Key == "since" ? "accent" : "muted")">Since</span>
+                                <input type="date" class="input" aria-label="Start date" max="@_today.ToString("yyyy-MM-dd")" @bind="_sinceDraft" />
+                                <button class="btn sm primary" disabled="@(_sinceDraft is null)" @onclick="ApplySinceAsync">Show</button>
+                            </div>
+                        </div>
+                    }
                 </div>
+                <div class="stats3" style="margin-top:10px">
+                    <div class="stat"><div class="label">Workouts</div><div class="v" style="margin-top:6px">@_stats.Workouts</div></div>
+                    <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">@VolumeValue<small>@VolumeUnit</small></div></div>
+                    <div class="stat"><div class="label">Time</div><div class="v" style="margin-top:6px">@Ui.Hours(_stats.Time)<small>h</small></div></div>
+                </div>
+                @if (_stats.Miles > 0)
+                {
+                    <div class="stats3" style="margin-top:14px">
+                        <div class="stat"><div class="label">Distance</div><div class="v" style="margin-top:6px">@Format.Miles(Math.Round(_stats.Miles, 1))<small>mi</small></div></div>
+                        <div class="stat"><div class="label">Run time</div><div class="v" style="margin-top:6px">@Ui.Hours(TimeSpan.FromSeconds(_stats.RunSeconds))<small>h</small></div></div>
+                        <div class="stat"><div class="label">Calories</div><div class="v" style="margin-top:6px">@_stats.Calories.ToString("N0")<small>kcal</small></div></div>
+                    </div>
+                }
+                <a class="list-row bw-today" href="body" style="margin-top:12px">
+                    <div class="ico-tile"><Icon Name="scale" /></div>
+                    <div class="grow" style="min-width:0">
+                        <div class="row-title">Body weight</div>
+                        <div class="muted small">@(_bwLatest is null ? "Log your weight" : _bw is { } t && t.Daily.Count >= 2 ? $"{Signed(t.Change)} lb · {char.ToLowerInvariant(Periods.Label(_period)[0])}{Periods.Label(_period)[1..]}" : "Body & trends")</div>
+                    </div>
+                    @if (_bwLatest is { } lb) { <div class="ex-target">@Format.Lb(lb) lb</div> }
+                    <Icon Name="right" Class="sm muted" />
+                </a>
             </section>
 
             @if (_goals.Count > 0)
@@ -239,6 +279,13 @@
     private int? _swapDayId;
     /// <summary>Open goals, up to three [GOAL-06].</summary>
     private List<GoalView> _goals = [];
+    /// <summary>Today's stats period [TOD-01].</summary>
+    private Period _period = Periods.Of("week", DateOnly.MinValue.AddYears(1));
+    private PeriodStats _stats = new(default, 0, 0, 0, 0, 0, 0, 0);
+    private WeightTrend? _bw;
+    private decimal? _bwLatest;
+    private bool _menu;
+    private DateOnly? _sinceDraft;
 
     protected override async Task OnInitializedAsync()
     {
@@ -268,6 +315,10 @@
                 .Take(4).Select(f => (f.ExerciseId, ShortName(f.Name))).ToList();
         if (_lifts.All(l => l.Id != _chartLift)) _chartLift = _lifts.FirstOrDefault().Id;
         _goals = (await Goals.ListAsync()).Where(g => !g.Reached).Take(3).ToList();
+        _period = Periods.Of(Settings.TodayPeriod, _today, Settings.TodaySince);
+        _stats = _snap.Stats(_period, await Body.CaloriesAsync());
+        (_bw, _) = await Body.TrendAsync(_period);
+        _bwLatest = await Body.LatestAsync();
         _loaded = true;
     }
 
@@ -281,13 +332,34 @@
     private int DayIndex => _next is null ? 0 : _next.Program.Days.FindIndex(d => d.Id == _next.Day.Id);
     private WorkoutDay SwapDay => _next!.Program.Days[(DayIndex + 1) % _next.Program.Days.Count];
 
+    private void ToggleMenu()
+    {
+        _menu = !_menu;
+        _sinceDraft = Settings.TodaySince ?? _today.AddDays(-30);
+    }
+
+    private async Task SetPeriodAsync(string key)
+    {
+        _menu = false;
+        await Settings.SetAsync(SettingsService.Keys.TodayPeriod, key);
+    }
+
+    private async Task ApplySinceAsync()
+    {
+        if (_sinceDraft is not { } d) return;
+        _menu = false;
+        await Settings.SetAsync(SettingsService.Keys.TodaySince, (d > _today ? _today : d).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        await Settings.SetAsync(SettingsService.Keys.TodayPeriod, "since");
+    }
+
+    private static string Signed(decimal v) => v > 0 ? $"+{Format.Lb(v)}" : v < 0 ? $"−{Format.Lb(-v)}" : "±0";
+
     private IEnumerable<SessionSummary> ThisWeek => _snap!.Between(HistorySnapshot.WeekStart(_today), HistorySnapshot.WeekStart(_today).AddDays(7));
     private int WeekDone => ThisWeek.Select(s => DateOnly.FromDateTime(s.StartedLocal)).Distinct().Count();
     private int WeekPlanned => Math.Max(WeekDone, _next?.Program.DaysPerWeek ?? _week.Count(d => d.State != DayState.Rest && !d.IsToday));
-    private decimal WeekVolume => ThisWeek.Sum(s => s.Volume);
+    private decimal WeekVolume => _stats.Volume;
     private string VolumeValue => WeekVolume >= 1000 ? (WeekVolume / 1000).ToString("0.#", CultureInfo.InvariantCulture) : Ui.N(WeekVolume);
     private string VolumeUnit => WeekVolume >= 1000 ? "k lb" : "lb";
-    private TimeSpan WeekTime => TimeSpan.FromTicks(ThisWeek.Sum(s => s.Duration.Ticks));
 
     private int ActivePlanned => _active!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup);
     private int ActiveDone => _active!.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Count(s => s.Kind != SetKind.Warmup && s.Completed);

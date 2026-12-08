@@ -106,9 +106,21 @@ else
                                 <div class="steps">
                                     @if (l.Rule != RuleType.Wave && !(l.Rule == RuleType.Tiered && l.Tier < 3))
                                     {
-                                        <Stepper Label="Sets" Value="l.Sets" Min="1" Max="20" ValueChanged="v => SaveLift(l, x => x.Sets = (int)v)" />
+                                        <Stepper Label="@(t == TrackingType.Distance ? "Runs" : "Sets")" Value="l.Sets" Min="1" Max="20" ValueChanged="v => SaveLift(l, x => x.Sets = (int)v)" />
                                     }
-                                    @if (t is TrackingType.Time or TrackingType.WeightTime)
+                                    @if (t == TrackingType.Distance)
+                                    {
+                                        @* Runs: a distance or a time to go for [CAR-02] *@
+                                        @if (RunByTime(l))
+                                        {
+                                            <Stepper Label="@(l.Rule == RuleType.Time ? "Start time" : "Time")" Value="l.Seconds" Step="60" Min="60" Max="36000" Display="@Format.Seconds(l.Seconds)" ValueChanged="v => SaveLift(l, x => x.Seconds = (int)v)" />
+                                        }
+                                        else
+                                        {
+                                            <Stepper Label="@(l.Rule == RuleType.Linear ? "Start distance" : "Distance")" Value="l.DistanceMi" Step="0.25m" Min="0.05m" Max="200" Display="@Format.Miles(l.DistanceMi)" Unit="mi" ValueChanged="v => SaveLift(l, x => x.DistanceMi = v)" />
+                                        }
+                                    }
+                                    else if (t is TrackingType.Time or TrackingType.WeightTime)
                                     {
                                         <Stepper Label="Time per set" Value="l.Seconds" Step="5" Min="5" Max="3600" Display="@Format.Seconds(l.Seconds)" ValueChanged="v => SaveLift(l, x => x.Seconds = (int)v)" />
                                     }
@@ -125,7 +137,7 @@ else
                                     {
                                         <Stepper Label="Training max" Value="l.TrainingMaxLb ?? l.StartWeightLb" Step="@WeightStep(l)" Min="0" Unit="lb" ValueChanged="v => SaveLift(l, x => x.TrainingMaxLb = v)" />
                                     }
-                                    else if (t != TrackingType.Time)
+                                    else if (t is not (TrackingType.Time or TrackingType.Distance))
                                     {
                                         <Stepper Label="@(t == TrackingType.Reps ? "Added weight" : l.Rule == RuleType.LinearReps ? "Weight" : "Start weight")" Value="l.StartWeightLb" Step="@WeightStep(l)" Min="0" Unit="lb" ValueChanged="v => SaveLift(l, x => x.StartWeightLb = v)" />
                                     }
@@ -148,12 +160,29 @@ else
                                             }
                                         </select>
                                     }
+                                    @if (t == TrackingType.Distance && l.Rule == RuleType.None)
+                                    {
+                                        <div class="seg" role="group" aria-label="Target">
+                                            <button class="@(RunByTime(l) ? "" : "on")" @onclick="() => SaveLift(l, x => x.DistanceMi = x.DistanceMi > 0 ? x.DistanceMi : 1)">Distance</button>
+                                            <button class="@(RunByTime(l) ? "on" : "")" @onclick="() => SaveLift(l, x => x.DistanceMi = 0)">Time</button>
+                                        </div>
+                                    }
                                     <span class="t2 grow" style="min-width:200px">@Ui.RuleSummary(l)</span>
                                 </div>
                                 @if (l.Rule != RuleType.None)
                                 {
                                     <div class="steps">
-                                        @if (l.Rule == RuleType.Time)
+                                        @if (t == TrackingType.Distance && l.Rule == RuleType.Linear)
+                                        {
+                                            <Stepper Label="+ per session" Value="l.DistanceIncrementMi" Step="0.05m" Min="0.05m" Max="5" Display="@Format.Miles(l.DistanceIncrementMi)" Unit="mi" ValueChanged="v => SaveLift(l, x => x.DistanceIncrementMi = v)" />
+                                            <Stepper Label="Stop at" Value="l.MaxDistanceMi ?? 0" Step="0.25m" Min="0" Max="200" Display="@(l.MaxDistanceMi is { } md ? $"{Format.Miles(md)} mi" : "no cap")" ValueChanged="v => SaveLift(l, x => x.MaxDistanceMi = v == 0 ? null : v)" />
+                                        }
+                                        else if (t == TrackingType.Distance && l.Rule == RuleType.Time)
+                                        {
+                                            <Stepper Label="+ per session" Value="l.SecondsIncrement" Step="15" Min="15" Max="1800" Display="@Format.Seconds(l.SecondsIncrement)" ValueChanged="v => SaveLift(l, x => x.SecondsIncrement = (int)v)" />
+                                            <Stepper Label="Stop at" Value="l.MaxSeconds ?? 0" Step="300" Min="0" Max="36000" Display="@(l.MaxSeconds is { } ms ? Format.Seconds(ms) : "no cap")" ValueChanged="v => SaveLift(l, x => x.MaxSeconds = v == 0 ? null : (int)v)" />
+                                        }
+                                        else if (l.Rule == RuleType.Time)
                                         {
                                             <Stepper Label="+ per session" Value="l.SecondsIncrement" Min="1" Max="120" Unit="s" ValueChanged="v => SaveLift(l, x => x.SecondsIncrement = (int)v)" />
                                             <Stepper Label="Stop at" Value="l.MaxSeconds ?? 0" Step="15" Min="0" Max="3600" Display="@(l.MaxSeconds is { } m ? Format.Seconds(m) : "no cap")" ValueChanged="v => SaveLift(l, x => x.MaxSeconds = v == 0 ? null : (int)v)" />
@@ -240,6 +269,7 @@ else
         ["Arms"] = [Muscle.Biceps, Muscle.Triceps, Muscle.Forearms],
         ["Core"] = [Muscle.Core],
         ["Full body"] = [Muscle.FullBody],
+        ["Cardio"] = [Muscle.Cardio],
     };
 
     private WorkoutDay? Day => _p is not null && _day >= 0 && _day < _p.Days.Count ? _p.Days[_day] : null;
@@ -309,8 +339,12 @@ else
         TrackingType.WeightReps => [RuleType.Linear, RuleType.LinearReps, RuleType.DoubleProgression, RuleType.Wave, RuleType.Tiered, RuleType.None],
         TrackingType.Reps => [RuleType.Linear, RuleType.DoubleProgression, RuleType.None],
         TrackingType.Time => [RuleType.Time, RuleType.None],
+        TrackingType.Distance => [RuleType.Linear, RuleType.Time, RuleType.None],
         _ => [RuleType.Time, RuleType.Linear, RuleType.None],
     };
+
+    /// <summary>A run aims for a time on the Time rule, or when it has no distance [CAR-02].</summary>
+    private static bool RunByTime(DayExercise l) => l.Rule == RuleType.Time || (l.Rule != RuleType.Linear && l.DistanceMi <= 0);
 
     /// <summary>Rules that add reps: bodyweight Linear and Linear: add reps [PROG-08].</summary>
     private static bool AddsReps(DayExercise l) =>
@@ -380,6 +414,13 @@ else
                 if (x.IncrementLb <= 0) x.IncrementLb = 5;
             }
             if (rule == RuleType.Time && x.SecondsIncrement <= 0) x.SecondsIncrement = 5;
+            if (x.Exercise.Tracking == TrackingType.Distance)
+            {
+                if (rule == RuleType.Linear && x.DistanceMi <= 0) x.DistanceMi = 1;
+                if (rule == RuleType.Linear && x.DistanceIncrementMi <= 0) x.DistanceIncrementMi = 0.25m;
+                if (rule == RuleType.Time && x.SecondsIncrement < 15) x.SecondsIncrement = 60;
+                if (rule == RuleType.Time && x.Seconds < 60) x.Seconds = 20 * 60;
+            }
         });
     }
 

@@ -80,7 +80,18 @@
                                 <div class="tgt-edit" role="group" aria-label="Set @l.Exercise.Name">
                                     <div class="muted small">Set where @l.Exercise.Name is now. Progression carries on from here@(_p.IsBuiltIn ? "; the program itself doesn't change" : "").</div>
                                     <div class="steps">
-                                        @if (t != TrackingType.Time)
+                                        @if (t == TrackingType.Distance)
+                                        {
+                                            @if (RunByTime(l, State(l)))
+                                            {
+                                                <Stepper Label="Time" Value="_es" Step="60" Min="60" Max="36000" Display="@Format.Seconds(_es)" ValueChanged="v => _es = (int)v" />
+                                            }
+                                            else
+                                            {
+                                                <Stepper Label="Distance" Value="_emi" Step="0.25m" Min="0.05m" Max="200" Display="@Format.Miles(_emi)" Unit="mi" ValueChanged="v => _emi = v" />
+                                            }
+                                        }
+                                        else if (t != TrackingType.Time)
                                         {
                                             <Stepper Label="@(l.Rule == RuleType.Wave ? "Training max" : t == TrackingType.Reps ? "Added weight" : "Weight")" Value="_ew" Step="@Settings.Loading.StepFor(l.Exercise.Equipment)" Min="0" Unit="lb" ValueChanged="v => _ew = v" />
                                         }
@@ -168,7 +179,7 @@
     private Dictionary<(int ExerciseId, string Track), LiftTrack> _tracks = [];
     /// <summary>The lift whose weight is being set, and the values being set [PROG-09].</summary>
     private int? _edit;
-    private decimal _ew;
+    private decimal _ew, _emi;
     private int _er, _es;
     private bool _confirmRestart, _confirmDelete;
     private int? _nextDayId;
@@ -207,7 +218,10 @@
         _ew = l.Rule == RuleType.Wave ? s.TrainingMaxLb : s.WeightLb;
         _er = s.Reps;
         _es = s.Seconds;
+        _emi = s.DistanceMi;
     }
+
+    private static bool RunByTime(DayExercise l, LiftState s) => l.Rule == RuleType.Time || s.DistanceMi <= 0;
 
     private string Preview(DayExercise l)
     {
@@ -215,16 +229,23 @@
         s = l.Rule == RuleType.Wave ? s with { TrainingMaxLb = _ew } : s with { WeightLb = _ew };
         if (EditsReps(l)) s = s with { Reps = _er };
         s = s with { Seconds = _es };
+        if (l.Exercise.Tracking == TrackingType.Distance && !RunByTime(l, State(l))) s = s with { DistanceMi = _emi };
         return WorkoutService.Describe(l.Exercise, SetPlanner.Plan(l.ToPrescription(), s, Settings.Loading));
     }
 
     private async Task SaveTargetAsync(DayExercise l)
     {
         var t = l.Exercise.Tracking;
-        await Workouts.SetTargetAsync(l.Id,
-            t == TrackingType.Time ? null : _ew,
-            EditsReps(l) ? _er : null,
-            t is TrackingType.Time or TrackingType.WeightTime ? _es : null);
+        if (t == TrackingType.Distance)
+        {
+            var byTime = RunByTime(l, State(l));
+            await Workouts.SetTargetAsync(l.Id, null, null, byTime ? _es : null, byTime ? null : _emi);
+        }
+        else
+            await Workouts.SetTargetAsync(l.Id,
+                t == TrackingType.Time ? null : _ew,
+                EditsReps(l) ? _er : null,
+                t is TrackingType.Time or TrackingType.WeightTime ? _es : null);
         _edit = null;
         await LoadAsync();
     }

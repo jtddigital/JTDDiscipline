@@ -32,6 +32,15 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
         public const string ActiveProgram = "active.programId";
         public const string ActiveNextDay = "active.nextDay";
         public const string ActiveSince = "active.since";
+        public const string CardioBodySource = "cardio.bodySource";
+        public const string CardioBodyLb = "cardio.bodyLb";
+        public const string CardioNet = "cardio.net";
+        public const string CardioTreadmillGrade = "cardio.treadmillGrade";
+        public const string CardioOutdoorGrade = "cardio.outdoorGrade";
+        public const string CardioAdjust = "cardio.adjust";
+        public const string BodySensor = "body.sensor";
+        public const string TodayPeriod = "today.period";
+        public const string TodaySince = "today.since";
     }
 
     public async Task LoadAsync(CancellationToken ct = default)
@@ -130,6 +139,22 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
             KettlebellStepLb = Dec(Keys.KettlebellStep, 5),
         };
     }
+
+    // Cardio calories [CAR-04]
+    /// <summary>True: the calorie estimate uses the latest logged body weight (falling back to the fixed one).</summary>
+    public bool CardioUsesLog => Get(Keys.CardioBodySource) != "fixed";
+    public decimal CardioBodyLb => Dec(Keys.CardioBodyLb, 180);
+    public bool CardioNet => Bool(Keys.CardioNet, false);
+    public decimal CardioTreadmillGrade => Dec(Keys.CardioTreadmillGrade, 0);
+    public decimal CardioOutdoorGrade => Dec(Keys.CardioOutdoorGrade, 0);
+    public decimal CardioAdjust => Dec(Keys.CardioAdjust, 0);
+
+    /// <summary>The Home Assistant entity body weight is read from, or null [BW-02].</summary>
+    public string? BodySensor => string.IsNullOrWhiteSpace(Get(Keys.BodySensor)) ? null : Get(Keys.BodySensor)!.Trim();
+
+    // Today's stats period [TOD-01]
+    public string TodayPeriod => Get(Keys.TodayPeriod) ?? "week";
+    public DateOnly? TodaySince => DateOnly.TryParseExact(Get(Keys.TodaySince), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     // Active program
     public int? ActiveProgramId => int.TryParse(Get(Keys.ActiveProgram), out var i) ? i : null;

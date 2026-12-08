@@ -56,7 +56,7 @@
                     <div class="ico-tile @(_best.ContainsKey(e.Id) ? "acc" : "")"><Icon Name="@(e.Equipment == Equipment.Bodyweight && e.Tracking == TrackingType.Time ? "body" : Ui.TrackingIcon(e.Tracking))" /></div>
                     <div class="grow" style="min-width:0">
                         <div class="row-title ellipsis">@e.Name</div>
-                        <div class="sub2 ellipsis">@e.Equipment.Label()@(e.Tracking is TrackingType.Time ? " · timed" : "")@(e.Unilateral ? " · per side" : "")@(e.IsCustom ? " · custom" : "")@(e.IsHidden ? " · hidden" : "")</div>
+                        <div class="sub2 ellipsis">@e.Equipment.Label()@(e.Tracking is TrackingType.Time ? " · timed" : e.Tracking is TrackingType.Distance ? " · distance & time" : "")@(e.Unilateral ? " · per side" : "")@(e.IsCustom ? " · custom" : "")@(e.IsHidden ? " · hidden" : "")</div>
                     </div>
                     @if (_best.TryGetValue(e.Id, out var b))
                     {

@@ -17,6 +17,11 @@ public sealed record LiftPrescription
     public int? MaxSeconds { get; init; }
     /// <summary>Reps-adding rules stop here [PROG-08]; null for no cap.</summary>
     public int? MaxReps { get; init; }
+    /// <summary>Runs: the distance target in miles; 0 makes the target a time [CAR-02].</summary>
+    public decimal DistanceMi { get; init; }
+    public decimal DistanceIncrementMi { get; init; } = 0.25m;
+    /// <summary>Adding distance stops here; null for no cap.</summary>
+    public decimal? MaxDistanceMi { get; init; }
     public int MissesBeforeDeload { get; init; } = 3;
     public int DeloadPercent { get; init; } = 10;
     /// <summary>Tiered rule only: 1, 2 or 3.</summary>
@@ -30,6 +35,8 @@ public sealed record LiftState
     public decimal WeightLb { get; init; }
     public int Reps { get; init; }
     public int Seconds { get; init; }
+    /// <summary>Runs: the distance target in miles [CAR-02].</summary>
+    public decimal DistanceMi { get; init; }
     /// <summary>Wave rule: training max.</summary>
     public decimal TrainingMaxLb { get; init; }
     public int ConsecutiveMisses { get; init; }
@@ -43,12 +50,13 @@ public sealed record LiftState
         WeightLb = startWeightLb,
         Reps = p.RepsMin,
         Seconds = p.Seconds,
+        DistanceMi = p.DistanceMi,
         TrainingMaxLb = trainingMaxLb ?? startWeightLb,
         CycleWeek = 1,
     };
 }
 
-public sealed record PlannedSet(SetKind Kind, decimal? WeightLb, int? Reps, int? RepsMax, int? Seconds)
+public sealed record PlannedSet(SetKind Kind, decimal? WeightLb, int? Reps, int? RepsMax, int? Seconds, decimal? DistanceMi = null)
 {
     public bool IsWorking => Kind != SetKind.Warmup;
 }
@@ -57,7 +65,7 @@ public sealed record PerformedSet(
     SetKind Kind,
     decimal? TargetWeightLb, int? TargetReps, int? TargetSeconds,
     decimal? ActualWeightLb, int? ActualReps, int? ActualSeconds,
-    bool Completed);
+    bool Completed, decimal? TargetDistanceMi = null, decimal? ActualDistanceMi = null);
 
 public sealed record ProgressionResult(LiftState Next, Outcome Outcome, string Reason)
 {
@@ -91,6 +99,13 @@ public static class SetPlanner
                 return sets;
             case TrackingType.WeightTime:
                 for (var i = 0; i < p.Sets; i++) sets.Add(new(SetKind.Working, s.WeightLb, null, null, s.Seconds));
+                return sets;
+            case TrackingType.Distance:
+                // A distance to cover, or a time to keep going for [CAR-02].
+                var byTime = p.Rule == RuleType.Time || s.DistanceMi <= 0;
+                for (var i = 0; i < p.Sets; i++)
+                    sets.Add(byTime ? new(SetKind.Working, null, null, null, Math.Max(1, s.Seconds))
+                                    : new(SetKind.Working, null, null, null, null, s.DistanceMi));
                 return sets;
             case TrackingType.Reps:
                 for (var i = 0; i < p.Sets; i++)
@@ -193,7 +208,9 @@ public static class ProgressionEngine
         // Linear, DoubleProgression and Time
         // Seconds progress for timed holds, and for loaded holds only when the rule says Time.
         var time = p.Tracking == TrackingType.Time
-                   || (p.Tracking == TrackingType.WeightTime && p.Rule == RuleType.Time);
+                   || (p.Tracking is TrackingType.WeightTime or TrackingType.Distance && p.Rule == RuleType.Time);
+        // Runs on Linear add distance [CAR-02].
+        var distance = p.Tracking == TrackingType.Distance && !time;
         if (success)
         {
             if (time)
@@ -202,6 +219,14 @@ public static class ProgressionEngine
                     return new(s with { ConsecutiveMisses = 0 }, Outcome.AtCap, $"At {cap} s cap. Try a harder variation");
                 var next = p.MaxSeconds is { } c ? Math.Min(c, s.Seconds + p.SecondsIncrement) : s.Seconds + p.SecondsIncrement;
                 return new(s with { Seconds = next, ConsecutiveMisses = 0 }, Outcome.TimeUp, $"+{next - s.Seconds} s");
+            }
+            if (distance)
+            {
+                if (p.MaxDistanceMi is { } cap && s.DistanceMi >= cap)
+                    return new(s with { ConsecutiveMisses = 0 }, Outcome.AtCap, $"At {Format.Miles(cap)} mi cap. Try a faster pace");
+                var mi = s.DistanceMi + p.DistanceIncrementMi;
+                if (p.MaxDistanceMi is { } c) mi = Math.Min(c, mi);
+                return new(s with { DistanceMi = mi, ConsecutiveMisses = 0 }, Outcome.Increase, $"+{Format.Miles(mi - s.DistanceMi)} mi");
             }
             if (p.Rule == RuleType.DoubleProgression)
             {
@@ -239,6 +264,9 @@ public static class ProgressionEngine
             if (time)
                 return new(s with { Seconds = Math.Max(5, (int)Math.Round(s.Seconds * f)), ConsecutiveMisses = 0 },
                     Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
+            if (distance)
+                return new(s with { DistanceMi = Math.Max(0.1m, Math.Round(s.DistanceMi * f, 2)), ConsecutiveMisses = 0 },
+                    Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
             if (!usesWeight || addsReps)
                 return new(s with { Reps = Math.Max(1, (int)Math.Round(s.Reps * f)), ConsecutiveMisses = 0 },
                     Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
@@ -253,6 +281,7 @@ public static class ProgressionEngine
     private static bool Hit(PerformedSet x)
     {
         if (!x.Completed) return false;
+        if (x.TargetDistanceMi is { } td) return (x.ActualDistanceMi ?? 0) >= td;
         if (x.TargetSeconds is { } ts) return (x.ActualSeconds ?? 0) >= ts;
         if (x.TargetReps is { } tr) return (x.ActualReps ?? 0) >= tr;
         return true;

@@ -4,6 +4,8 @@
 @inject HaBridge Ha
 @inject HistoryService History
 @inject NavigationManager Nav
+@inject BodyService Body
+@inject BodySensor Sensor
 
 <PageTitle>Settings · Discipline</PageTitle>
 
@@ -220,6 +222,90 @@
                 </section>
                 break;
 
+            case "cardio":
+                @* Calorie parameters for runs and walks [CAR-04] *@
+                <section class="card col gap16">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Calories for runs and walks</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">Estimated with the ACSM walking and running equations from your pace, the grade and your body weight. Changes apply to every run, past ones included.</div>
+                    </div>
+                    <div class="field">
+                        <span>Body weight used</span>
+                        <div class="seg" role="group" aria-label="Body weight used">
+                            <button class="@(Settings.CardioUsesLog ? "on" : "")" @onclick="@(() => Settings.SetAsync(SettingsService.Keys.CardioBodySource, "log"))">Latest logged</button>
+                            <button class="@(Settings.CardioUsesLog ? "" : "on")" @onclick="@(() => Settings.SetAsync(SettingsService.Keys.CardioBodySource, "fixed"))">Fixed weight</button>
+                        </div>
+                        <span class="muted small">@(Settings.CardioUsesLog
+                            ? _latest is { } lb ? $"Using {Format.Lb(lb)} lb, your latest body weight." : "No body weight logged yet, so the fixed weight below is used."
+                            : "Always uses the weight below.")</span>
+                    </div>
+                    <div class="steps">
+                        <Stepper Label="@(Settings.CardioUsesLog ? "Fixed weight (fallback)" : "Fixed weight")" Value="Settings.CardioBodyLb" Step="1" Min="50" Max="600" Unit="lb" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioBodyLb, v)" />
+                        <Stepper Label="Treadmill incline" Value="Settings.CardioTreadmillGrade" Step="0.5m" Min="0" Max="15" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioTreadmillGrade, v)" />
+                        <Stepper Label="Outdoor grade" Value="Settings.CardioOutdoorGrade" Step="0.5m" Min="0" Max="15" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioOutdoorGrade, v)" />
+                        <Stepper Label="Adjustment" Value="Settings.CardioAdjust" Step="5" Min="-50" Max="50" Display="@((Settings.CardioAdjust > 0 ? "+" : "") + Format.Lb(Settings.CardioAdjust))" Unit="%" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.CardioAdjust, v)" />
+                    </div>
+                    <Opt Title="Net calories" Detail="Leave out what you'd burn at rest anyway. Off counts everything (gross), as most watches do." Value="Settings.CardioNet" Changed="v => Settings.SetAsync(SettingsService.Keys.CardioNet, v)" />
+                    <div class="muted small" data-test="cardio-example">Example: a 3 mi run in 30:00 on the flat ≈ <b class="t2">@Cardio.Calories(Gait.Run, 3, 1800, Settings.CardioOutdoorGrade, _cal) kcal</b>; a 2 mi walk in 40:00 ≈ <b class="t2">@Cardio.Calories(Gait.Walk, 2, 2400, Settings.CardioOutdoorGrade, _cal) kcal</b>.</div>
+                </section>
+                break;
+
+            case "body":
+                @* Body weight from a Home Assistant sensor [BW-02] *@
+                <section class="card col gap16">
+                    <div class="row between start gap12 wrap-row">
+                        <div>
+                            <div style="font-weight:650;font-size:17px">Body weight sensor</div>
+                            <div class="muted" style="margin-top:4px;font-size:13px">Read your weight from a smart scale in Home Assistant every 15 minutes. Readings in kg are converted to lb. You can always log by hand too.</div>
+                        </div>
+                        <a class="btn sm" href="body"><Icon Name="scale" Class="sm" />Body weight</a>
+                    </div>
+                    @if (!Sensor.Available)
+                    {
+                        <div class="row gap10"><span class="dot" style="background:var(--muted)"></span><span style="font-weight:600">Not running inside Home Assistant</span></div>
+                        <div class="muted small">Log your weight by hand on the Body weight page.</div>
+                    }
+                    else
+                    {
+                        <label class="field">
+                            <span>Sensor</span>
+                            <div class="input">
+                                <select aria-label="Body weight sensor" @onchange="e => SetSensorAsync(e.Value?.ToString())">
+                                    <option value="" selected="@(Settings.BodySensor is null)">None: log by hand</option>
+                                    @foreach (var o in _sensors)
+                                    {
+                                        <option value="@o.EntityId" selected="@(o.EntityId == Settings.BodySensor)">@o.Name (@o.State @o.Unit)</option>
+                                    }
+                                    @if (Settings.BodySensor is { } cur && _sensors.All(o => o.EntityId != cur))
+                                    {
+                                        <option value="@cur" selected>@cur</option>
+                                    }
+                                </select>
+                            </div>
+                        </label>
+                        <label class="field">
+                            <span>Or type an entity id</span>
+                            <div class="input"><input placeholder="sensor.scale_weight" value="@Settings.BodySensor" aria-label="Sensor entity id" @onchange="e => SetSensorAsync(e.Value?.ToString())" /></div>
+                        </label>
+                        @if (_sensors.Count == 0)
+                        {
+                            <div class="muted small">No sensor reporting kg or lb was found. Type its entity id instead.</div>
+                        }
+                        @if (Settings.BodySensor is not null)
+                        {
+                            <div class="row between wrap-row gap10">
+                                <div class="row gap10">
+                                    <span class="dot" style="background:@(Sensor.LastOk ? "var(--accent)" : Sensor.LastSyncUtc is null ? "var(--muted)" : "var(--amber)")"></span>
+                                    <span style="font-weight:600" data-test="sensor-status">@Sensor.Status</span>
+                                </div>
+                                <button class="btn sm" @onclick="SyncAsync" disabled="@_syncing"><Icon Name="repeat" Class="sm" />Sync now</button>
+                            </div>
+                            @if (Sensor.LastSyncUtc is { } st) { <div class="muted small">Last read @History.ToLocal(st).ToString("h:mm:ss tt", CultureInfo.GetCultureInfo("en-US"))</div> }
+                        }
+                    }
+                </section>
+                break;
+
             case "data":
                 <section class="card col gap16">
                     <div>
@@ -265,6 +351,8 @@
         ("appearance", "sparkle", "Appearance"),
         ("equipment", "dumbbell", "Equipment"),
         ("rest", "timer", "Rest timer"),
+        ("cardio", "run", "Cardio"),
+        ("body", "scale", "Body weight"),
         ("ha", "home", "Home Assistant"),
         ("data", "note", "Data & export"),
     ];
@@ -296,7 +384,10 @@
             .Select((v, i) => new LineChart.Point(new DateTime(2026, 10, 1).AddDays(i * 7), v)).ToList(), Area: true),
     ];
 
-    private bool _hexError;
+    private bool _hexError, _syncing;
+    private decimal? _latest;
+    private CalorieSettings _cal = CalorieSettings.Default;
+    private IReadOnlyList<WeightSensorOption> _sensors = [];
     private int _sessions, _prs;
 
     // "plates" was the 1.0 name of the equipment section.
@@ -307,9 +398,35 @@
     {
         var snap = await History.GetAsync();
         (_sessions, _prs) = (snap.Sessions.Count, snap.Records.Count);
+        await LoadBodyAsync();
+        if (Section == "body") _sensors = await Sensor.CandidatesAsync();
     }
 
-    protected override Task OnAppEventAsync(AppEvent e) => Task.CompletedTask; // re-render on any change (e.g. from the phone)
+    private async Task LoadBodyAsync()
+    {
+        _latest = await Body.LatestAsync();
+        _cal = await Body.CaloriesAsync();
+    }
+
+    // Re-render on any change (e.g. from the phone).
+    protected override Task OnAppEventAsync(AppEvent e) =>
+        e.Kind is AppEventKind.SettingsChanged or AppEventKind.BodyWeightChanged ? LoadBodyAsync() : Task.CompletedTask;
+
+    /// <summary>Chooses the sensor; the first read imports its history [BW-02].</summary>
+    private async Task SetSensorAsync(string? id)
+    {
+        id = string.IsNullOrWhiteSpace(id) ? null : id.Trim();
+        if (id == Settings.BodySensor) return;
+        await Settings.SetAsync(SettingsService.Keys.BodySensor, id);
+        if (id is not null) await SyncAsync();
+    }
+
+    private async Task SyncAsync()
+    {
+        _syncing = true;
+        try { await Sensor.SyncAsync(); }
+        finally { _syncing = false; }
+    }
 
     /// <summary>Saves the accent; every open screen recolors immediately [TH-01..04].</summary>
     private async Task SetAccent(string? value)

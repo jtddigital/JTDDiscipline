@@ -12,6 +12,7 @@ public enum AppEventKind
     WorkoutDiscarded,
     PersonalRecord,
     GoalsChanged,
+    BodyWeightChanged,
 }
 
 public sealed record AppEvent(AppEventKind Kind, int? SessionId = null, object? Data = null);

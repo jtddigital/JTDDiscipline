@@ -100,6 +100,10 @@ public class DayExercise
     public int? MaxSeconds { get; set; }
     /// <summary>Reps-adding rules stop here [PROG-08]; null for no cap.</summary>
     public int? MaxReps { get; set; }
+    /// <summary>Runs: distance target in miles; 0 makes the target a time [CAR-02].</summary>
+    public decimal DistanceMi { get; set; }
+    public decimal DistanceIncrementMi { get; set; } = 0.25m;
+    public decimal? MaxDistanceMi { get; set; }
     public int MissesBeforeDeload { get; set; } = 3;
     public int DeloadPercent { get; set; } = 10;
     public int Tier { get; set; } = 1;
@@ -121,6 +125,9 @@ public class DayExercise
         SecondsIncrement = SecondsIncrement,
         MaxSeconds = MaxSeconds,
         MaxReps = MaxReps,
+        DistanceMi = DistanceMi,
+        DistanceIncrementMi = DistanceIncrementMi,
+        MaxDistanceMi = MaxDistanceMi,
         MissesBeforeDeload = MissesBeforeDeload,
         DeloadPercent = DeloadPercent,
         Tier = Tier,
@@ -138,6 +145,7 @@ public class LiftTrack
     public decimal WeightLb { get; set; }
     public int Reps { get; set; }
     public int Seconds { get; set; }
+    public decimal DistanceMi { get; set; }
     public decimal TrainingMaxLb { get; set; }
     public int ConsecutiveMisses { get; set; }
     public int CycleWeek { get; set; } = 1;
@@ -146,13 +154,13 @@ public class LiftTrack
 
     public LiftState ToState() => new()
     {
-        WeightLb = WeightLb, Reps = Reps, Seconds = Seconds, TrainingMaxLb = TrainingMaxLb,
+        WeightLb = WeightLb, Reps = Reps, Seconds = Seconds, DistanceMi = DistanceMi, TrainingMaxLb = TrainingMaxLb,
         ConsecutiveMisses = ConsecutiveMisses, CycleWeek = CycleWeek, TierStage = TierStage,
     };
 
     public void Apply(LiftState s)
     {
-        WeightLb = s.WeightLb; Reps = s.Reps; Seconds = s.Seconds; TrainingMaxLb = s.TrainingMaxLb;
+        WeightLb = s.WeightLb; Reps = s.Reps; Seconds = s.Seconds; DistanceMi = s.DistanceMi; TrainingMaxLb = s.TrainingMaxLb;
         ConsecutiveMisses = s.ConsecutiveMisses; CycleWeek = s.CycleWeek; TierStage = s.TierStage;
         UpdatedAt = DateTime.UtcNow;
     }
@@ -214,12 +222,18 @@ public class SessionSet
     public decimal? ActualWeightLb { get; set; }
     public int? ActualReps { get; set; }
     public int? ActualSeconds { get; set; }
+    /// <summary>Runs and walks, in miles [CAR-01].</summary>
+    public decimal? TargetDistanceMi { get; set; }
+    public decimal? ActualDistanceMi { get; set; }
     public DateTime? CompletedAt { get; set; }
 
     public bool Completed => CompletedAt is not null;
 
     public PerformedSet ToPerformed() => new(Kind, TargetWeightLb, TargetReps, TargetSeconds,
-        ActualWeightLb, ActualReps, ActualSeconds, Completed);
+        ActualWeightLb, ActualReps, ActualSeconds, Completed, TargetDistanceMi, ActualDistanceMi);
+
+    /// <summary>Miles covered, for completed sets.</summary>
+    public decimal Miles => Completed ? ActualDistanceMi ?? 0 : 0;
 
     /// <summary>Volume in lb (weight × reps) for completed sets.</summary>
     public decimal Volume => Completed && ActualWeightLb is { } w && ActualReps is { } r ? w * r : 0;
@@ -242,11 +256,27 @@ public class Goal
     public int? Reps { get; set; }
     public int? Sets { get; set; }
     public int? Seconds { get; set; }
+    public decimal? DistanceMi { get; set; }
     /// <summary>Optional date to reach it by.</summary>
     public DateOnly? TargetDate { get; set; }
     /// <summary>Best so far when the goal was set, the start of its progress bar.</summary>
     public decimal StartValue { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
-    public GoalTarget Target => new(Kind, WeightLb, Reps, Sets, Seconds);
+    public GoalTarget Target => new(Kind, WeightLb, Reps, Sets, Seconds, DistanceMi);
+}
+
+/// <summary>One body weight reading [BW-01, BW-02].</summary>
+public class BodyWeight
+{
+    public const string Manual = "manual";
+    /// <summary>Read from the Home Assistant sensor.</summary>
+    public const string Sensor = "ha";
+
+    public int Id { get; set; }
+    public DateTime AtUtc { get; set; } = DateTime.UtcNow;
+    public decimal WeightLb { get; set; }
+    public string Source { get; set; } = Manual;
+    /// <summary>A deleted sensor reading is kept hidden, so the next sync doesn't bring it back.</summary>
+    public bool Hidden { get; set; }
 }

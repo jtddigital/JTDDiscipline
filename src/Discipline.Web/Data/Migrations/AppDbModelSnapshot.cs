@@ -31,6 +31,33 @@ namespace Discipline.Web.Data.Migrations
                     b.ToTable("Settings");
                 });
 
+            modelBuilder.Entity("Discipline.Web.Data.BodyWeight", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("AtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Hidden")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("WeightLb")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AtUtc");
+
+                    b.ToTable("BodyWeights");
+                });
+
             modelBuilder.Entity("Discipline.Web.Data.DayExercise", b =>
                 {
                     b.Property<int>("Id")
@@ -43,10 +70,19 @@ namespace Discipline.Web.Data.Migrations
                     b.Property<int>("DeloadPercent")
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal>("DistanceIncrementMi")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("DistanceMi")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ExerciseId")
                         .HasColumnType("INTEGER");
 
                     b.Property<decimal>("IncrementLb")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("MaxDistanceMi")
                         .HasColumnType("TEXT");
 
                     b.Property<int?>("MaxReps")
@@ -180,6 +216,9 @@ namespace Discipline.Web.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal?>("DistanceMi")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("ExerciseId")
                         .HasColumnType("INTEGER");
 
@@ -224,6 +263,9 @@ namespace Discipline.Web.Data.Migrations
 
                     b.Property<int>("CycleWeek")
                         .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("DistanceMi")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("ExerciseId")
                         .HasColumnType("INTEGER");
@@ -368,6 +410,9 @@ namespace Discipline.Web.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<decimal?>("ActualDistanceMi")
+                        .HasColumnType("TEXT");
+
                     b.Property<int?>("ActualReps")
                         .HasColumnType("INTEGER");
 
@@ -390,6 +435,9 @@ namespace Discipline.Web.Data.Migrations
 
                     b.Property<int>("SessionExerciseId")
                         .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("TargetDistanceMi")
+                        .HasColumnType("TEXT");
 
                     b.Property<int?>("TargetReps")
                         .HasColumnType("INTEGER");

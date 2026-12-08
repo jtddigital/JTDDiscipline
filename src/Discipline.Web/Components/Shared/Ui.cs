@@ -73,9 +73,30 @@ public static class Ui
 
     public static string Rest(int seconds) => seconds % 60 == 0 || seconds >= 60 ? Format.Clock(seconds) : $"{seconds} s";
 
-    public static string Unit(TrackingType t) => t switch { TrackingType.Time => "s", TrackingType.Reps => "reps", _ => "lb" };
+    public static string Unit(TrackingType t) => t switch { TrackingType.Time => "s", TrackingType.Reps => "reps", TrackingType.Distance => "mi", _ => "lb" };
 
-    public static string TrackingIcon(TrackingType t) => t is TrackingType.Time or TrackingType.WeightTime ? "timer" : "dumbbell";
+    public static string TrackingIcon(TrackingType t) => t switch
+    {
+        TrackingType.Time or TrackingType.WeightTime => "timer",
+        TrackingType.Distance => "run",
+        _ => "dumbbell",
+    };
+
+    /// <summary>"3.1", "0.25": miles for inputs and labels.</summary>
+    public static string Mi(decimal? v) => v is { } x ? Format.Miles(x) : "";
+
+    /// <summary>Parses "27:00", "1:05:30" or plain minutes ("27", "27.5") into seconds; null when it can't [CAR-01].</summary>
+    public static int? ParseDuration(string? text)
+    {
+        var t = (text ?? "").Trim();
+        if (t.Length == 0) return null;
+        var parts = t.Split(':');
+        if (parts.Length == 1)
+            return decimal.TryParse(t, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var min) && min >= 0
+                ? (int)Math.Round(min * 60) : null;
+        if (parts.Length > 3 || parts.Any(p => !int.TryParse(p, out var n) || n < 0)) return null;
+        return parts.Select(int.Parse).Aggregate(0, (acc, n) => acc * 60 + n);
+    }
 
     public static string TrackingText(TrackingType t) => t switch
     {
@@ -83,6 +104,7 @@ public static class Ui
         TrackingType.Reps => "Reps",
         TrackingType.Time => "Timed",
         TrackingType.WeightTime => "Weight × time",
+        TrackingType.Distance => "Distance & time",
         _ => "",
     };
 
@@ -90,6 +112,7 @@ public static class Ui
     public static string RuleText(RuleType r, TrackingType t) => r switch
     {
         RuleType.Linear when t == TrackingType.Reps => "Linear: add reps",
+        RuleType.Linear when t == TrackingType.Distance => "Linear: add distance",
         RuleType.Linear => "Linear: add weight",
         RuleType.LinearReps => "Linear: add reps",
         RuleType.DoubleProgression => "Double progression",
@@ -125,6 +148,10 @@ public static class Ui
     {
         RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep{(l.RepIncrement == 1 ? "" : "s")} when every set is hit{RepCap(l)}",
         RuleType.LinearReps => $"+{l.RepIncrement} rep{(l.RepIncrement == 1 ? "" : "s")} at the same weight when every set is hit{RepCap(l)}",
+        RuleType.Linear when l.Exercise.Tracking == TrackingType.Distance =>
+            $"+{Format.Miles(l.DistanceIncrementMi)} mi when the run is done{(l.MaxDistanceMi is { } cap ? $", up to {Format.Miles(cap)} mi" : "")}",
+        RuleType.Time when l.Exercise.Tracking == TrackingType.Distance =>
+            l.MaxSeconds is { } mx ? $"+{Format.Seconds(l.SecondsIncrement)} per session, up to {Format.Seconds(mx)}" : $"+{Format.Seconds(l.SecondsIncrement)} per session",
         RuleType.Linear => $"Add +{Format.Lb(l.IncrementLb)} lb when all {l.Sets} × {l.RepsMin} are completed",
         RuleType.DoubleProgression when l.Exercise.Tracking == TrackingType.Reps => $"Add reps up to {l.RepsMax}, then add weight",
         RuleType.DoubleProgression => $"Add reps up to {l.RepsMax}, then +{Format.Lb(l.IncrementLb)} lb and back to {l.RepsMin}",
@@ -145,6 +172,8 @@ public static class Ui
     {
         RuleType.Linear when l.Exercise.Tracking == TrackingType.Reps => $"+{l.RepIncrement} rep",
         RuleType.LinearReps => $"+{l.RepIncrement} rep",
+        RuleType.Linear when l.Exercise.Tracking == TrackingType.Distance => $"+{Format.Miles(l.DistanceIncrementMi)} mi",
+        RuleType.Time when l.Exercise.Tracking == TrackingType.Distance => $"+{Format.Seconds(l.SecondsIncrement)}",
         RuleType.Linear => $"Linear +{Format.Lb(l.IncrementLb)}",
         RuleType.DoubleProgression => "Double",
         RuleType.Time => $"+{l.SecondsIncrement} s / session",

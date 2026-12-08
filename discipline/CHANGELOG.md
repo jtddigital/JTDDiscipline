@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+
+- **Runs and walks:** log distance (mi) and time, and see your pace. The library adds Run, Treadmill Run, Walk, Treadmill Walk and Hike under a new Cardio group. During a workout, **Start timer** times the run and **Log run** saves it.
+- **Runs in programs:** add a run to any workout like any other exercise. Give it a distance or a time target, and choose **Linear: add distance** or **Linear: add time** for each session, with an optional cap. Tap the target on the program page to set where it stands.
+- **Calories:** each run and walk gets an estimate from the ACSM walking and running equations. You'll see it on the set, the summary, the session and Today. Tune it in **Settings › Cardio**:
+  - which body weight to use (your latest logged weight, or a fixed one)
+  - gross or net calories
+  - treadmill incline and outdoor grade
+  - an adjustment % to match your watch
+- **Body weight:** log it by hand on the new **Body & trends** screen. Or choose a Home Assistant sensor, such as a smart scale, in **Settings › Body weight**. Discipline reads the sensor every 15 minutes, converts kg to lb, and imports the sensor's recorded history when you first choose it. Deleting a reading keeps it deleted.
+- **Trends:** Body & trends shows your weight with a 7-day average, the change, the rate per week, and the low and high. It also shows your training (workouts, miles, calories, volume) by week or by month, over 1 week, 4 weeks, 3 or 6 months, a year, or all time.
+- **Today's period:** the ⋯ button on Today's stats card picks what the totals cover. Choose this week, the last 7 days, 4 weeks, 3 or 6 months, a year, all time, or **since** a start date. Your choice is kept.
+
 ## 1.5.0
 
 - **Set your weights on any program, built-in ones included.** On the program page, tap a lift's target (like "5 × 5 @ 45 lb") to set where it starts or where it is now: weight, training max for 5·3·1, reps, or time. Progression carries on from there, and the program itself doesn't change.

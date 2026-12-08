@@ -360,6 +360,10 @@ a.list-row:hover .row-title { color: var(--accent); }
 html.big-numbers .bigstep { height: 76px; }
 html.big-numbers .bigstep b { font-size: 34px; }
 html.big-numbers .set .v { font-size: 22px; }
+.steppers.run { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 560px) { .steppers.run { grid-template-columns: minmax(0, 1fr); } }
+.run-est { justify-content: center; margin-top: 10px; min-height: 20px; flex-wrap: wrap; }
+.run-est span { display: inline-flex; align-items: center; gap: 4px; }
 .log-btn { width: 100%; height: 56px; margin-top: 10px; font-size: 16px; border-radius: 14px; }
 .hold { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
 .hold .clock { font-size: 56px; font-weight: 700; letter-spacing: -.03em; font-variant-numeric: tabular-nums; line-height: 1; }
@@ -665,3 +669,46 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .tgt-edit { display: flex; flex-direction: column; gap: 14px; padding: 14px; margin: 0 0 12px; border-radius: 14px; background: var(--bg-2); border: 1px solid var(--accent-line); }
 .tgt-edit .steps { margin: 0; }
 @media (max-width: 899px) { .tgt-btn { margin-right: 0; padding: 0 8px; } }
+
+/* ── Body weight and trends [BW-01, TRD-01] ── */
+.seg a { padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--muted); white-space: nowrap; min-height: 32px; display: inline-flex; align-items: center; }
+.seg a.on { background: var(--surface-3); color: var(--text); }
+.grid-body { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 1100px) { .grid-body { grid-template-columns: minmax(0, 1fr); } }
+.bw-now { display: flex; align-items: baseline; gap: 4px; margin-top: 6px; }
+.bw-now b { font-size: 40px; font-weight: 700; letter-spacing: -.03em; line-height: 1.05; }
+.bw-now small { color: var(--muted); font-size: 14px; }
+.bw-stats { display: grid; grid-template-columns: repeat(4, auto); gap: 6px 22px; }
+.bw-stats .v { font-weight: 650; font-size: 16px; margin-top: 4px; white-space: nowrap; }
+@media (max-width: 560px) { .bw-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; } }
+.up-c { color: var(--amber); }
+.down-c { color: var(--cyan); }
+.lg-sw { width: 10px; height: 3px; border-radius: 2px; display: inline-block; }
+.bw-log { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; margin-top: 16px; }
+.bw-log .btn { height: 44px; }
+@media (max-width: 560px) { .bw-log { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .bw-log .btn { grid-column: 1 / -1; } }
+.bw-row { gap: 10px; }
+.tbars { display: flex; align-items: stretch; gap: 4px; height: 170px; margin-top: 16px; }
+.tb { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.tbw { flex: 1 1 0; min-height: 0; width: 100%; display: flex; align-items: flex-end; justify-content: center; }
+.tb i { display: block; width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; background: var(--accent); opacity: .85; }
+.tb .tv { height: 14px; font-size: 10.5px; color: var(--text-2); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; max-width: 100%; }
+.tb .tl { font-size: 10.5px; color: var(--muted); white-space: nowrap; height: 14px; }
+.tb .tl.hide { visibility: hidden; }
+@media (max-width: 560px) { .tbars .tv { display: none; } }
+
+/* ── Today's period menu [TOD-01] ── */
+.pop-scrim { position: fixed; inset: 0; z-index: 30; background: transparent; cursor: default; }
+.pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 31; min-width: 230px; background: var(--surface-2); border: 1px solid var(--line-2); border-radius: 14px; padding: 6px; box-shadow: 0 20px 50px -10px rgba(0,0,0,.7); display: flex; flex-direction: column; }
+.pop > button { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; min-height: 40px; border-radius: 9px; font-size: 14px; color: var(--text-2); }
+.pop > button:hover { background: var(--surface-3); }
+.pop > button.on { color: var(--text); font-weight: 600; }
+.pop > button.on svg { color: var(--accent); }
+.pop-since { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 6px 4px 12px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 14px; }
+.pop-since input.input { height: 36px; padding: 0 8px; min-width: 0; color-scheme: dark; }
+.bw-today { border-radius: 12px; padding: 10px 0 2px; }
+@media (max-width: 760px) {
+  .pop-scrim { background: rgba(0,0,0,.55); z-index: 40; }
+  .pop { position: fixed; left: 0; right: 0; top: auto; bottom: 0; z-index: 41; border-radius: 22px 22px 0 0; border-bottom: 0; padding: 12px 12px calc(14px + var(--safe-b)); background: var(--surface); animation: rise .18s ease; }
+  .pop > button { min-height: 46px; font-size: 15px; }
+}

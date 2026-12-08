@@ -75,6 +75,9 @@
                         <label class="field"><span>Reps in one set</span><div class="input"><input type="number" inputmode="numeric" min="1" max="500" aria-label="Reps" @bind="f.Reps" /></div></label>
                         <label class="field"><span>Added weight</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Added weight" placeholder="0" @bind="f.WeightLb" /><span>lb</span></div></label>
                         break;
+                    case GoalKind.Distance:
+                        <label class="field"><span>Distance in one go</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0.05" aria-label="Distance in miles" @bind="f.DistanceMi" /><span>mi</span></div></label>
+                        break;
                     default:
                         <label class="field"><span>Hold</span><div class="input"><input type="number" inputmode="numeric" min="1" aria-label="Hold in seconds" @bind="f.Seconds" /><span>s</span></div></label>
                         break;
@@ -226,12 +229,13 @@
         public int? Sets { get; set; }
         public int? Seconds { get; set; }
         public DateOnly? TargetDate { get; set; }
+        public decimal? DistanceMi { get; set; }
 
-        public GoalInput ToInput() => new(ExerciseId, Kind, WeightLb, Reps, Sets, Seconds, TargetDate);
+        public GoalInput ToInput() => new(ExerciseId, Kind, WeightLb, Reps, Sets, Seconds, TargetDate, DistanceMi);
 
         public static Form From(GoalInput i) => new()
         {
-            ExerciseId = i.ExerciseId, Kind = i.Kind, WeightLb = Tidy(i.WeightLb), Reps = i.Reps, Sets = i.Sets, Seconds = i.Seconds, TargetDate = i.TargetDate,
+            ExerciseId = i.ExerciseId, Kind = i.Kind, WeightLb = Tidy(i.WeightLb), Reps = i.Reps, Sets = i.Sets, Seconds = i.Seconds, TargetDate = i.TargetDate, DistanceMi = Tidy(i.DistanceMi),
         };
     }
 
@@ -283,7 +287,7 @@
         if (_exercises.Count == 0) _exercises = (await Programs.ExercisesAsync()).OrderBy(e => e.Name).ToList();
         _editId = g.Goal.Id;
         var x = g.Goal;
-        _form = new() { ExerciseId = x.ExerciseId, Kind = x.Kind, WeightLb = Tidy(x.WeightLb), Reps = x.Reps, Sets = x.Sets, Seconds = x.Seconds, TargetDate = x.TargetDate };
+        _form = new() { ExerciseId = x.ExerciseId, Kind = x.Kind, WeightLb = Tidy(x.WeightLb), Reps = x.Reps, Sets = x.Sets, Seconds = x.Seconds, TargetDate = x.TargetDate, DistanceMi = Tidy(x.DistanceMi) };
     }
 
     private async Task PickExerciseAsync(ChangeEventArgs e)

@@ -5,6 +5,7 @@
 @inject HistoryService History
 @inject GoalService Goals
 @inject NavigationManager Nav
+@inject BodyService Body
 
 <PageTitle>Workout complete · Discipline</PageTitle>
 
@@ -16,10 +17,21 @@
             <h1 style="font-size:26px;font-weight:700;margin-top:22px">Workout complete</h1>
             <div class="muted" style="margin-top:4px">@_s.Name · @Ui.Date(History.ToLocal(_s.StartedAt)) · @Ui.Minutes(_s.Duration)</div>
         </div>
+        @{ var miles = Runs.Sum(r => r.Miles); var kcal = Runs.Sum(r => r.Calories(_cal)); var strength = Volume > 0 || miles == 0; }
         <div class="tiles">
-            <div class="tile"><div class="label">Volume</div><div class="v">@Ui.Volume(Volume)<small>lb</small></div></div>
-            <div class="tile"><div class="label">Sets</div><div class="v">@Done<small>/ @Planned</small></div></div>
-            <div class="tile" style="@(_prs.Count > 0 ? "border-color:rgba(155,140,255,.3)" : "")"><div class="label">PRs</div><div class="v" style="@(_prs.Count > 0 ? "color:var(--violet)" : "")">@_prs.Count</div></div>
+            @if (miles > 0)
+            {
+                var runSec = Runs.Sum(r => r.Seconds);
+                <div class="tile"><div class="label">Distance</div><div class="v">@Format.Miles(miles)<small>mi</small></div></div>
+                <div class="tile"><div class="label">Run time</div><div class="v">@(runSec > 0 ? Format.Duration(runSec) : "–")</div></div>
+                <div class="tile"><div class="label">Calories</div><div class="v">@(kcal > 0 ? kcal.ToString("N0") : "–")<small>kcal</small></div></div>
+            }
+            @if (strength)
+            {
+                <div class="tile"><div class="label">Volume</div><div class="v">@Ui.Volume(Volume)<small>lb</small></div></div>
+                <div class="tile"><div class="label">Sets</div><div class="v">@Done<small>/ @Planned</small></div></div>
+                <div class="tile" style="@(_prs.Count > 0 ? "border-color:rgba(155,140,255,.3)" : "")"><div class="label">PRs</div><div class="v" style="@(_prs.Count > 0 ? "color:var(--violet)" : "")">@_prs.Count</div></div>
+            }
         </div>
 
         @foreach (var g in _reached)
@@ -78,11 +90,23 @@
                                     }
                                     else
                                     {
-                                        @if (e.Exercise.Tracking is TrackingType.WeightReps or TrackingType.WeightTime || (after?.WeightLb ?? 0) > 0)
+                                        @if (e.Exercise.Tracking == TrackingType.Distance)
+                                        {
+                                            @if (after is { DistanceMi: > 0 } && e.Rule != RuleType.Time)
+                                            {
+                                                <label class="input"><input inputmode="decimal" @bind="_emi" aria-label="Distance in miles" /><span>mi</span></label>
+                                            }
+                                            else
+                                            {
+                                                <label class="input"><input inputmode="numeric" @bind="_emin" aria-label="Minutes" /><span>min</span></label>
+                                            }
+                                        }
+                                        else if (e.Exercise.Tracking is TrackingType.WeightReps or TrackingType.WeightTime || (after?.WeightLb ?? 0) > 0)
                                         {
                                             <label class="input"><input inputmode="decimal" @bind="_ew" aria-label="Weight" /><span>lb</span></label>
                                         }
-                                        @if (e.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime)
+                                        @if (e.Exercise.Tracking == TrackingType.Distance) { }
+                                        else if (e.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime)
                                         {
                                             <label class="input"><input inputmode="numeric" @bind="_es" aria-label="Seconds" /><span>s</span></label>
                                         }
@@ -137,8 +161,9 @@
     /// <summary>Goals this session reached [GOAL-04].</summary>
     private List<GoalView> _reached = [];
     private int? _editing;
-    private decimal? _ew;
+    private decimal? _ew, _emi, _emin;
     private int? _er, _es;
+    private CalorieSettings _cal = CalorieSettings.Default;
     private bool _showNotes;
     private string? _notes;
 
@@ -155,10 +180,15 @@
         if (_s is null) { Nav.NavigateTo("history"); return; }
         if (_s.Status == SessionStatus.InProgress) { Nav.NavigateTo("workout"); return; }
         _notes ??= _s.Notes;
+        _cal = await Body.CaloriesAsync();
         var snap = await History.GetAsync();
         _prs = snap.Records.Where(r => r.SessionId == Id).Select(r => r.ExerciseId).ToHashSet();
         _reached = await Goals.ReachedInAsync(Id);
     }
+
+    /// <summary>The session's runs and walks [CAR-01, CAR-03].</summary>
+    private IEnumerable<RunLog> Runs => _s!.Exercises.Where(e => e.Exercise.Tracking == TrackingType.Distance)
+        .SelectMany(e => Working(e).Select(x => new RunLog(e.Exercise.Name, x.ActualDistanceMi ?? 0, x.ActualSeconds ?? 0)));
 
     private static List<SessionSet> Working(SessionExercise e) => e.Sets.Where(s => s.Completed && s.Kind != SetKind.Warmup).OrderBy(s => s.Index).ToList();
     private decimal Volume => _s!.Exercises.SelectMany(e => e.Sets).Where(s => s.Kind != SetKind.Warmup).Sum(s => s.Volume);
@@ -171,6 +201,9 @@
         var all = e.Sets.Where(s => s.Kind != SetKind.Warmup).ToList();
         var done = all.Where(s => s.Completed).OrderBy(s => s.Index).ToList();
         if (done.Count == 0) return "not done";
+        if (e.Exercise.Tracking == TrackingType.Distance)
+            return string.Join(", ", done.Select(WorkoutService.Run))
+                   + (done.Count == 1 && Cardio.Pace(done[0].ActualDistanceMi, done[0].ActualSeconds) is { } pace ? $" · {pace}" : "");
         if (e.Rule == RuleType.DoubleProgression || e.Exercise.Tracking == TrackingType.Reps)
             return string.Join(", ", done.Select(s => s.ActualReps)) + " reps";
         if (e.Exercise.Tracking == TrackingType.Time)
@@ -182,6 +215,9 @@
     {
         _ when e.Rule == RuleType.Wave => (Format.Lb(b.TrainingMaxLb), Format.Lb(a.TrainingMaxLb), "TM"),
         _ when e.Exercise.Tracking == TrackingType.Time => (b.Seconds.ToString(), a.Seconds.ToString(), "s"),
+        _ when e.Exercise.Tracking == TrackingType.Distance && e.Rule != RuleType.Time && a.DistanceMi > 0
+            => (Format.Miles(b.DistanceMi), Format.Miles(a.DistanceMi), "mi"),
+        _ when e.Exercise.Tracking == TrackingType.Distance => (Format.Seconds(b.Seconds), Format.Seconds(a.Seconds), ""),
         _ when e.Exercise.Tracking == TrackingType.Reps && a.WeightLb == 0 => (b.Reps.ToString(), a.Reps.ToString(), "reps"),
         _ when e.Rule == RuleType.DoubleProgression && a.WeightLb == b.WeightLb => ($"{b.Reps}", $"{a.Reps}", $"reps @ {Format.Lb(a.WeightLb)}"),
         _ => (Format.Lb(b.WeightLb), Format.Lb(a.WeightLb), "lb"),
@@ -194,12 +230,17 @@
         _ew = e.Rule == RuleType.Wave ? after.TrainingMaxLb : after.WeightLb;
         _er = after.Reps;
         _es = after.Seconds;
+        _emi = after.DistanceMi;
+        _emin = Math.Round(after.Seconds / 60m, 1);
     }
 
     /// <summary>The overridden value is what the next session uses [PROG-06].</summary>
     private async Task SaveOverrideAsync(SessionExercise e)
     {
-        await Workouts.OverrideNextAsync(e.Id, _ew, _er, _es);
+        if (e.Exercise.Tracking == TrackingType.Distance)
+            await Workouts.OverrideNextAsync(e.Id, null, null, _emin is > 0 ? (int)Math.Round(_emin.Value * 60) : null, _emi is > 0 ? _emi : null);
+        else
+            await Workouts.OverrideNextAsync(e.Id, _ew, _er, _es);
         _editing = null;
         await LoadAsync();
     }

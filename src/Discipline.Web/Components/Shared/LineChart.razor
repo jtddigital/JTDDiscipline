@@ -81,6 +81,8 @@
     [Parameter] public bool XLabels { get; set; } = true;
     /// <summary>Marks today, for charts that run into the future.</summary>
     [Parameter] public DateTime? Today { get; set; }
+    /// <summary>Smallest y range shown; by default 10% of the top value. Body weight wants a tight axis.</summary>
+    [Parameter] public double? MinSpan { get; set; }
     [Parameter] public string Empty { get; set; } = "Log a few sessions to see the trend.";
 
     private const double PadT = 12;
@@ -100,9 +102,19 @@
         if (_t1 <= _t0) { _t1 = _t0.AddDays(1); }
         var lo = pts.Min(p => p.Y);
         var hi = pts.Max(p => p.Y);
-        var span = Math.Max(hi - lo, Math.Max(Math.Abs(hi) * .1, 1));
-        _min = Nice(lo - span * .15, false);
-        _max = Nice(hi + span * .1, true);
+        var span = Math.Max(hi - lo, MinSpan ?? Math.Max(Math.Abs(hi) * .1, 1));
+        if (MinSpan is null)
+        {
+            _min = Nice(lo - span * .15, false);
+            _max = Nice(hi + span * .1, true);
+        }
+        else
+        {
+            // Round to a step that suits the span, not the size of the numbers.
+            var step = Math.Max(1, Math.Pow(10, Math.Floor(Math.Log10(span))) / 2);
+            _min = Math.Floor((lo - span * .15) / step) * step;
+            _max = Math.Ceiling((hi + span * .1) / step) * step;
+        }
         if (_min < 0 && lo >= 0) _min = 0;
     }
 

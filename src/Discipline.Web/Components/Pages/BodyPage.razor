@@ -1,0 +1,260 @@
+@page "/body"
+@inherits LiveComponent
+@inject BodyService Body
+@inject BodySensor Sensor
+@inject HistoryService History
+@inject SettingsService Settings
+@inject NavigationManager Nav
+
+<PageTitle>Body & trends · Discipline</PageTitle>
+
+<div class="head">
+    <div>
+        <h1>Body &amp; trends</h1>
+        <div class="sub">Body weight and training over @PeriodText.</div>
+    </div>
+    <div class="seg" role="group" aria-label="Period">
+        @foreach (var (key, label) in Periods.TrendOptions)
+        {
+            <a class="seg-a @(_period.Key == key ? "on" : "")" href="body?p=@key" aria-pressed="@(_period.Key == key ? "true" : "false")">@label</a>
+        }
+    </div>
+</div>
+
+@if (_loaded)
+{
+    <div class="grid-body">
+        <div class="col gap20">
+            @* Body weight [BW-01, TRD-01] *@
+            <section class="card">
+                <div class="row between start gap12 wrap-row">
+                    <div>
+                        <div class="label">Body weight</div>
+                        @if (_latest is { } last)
+                        {
+                            <div class="bw-now"><b class="num">@Format.Lb(last.Lb)</b><small>lb</small></div>
+                            <div class="muted small">@GoalUi.Date(last.Date, History.Today)@(last.FromSensor ? " · from your scale" : "")</div>
+                        }
+                        else
+                        {
+                            <div class="muted" style="margin-top:6px">No weight logged yet.</div>
+                        }
+                    </div>
+                    @if (_trend is { } t)
+                    {
+                        <div class="bw-stats">
+                            <div><div class="label">Change</div><div class="v num @Dir(t.Change)">@Signed(t.Change) lb</div></div>
+                            <div><div class="label">Per week</div><div class="v num @Dir(t.PerWeek ?? 0)">@(t.PerWeek is { } pw ? $"{Signed(pw)} lb" : "–")</div></div>
+                            <div><div class="label">Average</div><div class="v num">@Format.Lb(t.Average) lb</div></div>
+                            <div><div class="label">Low – high</div><div class="v num">@Format.Lb(t.Low)–@Format.Lb(t.High)</div></div>
+                        </div>
+                    }
+                </div>
+                <div style="margin-top:14px">
+                    <LineChart Series="WeightLines" Height="220" Grid="4" YLabels="true" MinSpan="4" Empty="@(_entries.Count == 1 ? "One reading so far. Log another to see the line." : "Log your weight to see the trend.")" />
+                </div>
+                @if (_entries.Count >= 2)
+                {
+                    <div class="row gap16 muted small" style="margin-top:8px">
+                        <span class="row gap6"><i class="lg-sw" style="background:var(--accent)"></i>7-day average</span>
+                        <span class="row gap6"><i class="lg-sw" style="background:var(--text-2)"></i>Readings</span>
+                    </div>
+                }
+                <form class="bw-log" @onsubmit="LogAsync" @onsubmit:preventDefault>
+                    <label class="field"><span>Weight</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="1" aria-label="Body weight in lb" @bind="_lb" /><span>lb</span></div></label>
+                    <label class="field"><span>Date</span><div class="input"><input type="date" aria-label="Date" @bind="_date" max="@History.Today.ToString("yyyy-MM-dd")" /></div></label>
+                    <button class="btn primary" type="submit" disabled="@(_lb is not > 0)"><Icon Name="plus" />Log weight</button>
+                </form>
+                @if (_error is { } err) { <div class="small" style="color:var(--amber);margin-top:6px">@err</div> }
+                @if (Settings.BodySensor is { } sensor)
+                {
+                    <div class="muted small" style="margin-top:10px">Also reading <span class="ha-entity">@sensor</span> · @Sensor.Status · <a class="link-muted" href="settings?s=body">Change</a></div>
+                }
+                else if (Sensor.Available)
+                {
+                    <div class="muted small" style="margin-top:10px">Have a smart scale in Home Assistant? <a class="link-muted" href="settings?s=body">Read it automatically</a></div>
+                }
+            </section>
+
+            @* Training over the period [TRD-01] *@
+            <section class="card">
+                <div class="row between wrap-row gap10">
+                    <div class="label">Training · @(_monthly ? "by month" : "by week")</div>
+                    <div class="seg" role="group" aria-label="Measure">
+                        @foreach (var (key, label) in Measures)
+                        {
+                            <button class="@(_measure == key ? "on" : "")" @onclick="() => _measure = key">@label</button>
+                        }
+                    </div>
+                </div>
+                <div class="tiles" style="margin-top:14px">
+                    <div class="tile"><div class="label">Workouts</div><div class="v">@_total.Workouts</div></div>
+                    <div class="tile"><div class="label">Distance</div><div class="v">@Format.Miles(_total.Miles)<small>mi</small></div></div>
+                    <div class="tile"><div class="label">Calories</div><div class="v">@_total.Calories.ToString("N0")<small>kcal</small></div></div>
+                </div>
+                <div class="muted small" style="margin-top:8px">@Ui.Volume(_total.Volume) lb lifted · @Format.Duration(_total.RunSeconds) running and walking · @PerWeek</div>
+                @{ var max = _buckets.Select(Measure).DefaultIfEmpty(0).Max(); }
+                <div class="tbars" role="img" aria-label="@MeasureLabel by @(_monthly ? "month" : "week")">
+                    @foreach (var (b, i) in _buckets.Select((b, i) => (b, i)))
+                    {
+                        var v = Measure(b);
+                        <div class="tb" title="@BucketLabel(b): @MeasureText(v)">
+                            <span class="tv">@(v > 0 ? MeasureShort(v) : "")</span>
+                            <div class="tbw"><i style="height:@(max == 0 ? 0 : Math.Max(v > 0 ? 3 : 0, (int)Math.Round(v / max * 100)))%"></i></div>
+                            <span class="tl @(LabelEvery > 1 && (_buckets.Count - 1 - i) % LabelEvery != 0 ? "hide" : "")">@BucketShort(b, i)</span>
+                        </div>
+                    }
+                </div>
+            </section>
+        </div>
+
+        <div class="col gap20">
+            <section class="card">
+                <div class="row between"><div class="label">Readings</div><span class="muted small">@_entries.Count in @PeriodText</span></div>
+                @if (_entries.Count == 0)
+                {
+                    <div class="muted" style="padding:12px 0">Nothing in this period.</div>
+                }
+                <div style="margin-top:6px">
+                    @foreach (var e in _entries.AsEnumerable().Reverse().Take(_all ? int.MaxValue : 8))
+                    {
+                        <div class="list-row bw-row">
+                            <div class="grow" style="min-width:0">
+                                <div style="font-weight:600" class="num">@Format.Lb(e.Lb) lb</div>
+                                <div class="muted small">@e.Local.ToString("ddd, MMM d · h:mm tt", CultureInfo.GetCultureInfo("en-US"))</div>
+                            </div>
+                            @if (e.FromSensor) { <span class="tag">scale</span> }
+                            <button class="btn icon ghost" aria-label="Delete @Format.Lb(e.Lb) lb on @e.Local.ToString("MMM d", CultureInfo.GetCultureInfo("en-US"))" @onclick="() => DeleteAsync(e)"><Icon Name="trash" Class="sm" /></button>
+                        </div>
+                    }
+                </div>
+                @if (!_all && _entries.Count > 8)
+                {
+                    <button class="btn ghost block" @onclick="() => _all = true">Show all @_entries.Count</button>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "p")] public string? P { get; set; }
+
+    private static readonly (string Key, string Label)[] Measures = [("workouts", "Workouts"), ("miles", "Miles"), ("kcal", "Calories"), ("volume", "Volume")];
+
+    private bool _loaded, _all, _monthly;
+    private Period _period = Periods.Of("3m", DateOnly.MinValue.AddYears(1));
+    private WeightTrend? _trend;
+    private IReadOnlyList<BodyEntry> _entries = [];
+    private BodyEntry? _latest;
+    private IReadOnlyList<PeriodStats> _buckets = [];
+    private PeriodStats _total = new(default, 0, 0, 0, 0, 0, 0, 0);
+    private string _measure = "workouts";
+    private decimal? _lb;
+    private DateOnly _date;
+    private string? _error;
+
+    private string PeriodText => _period.Key switch
+    {
+        "7d" => "the last week",
+        "4w" => "the last 4 weeks",
+        "3m" => "the last 3 months",
+        "6m" => "the last 6 months",
+        "1y" => "the last year",
+        _ => "all time",
+    };
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _all = false;
+        _date = History.Today;
+        await LoadAsync();
+        _lb ??= _latest?.Lb;
+    }
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind is AppEventKind.BodyWeightChanged or AppEventKind.WorkoutFinished or AppEventKind.SessionChanged or AppEventKind.SettingsChanged)
+            await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var key = Periods.TrendOptions.Any(o => o.Key == P) ? P! : "3m";
+        _period = Periods.Of(key, History.Today);
+        (_trend, _entries) = await Body.TrendAsync(_period);
+        var all = await Body.ListAsync(History.Today.AddDays(-1));
+        _latest = all.LastOrDefault() ?? (await Body.ListAsync()).LastOrDefault();
+        var snap = await History.GetAsync();
+        var cal = await Body.CaloriesAsync();
+        _total = snap.Stats(_period, cal);
+        _buckets = snap.Buckets(_period, cal);
+        _monthly = _period.ByMonth(_period.From ?? (snap.Sessions.Count > 0 ? snap.Sessions[^1].Date : History.Today));
+        _loaded = true;
+    }
+
+    private IReadOnlyList<LineChart.Line> WeightLines => _trend is not { } t ? [] :
+    [
+        new("Readings", "var(--text-2)", t.Daily.Select(d => new LineChart.Point(d.Date.ToDateTime(new TimeOnly(12, 0)), (double)d.Lb)).ToList()),
+        new("7-day average", "var(--accent)", t.Smoothed.Select(d => new LineChart.Point(d.Date.ToDateTime(new TimeOnly(12, 0)), (double)d.Lb)).ToList(), Area: true),
+    ];
+
+    private async Task LogAsync()
+    {
+        _error = null;
+        if (_lb is not { } lb || lb <= 0 || lb > 1500) { _error = "Enter your weight in lb."; return; }
+        if (_date > History.Today) { _error = "That date is in the future."; return; }
+        await Body.AddAsync(lb, _date);
+        _date = History.Today;
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(BodyEntry e)
+    {
+        await Body.DeleteAsync(e.Id);
+        await LoadAsync();
+    }
+
+    private static string Signed(decimal v) => v > 0 ? $"+{Format.Lb(v)}" : v < 0 ? $"−{Format.Lb(-v)}" : "0";
+    private static string Dir(decimal v) => v > 0 ? "up-c" : v < 0 ? "down-c" : "";
+
+    private string PerWeek
+    {
+        get
+        {
+            var weeks = Math.Max(1, (_period.Days ?? Math.Max(7, _buckets.Count * (_monthly ? 30 : 7))) / 7m);
+            return $"{Math.Round(_total.Workouts / weeks, 1):0.#} workouts a week";
+        }
+    }
+
+    private decimal Measure(PeriodStats b) => _measure switch
+    {
+        "miles" => b.Miles,
+        "kcal" => b.Calories,
+        "volume" => b.Volume,
+        _ => b.Workouts,
+    };
+
+    private string MeasureLabel => Measures.First(m => m.Key == _measure).Label;
+
+    private string MeasureText(decimal v) => _measure switch
+    {
+        "miles" => $"{Format.Miles(v)} mi",
+        "kcal" => $"{v:N0} kcal",
+        "volume" => $"{Ui.Volume(v)} lb",
+        _ => $"{v:0} workout{(v == 1 ? "" : "s")}",
+    };
+
+    private string MeasureShort(decimal v) => _measure switch
+    {
+        "miles" => Format.Miles(Math.Round(v, 1)),
+        "kcal" or "volume" => v >= 1000 ? $"{v / 1000:0.#}k" : $"{v:0}",
+        _ => $"{v:0}",
+    };
+
+    private string BucketLabel(PeriodStats b) => _monthly ? b.From.ToString("MMMM yyyy", CultureInfo.GetCultureInfo("en-US")) : "Week of " + b.From.ToString("MMM d", CultureInfo.GetCultureInfo("en-US"));
+    /// <summary>"M/d" by week; "MMM" by month, with the year on January and on the first bar of another year.</summary>
+    private string BucketShort(PeriodStats b, int i) => b.From.ToString(
+        !_monthly ? "M/d" : b.From.Month == 1 || (i == 0 && b.From.Year != History.Today.Year) ? "MMM yy" : "MMM", CultureInfo.GetCultureInfo("en-US"));
+    private int LabelEvery => _buckets.Count <= 8 ? 1 : _buckets.Count <= 16 ? 2 : (int)Math.Ceiling(_buckets.Count / 8.0);
+}

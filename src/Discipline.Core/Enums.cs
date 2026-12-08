@@ -11,16 +11,17 @@ public enum TrackingType
     Time,
     /// <summary>Load carried or held for seconds (farmer's carry).</summary>
     WeightTime,
+    /// <summary>Distance in miles and time: runs and walks [CAR-01]. The target is a distance or a time.</summary>
+    Distance,
 }
 
 public enum Equipment { Barbell, Dumbbell, Machine, Cable, Bodyweight, Kettlebell, Band, Landmine, Other }
 
-public enum Muscle { Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, FullBody }
+public enum Muscle { Chest, Back, Shoulders, Biceps, Triceps, Forearms, Quads, Hamstrings, Glutes, Calves, Core, FullBody, Cardio }
 
-/// <summary>Progression rules [PROG-02, PROG-03].</summary>
 /// <summary>
 /// How a lift moves on. Linear adds weight (bodyweight lifts: reps); LinearReps adds reps at the same weight;
-/// Time adds seconds [PROG-02, PROG-08]. Stored by name, so new rules go at the end.
+/// Time adds seconds [PROG-02, PROG-08]. On a run, Linear adds distance and Time adds time [CAR-02]. Stored by name, so new rules go at the end.
 /// </summary>
 public enum RuleType { None, Linear, DoubleProgression, Time, Wave, Tiered, LinearReps }
 

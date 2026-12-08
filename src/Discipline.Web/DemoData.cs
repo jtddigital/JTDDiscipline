@@ -43,9 +43,26 @@ public static class DemoData
         var program = (await programs.GetAsync(programId))!;
         var schedule = Ui(program.Schedule);
 
+        int runId;
+        await using (var db = await dbf.CreateDbContextAsync())
+            runId = await db.Exercises.Where(e => e.Key == "run").Select(e => e.Id).FirstAsync();
+        var miles = 2.0m;
         for (var day = start; day < todayLocal; day = day.AddDays(1))
         {
             var dow = ((int)day.DayOfWeek + 6) % 7;
+            if (dow == 5 && rng.NextDouble() > .15)
+            {
+                // A Saturday run, a little longer most weeks [CAR-01].
+                clock.Now = At(day, 9, zone).AddMinutes(rng.Next(0, 40));
+                var runSession = await workouts.StartQuickAsync();
+                await workouts.AddExerciseAsync(runSession, runId);
+                var run = (await workouts.GetSessionAsync(runSession))!.Exercises.Single().Sets.Single();
+                var pace = 560 - (int)((day.DayNumber - start.DayNumber) * 0.6) + rng.Next(-15, 15);
+                clock.Now = clock.Now.AddSeconds((int)(miles * pace));
+                await workouts.LogSetAsync(run.Id, null, null, (int)(miles * pace), miles);
+                await workouts.FinishAsync(runSession);
+                miles = Math.Min(6, miles + 0.25m);
+            }
             if (!schedule[dow] || rng.NextDouble() < .06) continue; // the odd missed day
             clock.Now = At(day, 17 + rng.Next(0, 3), zone).AddMinutes(rng.Next(0, 50));
             var id = await workouts.StartAsync();
@@ -63,6 +80,23 @@ public static class DemoData
             }
             clock.Now = clock.Now.AddMinutes(2);
             await workouts.FinishAsync(id);
+        }
+        // Body weight most mornings, drifting down [BW-01].
+        await using (var db = await dbf.CreateDbContextAsync())
+        {
+            var lb = 186.0;
+            for (var day = start; day <= todayLocal; day = day.AddDays(1))
+            {
+                lb -= 0.07;
+                if (rng.NextDouble() < .25) continue;
+                db.BodyWeights.Add(new BodyWeight
+                {
+                    AtUtc = At(day, 7, zone).AddMinutes(rng.Next(0, 60)).UtcDateTime,
+                    WeightLb = Math.Round((decimal)(lb + rng.NextDouble() * 1.6 - 0.8), 1),
+                    Source = rng.NextDouble() < .7 ? BodyWeight.Sensor : BodyWeight.Manual,
+                });
+            }
+            await db.SaveChangesAsync();
         }
         await settings.SetAsync(SettingsService.Keys.ActiveSince, At(start, 0, zone).UtcDateTime.ToString("O"));
     }

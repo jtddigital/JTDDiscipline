@@ -29,6 +29,7 @@ builder.Services.AddSingleton<WorkoutService>();
 builder.Services.AddSingleton<HistoryService>();
 builder.Services.AddSingleton<ProgramService>();
 builder.Services.AddSingleton<GoalService>();
+builder.Services.AddSingleton<BodyService>();
 builder.Services.AddSingleton<ExportService>();
 builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
 {
@@ -37,6 +38,8 @@ builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
 });
 builder.Services.AddSingleton<HaBridge>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<HaBridge>());
+builder.Services.AddSingleton<BodySensor>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<BodySensor>());
 
 var app = builder.Build();
 app.Logger.LogInformation("Discipline {Version} starting; data in {DataDir}; ingress only: {Restrict}; Home Assistant integration: {Ha}",

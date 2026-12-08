@@ -118,6 +118,9 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
                 return $"{w.Count} × {Format.Seconds(w[0].Seconds ?? 0)}";
             case TrackingType.WeightTime:
                 return $"{w.Count} × {Format.Seconds(w[0].Seconds ?? 0)} @ {Format.Lb(w[0].WeightLb ?? 0)} lb";
+            case TrackingType.Distance:
+                var each = w[0].DistanceMi is { } mi ? $"{Format.Miles(mi)} mi" : Format.Seconds(w[0].Seconds ?? 0);
+                return w.Count == 1 ? each : $"{w.Count} × {each}";
             case TrackingType.Reps:
                 var added = w[0].WeightLb is > 0 ? $" +{Format.Lb(w[0].WeightLb!.Value)} lb" : "";
                 return $"{w.Count} × {w[0].Reps}{amrap}{added}";
@@ -137,6 +140,8 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         {
             Outcome.Increase when before is not null && after is not null && after.TrainingMaxLb != before.TrainingMaxLb && se.Rule == RuleType.Wave
                 => $"TM +{Format.Lb(after.TrainingMaxLb - before.TrainingMaxLb)}",
+            Outcome.Increase when before is not null && after is not null && after.DistanceMi > before.DistanceMi
+                => $"+{Format.Miles(after.DistanceMi - before.DistanceMi)} mi",
             Outcome.Increase when before is not null && after is not null && after.WeightLb > before.WeightLb
                 => $"+{Format.Lb(after.WeightLb - before.WeightLb)} lb",
             Outcome.Increase => "up",
@@ -231,10 +236,11 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         TargetReps = p.Reps,
         TargetRepsMax = p.RepsMax,
         TargetSeconds = p.Seconds,
+        TargetDistanceMi = p.DistanceMi,
     };
 
     /// <summary>Logs (or re-logs) a set and saves immediately [LOG-02, LOG-05].</summary>
-    public async Task LogSetAsync(int setId, decimal? weight, int? reps, int? seconds)
+    public async Task LogSetAsync(int setId, decimal? weight, int? reps, int? seconds, decimal? miles = null)
     {
         await using var db = await dbf.CreateDbContextAsync();
         var set = await db.SessionSets.Include(s => s.SessionExercise).ThenInclude(se => se.Session)
@@ -243,6 +249,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         set.ActualWeightLb = weight ?? set.ActualWeightLb ?? set.TargetWeightLb;
         set.ActualReps = reps ?? set.ActualReps ?? set.TargetReps;
         set.ActualSeconds = seconds ?? set.ActualSeconds ?? set.TargetSeconds;
+        set.ActualDistanceMi = miles ?? set.ActualDistanceMi ?? set.TargetDistanceMi;
         set.CompletedAt ??= Now;
         var session = set.SessionExercise.Session;
         if (firstTime && settings.AutoRest)
@@ -312,6 +319,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
             TargetWeightLb = last?.ActualWeightLb ?? last?.TargetWeightLb ?? DefaultsFor(se.Exercise).Weight,
             TargetReps = last?.TargetReps ?? DefaultsFor(se.Exercise).Reps,
             TargetSeconds = last?.TargetSeconds ?? DefaultsFor(se.Exercise).Seconds,
+            TargetDistanceMi = last is null ? DefaultsFor(se.Exercise).Miles : last.TargetDistanceMi,
         });
         se.Skipped = false;
         await db.SaveChangesAsync();
@@ -333,7 +341,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         await using var db = await dbf.CreateDbContextAsync();
         var ex = await db.Exercises.FirstAsync(e => e.Id == exerciseId);
         var order = await db.SessionExercises.Where(x => x.SessionId == sessionId).Select(x => (int?)x.Order).MaxAsync() ?? -1;
-        var (w, r, s) = await LastPerformance(db, exerciseId) ?? DefaultsFor(ex);
+        var (w, r, s, mi) = await LastPerformance(db, exerciseId) ?? DefaultsFor(ex);
         db.SessionExercises.Add(new SessionExercise
         {
             SessionId = sessionId,
@@ -342,8 +350,8 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
             RestSeconds = 90,
             Sets = Enumerable.Range(0, 3).Select(i => new SessionSet
             {
-                Index = i, Kind = SetKind.Working, TargetWeightLb = w, TargetReps = r, TargetSeconds = s,
-            }).ToList(),
+                Index = i, Kind = SetKind.Working, TargetWeightLb = w, TargetReps = r, TargetSeconds = s, TargetDistanceMi = mi,
+            }).Take(ex.Tracking == TrackingType.Distance ? 1 : 3).ToList(),
         });
         await db.SaveChangesAsync();
         events.Raise(new(AppEventKind.SessionChanged, sessionId));
@@ -355,7 +363,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         await using var db = await dbf.CreateDbContextAsync();
         var se = await db.SessionExercises.Include(x => x.Sets).FirstAsync(x => x.Id == sessionExerciseId);
         var ex = await db.Exercises.FirstAsync(e => e.Id == exerciseId);
-        var (w, r, s) = await LastPerformance(db, exerciseId) ?? DefaultsFor(ex);
+        var (w, r, s, mi) = await LastPerformance(db, exerciseId) ?? DefaultsFor(ex);
         se.ExerciseId = exerciseId;
         se.DayExerciseId = null;
         se.Rule = RuleType.None;
@@ -364,6 +372,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
             set.TargetWeightLb = w;
             set.TargetReps = r;
             set.TargetSeconds = s;
+            set.TargetDistanceMi = mi;
             set.Kind = set.Kind == SetKind.Warmup ? SetKind.Warmup : SetKind.Working;
         }
         se.Sets.RemoveAll(x => x.Kind == SetKind.Warmup && !x.Completed);
@@ -379,12 +388,16 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         await db.SaveChangesAsync();
     }
 
-    private static async Task<(decimal?, int?, int?)?> LastPerformance(AppDb db, int exerciseId)
+    private static async Task<(decimal?, int?, int?, decimal?)?> LastPerformance(AppDb db, int exerciseId)
     {
         var last = await db.SessionSets.AsNoTracking()
             .Where(s => s.SessionExercise.ExerciseId == exerciseId && s.CompletedAt != null && s.Kind != SetKind.Warmup)
             .OrderByDescending(s => s.CompletedAt).FirstOrDefaultAsync();
-        return last is null ? null : (last.ActualWeightLb, last.ActualReps, last.ActualSeconds);
+        if (last is null) return null;
+        // A run repeats its distance, or its time when it had no distance target.
+        return last.TargetDistanceMi is { } || last.ActualDistanceMi is { } && last.TargetSeconds is null
+            ? (null, null, null, last.ActualDistanceMi ?? last.TargetDistanceMi)
+            : (last.ActualWeightLb, last.ActualReps, last.ActualSeconds, null);
     }
 
     /// <summary>"230 × 5, 5, 4" from the previous session of each exercise, for the workout screen.</summary>
@@ -417,16 +430,27 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
             TrackingType.WeightTime => $"{w} lb × " + string.Join(", ", sets.Select(x => Format.Seconds(x.ActualSeconds ?? 0))),
             TrackingType.Reps when weights.Max() > 0 => $"+{w} × " + string.Join(", ", sets.Select(x => x.ActualReps)),
             TrackingType.Reps => string.Join(", ", sets.Select(x => x.ActualReps)) + " reps",
+            TrackingType.Distance => string.Join(", ", sets.Select(Run)),
             _ => $"{w} × " + string.Join(", ", sets.Select(x => x.ActualReps)),
         };
     }
 
-    public static (decimal? Weight, int? Reps, int? Seconds) DefaultsFor(Exercise ex) => ex.Tracking switch
+    /// <summary>"3.1 mi in 27:00", or just the distance or the time.</summary>
+    public static string Run(SessionSet x)
     {
-        TrackingType.Time => (null, null, 30),
-        TrackingType.WeightTime => (Seeder.DefaultWeight(ex), null, 30),
-        TrackingType.Reps => (null, 8, null),
-        _ => (Seeder.DefaultWeight(ex), 10, null),
+        var mi = x.ActualDistanceMi ?? x.TargetDistanceMi;
+        var sec = x.ActualSeconds ?? x.TargetSeconds;
+        return mi is > 0 && sec is > 0 ? $"{Format.Miles(mi.Value)} mi in {Format.Duration(sec.Value)}"
+            : mi is > 0 ? $"{Format.Miles(mi.Value)} mi" : Format.Duration(sec ?? 0);
+    }
+
+    public static (decimal? Weight, int? Reps, int? Seconds, decimal? Miles) DefaultsFor(Exercise ex) => ex.Tracking switch
+    {
+        TrackingType.Time => (null, null, 30, null),
+        TrackingType.WeightTime => (Seeder.DefaultWeight(ex), null, 30, null),
+        TrackingType.Reps => (null, 8, null, null),
+        TrackingType.Distance => (null, null, null, 1m),
+        _ => (Seeder.DefaultWeight(ex), 10, null, null),
     };
 
     /// <summary>Discards an in-progress session entirely.</summary>
@@ -492,14 +516,14 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
     }
 
     /// <summary>Overrides the next target from the summary screen [PROG-06].</summary>
-    public async Task OverrideNextAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds)
+    public async Task OverrideNextAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds, decimal? miles = null)
     {
         await _progressGate.WaitAsync();
-        try { await OverrideNextCoreAsync(sessionExerciseId, weight, reps, seconds); }
+        try { await OverrideNextCoreAsync(sessionExerciseId, weight, reps, seconds, miles); }
         finally { _progressGate.Release(); }
     }
 
-    private async Task OverrideNextCoreAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds)
+    private async Task OverrideNextCoreAsync(int sessionExerciseId, decimal? weight, int? reps, int? seconds, decimal? miles)
     {
         await using var db = await dbf.CreateDbContextAsync();
         var se = await db.SessionExercises.Include(x => x.Session).FirstAsync(x => x.Id == sessionExerciseId);
@@ -509,7 +533,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         var s = track.ToState();
         s = se.Rule == RuleType.Wave
             ? s with { TrainingMaxLb = weight ?? s.TrainingMaxLb }
-            : s with { WeightLb = weight ?? s.WeightLb, Reps = reps ?? s.Reps, Seconds = seconds ?? s.Seconds };
+            : s with { WeightLb = weight ?? s.WeightLb, Reps = reps ?? s.Reps, Seconds = seconds ?? s.Seconds, DistanceMi = miles ?? s.DistanceMi };
         track.Apply(s);
         se.StateAfterJson = Serialize(s);
         se.OutcomeReason = "Adjusted by you";
@@ -521,7 +545,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
     /// Sets where a program lift starts or now stands: weight (training max on the wave), reps, seconds.
     /// Any program, built-in included; progression carries on from here [PROG-09].
     /// </summary>
-    public async Task SetTargetAsync(int dayExerciseId, decimal? weight, int? reps, int? seconds)
+    public async Task SetTargetAsync(int dayExerciseId, decimal? weight, int? reps, int? seconds, decimal? miles = null)
     {
         await _progressGate.WaitAsync();
         try
@@ -533,6 +557,7 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
             if (weight is { } w) s = lift.Rule == RuleType.Wave ? s with { TrainingMaxLb = Math.Max(0, w) } : s with { WeightLb = Math.Max(0, w) };
             if (reps is { } r) s = s with { Reps = Math.Clamp(r, 1, 500) };
             if (seconds is { } sec) s = s with { Seconds = Math.Clamp(sec, 1, 36000) };
+            if (miles is { } mi) s = s with { DistanceMi = Math.Clamp(Math.Round(mi, 2), 0, 500) };
             track.Apply(s);
             await db.SaveChangesAsync();
         }

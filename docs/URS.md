@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.16 |
+| **Version** | 0.17 |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.5.0: 30 Verified, 64 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.6.0: 30 Verified, 72 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -30,6 +30,7 @@
 | **U10** | "A goals and forecast screen that ties into the program: a goal could be a normal program day (5 × 5 at 315), an e1RM, etc." |
 | **U11** | "A better way to go back": creating an exercise while editing a program returns to the program editor; History shows the forecast and goals |
 | **U12** | "Set a linear progression for just reps or time; set the starting weight for a program exercise" |
+| **U13** | "Track run mileage and time and estimate calories burned, with the calorie parameters in Settings; runs in a program like any other exercise; track body weight by hand or from a configurable HA sensor; trends over weeks, months and years; configurable time periods on Today, including a start date, hidden in a menu" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -182,7 +183,7 @@ These come from the official docs (`developers.home-assistant/docs/apps/*`) and 
 | kg units | U2: lb only |
 | Light theme | U2: dark only |
 | Cloud sync / accounts | HA backups and remote access cover this |
-| Nutrition, body measurements beyond bodyweight, wearables | Not requested |
+| Nutrition, body measurements beyond body weight, wearables (except an HA weight sensor, BW-02) | Not requested |
 | Locally built (on-device) images | The HA docs discourage them for distribution |
 
 
@@ -213,6 +214,21 @@ Added in 0.13 (U10). A goal is a target on one exercise; the forecast says when 
 | GOAL-06 | Today **should** show the active goals with their progress and forecast date. | S | U10 | With goals set, Today lists up to three, each linking to the Goals screen. | M10 | Implemented |
 | GOAL-07 | The Goals screen **shall** be reachable from the sidebar and the phone tab bar. | M | U10 | Both show a Goals entry that opens the screen. | M10 | Implemented |
 | GOAL-08 | History **shall** show the goals and the forecast: the main-lift chart continues each line 8 weeks ahead along the program's plan (drawn dashed), and History lists the open goals and the program forecast (GOAL-05). | M | U11 | With an active program, each charted program lift has a dashed continuation that matches the program forecast; the goals card and the forecast table are on History. | M11 | Implemented |
+
+## 15. Cardio, body weight and trends
+
+Added in 0.17 (U13). Distances are in miles, matching GEN-07's US units; body weight is in lb.
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| CAR-01 | The app **shall** track runs and walks by **distance (mi) and time**, and show the pace. The library **shall** include Run, Treadmill Run, Walk, Treadmill Walk and Hike under a Cardio group, and a custom exercise can be tracked the same way. | M | U13 | Logging 3.1 mi in 27:00 saves both values and shows 8:43 /mi. | M13 | Implemented |
+| CAR-02 | A run **shall** go in a program like any other exercise: sets (one run, or intervals), a **distance or time target**, and a progression rule: **add distance** or **add time** each session, with an optional cap, or manual. Where a run stands can be set like any lift (PROG-09). | M | U13 | Run 2 mi, +0.25 mi a session, cap 3 mi: after a 2 mi run the next target is 2.25 mi, and it stops at 3 mi. | M13 | Implemented |
+| CAR-03 | The app **shall** estimate the calories of each run or walk with the ACSM walking and running equations (from speed, grade and body weight; 5 kcal per litre of oxygen), and show them on the set, the session summary, the session detail and Today. | M | U13 | 180 lb, 3 mi in 30:00 on the flat, gross: about 437 kcal. | M13 | Implemented |
+| CAR-04 | Settings › Cardio **shall** hold the calorie parameters: the body weight used (the latest logged body weight, or a fixed weight), **gross** or **net** (above resting) calories, the treadmill incline %, the outdoor grade %, and an adjustment % to match a watch. | M | U13 | Each value survives a restart; switching to net gives about 394 kcal for the CAR-03 run, and +10 % gives about 481 kcal gross. | M13 | Implemented |
+| BW-01 | The user **shall** log body weight by hand (lb, with a date), and delete an entry. | M | U13 | An entry of 182.4 lb today is listed and survives a restart; deleting it removes it. | M13 | Implemented |
+| BW-02 | Body weight **may** come from a Home Assistant sensor, chosen in Settings › Body weight from the sensors that report a weight (or typed as an entity id). Readings in kg **shall** be converted to lb. The app **shall** read the sensor every 15 minutes and on demand, import the recorder's history when the sensor is chosen, and skip readings already stored. Manual logging **shall** keep working with or without a sensor, and with the HA API down the app **shall** work as before. | M | U13 | With `sensor.scale_weight` at 82.5 kg, "Sync now" stores 181.9 lb once; a second sync adds nothing. With the API down, Settings shows the error and logging still works. | M13 | Implemented |
+| TRD-01 | The app **shall** show trends over a chosen period: 1 week, 4 weeks, 3 months, 6 months, 1 year or all time. Body weight: the chart with a 7-day average, the change, the rate per week, low and high. Training: workouts, volume, distance, time and calories, by week (or by month for 6 months and longer). | M | U13 | On the Body weight page each period redraws the chart and the numbers; a 4-week weight loss of 4 lb shows −4 lb, −1 lb/wk. | M13 | Implemented |
+| TOD-01 | Today's stats **shall** cover a configurable period: this week, the last 7 days, 4 weeks, 3 months, 6 months, 1 year, all time, or since a chosen start date. The choice **shall** sit behind a menu button so the screen stays clean, and **shall** persist. | M | U13 | Choosing "Since" Nov 1 shows the workouts, volume, miles and calories since Nov 1, and the choice is kept after a reload. | M13 | Implemented |
 
 ---
 
@@ -253,6 +269,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M10 | Goals and forecast | GOAL-01…07 |
 | M11 | Back navigation; forecast on History | GEN-11 · WD-08 · GOAL-08 |
 | M12 | Reps and time progression; set start weights | PROG-08, -09 |
+| M13 | Cardio, body weight, trends, Today period | CAR-01…04 · BW-01, -02 · TRD-01 · TOD-01 |
 
 ## Change log
 
@@ -274,3 +291,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.14 | 2026-12-07 | v1.3.0: GOAL-01…07 Implemented. Progress shows the best so far as a share of the target, with the part gained since the goal was set; the program forecast puts its columns (next, 4 weeks, 8 weeks, program end) in date order. |
 | 0.15 | 2026-12-08 | U11: added GEN-11 (back returns to where you came from), WD-08 (a custom exercise created from the builder is added to the workout being edited) and GOAL-08 (History shows the goals and the forecast); milestone M11. Implemented in v1.4.0. |
 | 0.16 | 2026-12-08 | U12: added PROG-08 (linear progression by reps alone at the same weight, or by time alone, with an optional cap) and PROG-09 (set a lift's start or current weight on any program, built-in included); milestone M12. Implemented in v1.5.0; a copy of a program starts each lift where it stands in the original. |
+| 0.17 | 2026-12-08 | U13: added §15, cardio (CAR-01…04: distance and time, runs in programs, calorie estimate and its Settings parameters), body weight (BW-01 manual log, BW-02 from an HA sensor), trends over periods (TRD-01) and Today's period menu (TOD-01); milestone M13. Implemented in v1.6.0; a reading deleted in the app stays deleted when the sensor syncs again, and Body & trends is in the sidebar. |

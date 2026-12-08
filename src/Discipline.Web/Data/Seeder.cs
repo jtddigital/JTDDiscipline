@@ -30,7 +30,7 @@ public static class Seeder
 
     public sealed record LiftSeed(string Ex, int Sets = 3, string? Reps = null, int? Seconds = null, decimal? Weight = null,
         decimal? Tm = null, int? Rest = null, string? Rule = null, decimal? Inc = null, int? MaxSeconds = null,
-        int? Tier = null, string? Track = null, bool Warmup = false);
+        int? Tier = null, string? Track = null, bool Warmup = false, decimal? Miles = null, decimal? MaxMiles = null);
 
     public static IReadOnlyList<ExerciseSeed> LoadExercises() =>
         JsonSerializer.Deserialize<List<ExerciseSeed>>(Read("exercises.json"), Json)!;
@@ -167,12 +167,26 @@ public static class Seeder
             AutoWarmup = l.Warmup,
         };
         if (rule == RuleType.Tiered && lift.Tier == 3 && l.Reps is null) (lift.RepsMin, lift.RepsMax) = (15, 15);
+        if (ex.Tracking == TrackingType.Distance)
+        {
+            // Runs: one run of a distance (+¼ mi a session), or a time with "rule": "time" (+1 min a session) [CAR-02].
+            var byTime = rule == RuleType.Time || (l.Seconds is not null && l.Miles is null);
+            lift.Rule = l.Rule is null ? (byTime ? RuleType.Time : RuleType.Linear) : rule;
+            lift.DistanceMi = byTime ? 0 : l.Miles ?? 1m;
+            lift.Seconds = l.Seconds ?? 20 * 60;
+            lift.IncrementLb = 0;
+            lift.DistanceIncrementMi = !byTime && l.Inc is { } mi ? mi : 0.25m;
+            lift.SecondsIncrement = byTime && l.Inc is { } sec ? (int)sec : 60;
+            lift.MaxDistanceMi = l.MaxMiles;
+            lift.RestSeconds = l.Rest ?? 120;
+            lift.StartWeightLb = 0;
+        }
         return lift;
     }
 
     public static decimal DefaultWeight(Exercise ex) => ex.Tracking switch
     {
-        TrackingType.Reps or TrackingType.Time => 0,
+        TrackingType.Reps or TrackingType.Time or TrackingType.Distance => 0,
         _ => ex.Equipment switch
         {
             Equipment.Barbell => 45,

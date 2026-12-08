@@ -14,6 +14,7 @@ public static class GoalUi
     {
         GoalKind.Reps => $"{x:0} reps",
         GoalKind.Time => Format.Seconds((int)x),
+        GoalKind.Distance => $"{Format.Miles(x)} mi",
         _ => $"{Format.Lb(Math.Round(x, 1))} lb",
     };
 
@@ -23,6 +24,7 @@ public static class GoalUi
         GoalKind.SetsReps => $"Best {t.Sets ?? 1} × {t.Reps ?? 1}",
         GoalKind.E1rm => "Best e1RM",
         GoalKind.Reps => t.WeightLb is > 0 ? $"Most reps @ +{Format.Lb(t.WeightLb.Value)} lb" : "Most reps",
+        GoalKind.Distance => "Longest",
         _ => "Longest hold",
     };
 
@@ -61,6 +63,7 @@ public static class GoalUi
     {
         GoalKind.Reps => $"{perWeek:0.#} reps",
         GoalKind.Time => $"{perWeek:0.#} s",
+        GoalKind.Distance => $"{perWeek:0.##} mi",
         _ => $"{perWeek:0.#} lb",
     };
 

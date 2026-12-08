@@ -275,4 +275,10 @@ public static class Format
         : s % 60 == 0 ? $"{s / 60} min" : $"{s / 60}:{s % 60:00}";
 
     public static string Clock(int s) => $"{s / 60}:{s % 60:00}";
+
+    /// <summary>"3.1", "0.25", "5": miles to two places at most [CAR-01].</summary>
+    public static string Miles(decimal v) => Math.Round(v, 2).ToString(v % 1 == 0 ? "0" : "0.##", System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>Elapsed time as "27:00", or "1:05:30" past the hour.</summary>
+    public static string Duration(int s) => s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : Clock(s);
 }
