@@ -128,3 +128,27 @@ public static class Nutrition
         proteinG is null && carbsG is null && fatG is null ? null
             : (int)Math.Round(4 * (proteinG ?? 0) + 4 * (carbsG ?? 0) + 9 * (fatG ?? 0), MidpointRounding.AwayFromZero);
 }
+
+/// <summary>
+/// A day's calories in and out [NUT-03]: net is eaten less burned, and with a target the day allows the target plus
+/// what was burned. The bar shows all that was eaten, split into the net part (up to the target), the part burned off,
+/// and any part over what the day allows.
+/// </summary>
+public sealed record CalorieBalance(int Eaten, int Burned, int Target)
+{
+    public int Net => Eaten - Burned;
+    public bool HasTarget => Target > 0;
+    /// <summary>What can be eaten today: the target plus calories burned.</summary>
+    public int Allowed => Target + Burned;
+    /// <summary>What is left of <see cref="Allowed"/>; negative when over.</summary>
+    public int Left => Allowed - Eaten;
+
+    public int NetPart => Math.Clamp(Net, 0, Target);
+    public int BurnedOffPart => Math.Clamp(Math.Min(Eaten, Burned), 0, int.MaxValue);
+    public int OverPart => Math.Max(0, -Left);
+    /// <summary>The full length of the bar: what the day allows, or what was eaten when that is more.</summary>
+    public int Scale => Math.Max(Allowed, Eaten);
+
+    /// <summary>A part as a share of the bar, in percent.</summary>
+    public decimal Pct(int part) => Scale <= 0 ? 0 : Math.Round(100m * part / Scale, 2);
+}

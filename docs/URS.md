@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.22 |
+| **Version** | 0.23 |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.9.1: 36 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.9.2: 37 Verified, 81 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -35,6 +35,7 @@
 | **U15** | "Pull in historical weights from an HA sensor; make the calorie calculation more configurable, with a simple '100 calories per mile' way; a calories-eaten interface with its own section for macros; quick add on Today; Today's totals show calories burned and eaten" |
 | **U16** | "Add a CSV import feature for weight, food, workouts" |
 | **U17** | "I need to be able to overwrite workouts with imports if I choose" |
+| **U18** | "The food section on Today should reflect net calories, not just eaten. Show total eaten on the bar but make the net a different color, and indicate the total you can have with net" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -249,7 +250,7 @@ Added in 0.19 (U15). Food is logged by hand; there is no food database.
 |---|---|---|---|---|---|---|
 | NUT-01 | A **Food** screen **shall** log what was eaten: a name (optional), kcal, and protein, carbs and fat in grams (optional). With kcal left blank it **shall** be worked out from the macros (4/4/9 kcal per g). Entries are listed by day and can be edited and deleted. | M | U15 | Adding "Chicken bowl" with 40 g protein, 50 g carbs, 15 g fat and no kcal stores 495 kcal; it is listed under today and can be changed or deleted. | M15 | Implemented |
 | NUT-02 | The Food screen **shall** show each day's totals against optional daily targets for kcal, protein, carbs and fat, with a 7-day view of kcal eaten. | M | U15 | With a 2,400 kcal target and 1,800 kcal logged, the day shows 600 kcal left. | M15 | Implemented |
-| NUT-03 | Today **shall** have a quick add for food: kcal with an optional name in one step, and one tap to repeat a recent food. It **shall** show today's kcal eaten (against the target) and burned, and link to the Food screen for macros. | M | U15 | Typing 350 and Add logs 350 kcal for today without leaving Today; tapping a recent "Protein shake" logs it again. | M15 | Implemented |
+| NUT-03 | Today **shall** have a quick add for food: kcal with an optional name in one step, and one tap to repeat a recent food. Its food card **shall** lead with today's **net** calories (eaten less burned, CAR-03…06) and show eaten and burned. With a kcal target the bar **shall** show everything eaten, with the net part in a different color from the part burned off, against what can be eaten today with exercise (the target plus the calories burned), and say how much is left or over. It **shall** link to the Food screen for macros. | M | U15, U18 | Typing 350 and Add logs 350 kcal for today without leaving Today; tapping a recent "Protein shake" logs it again. With a 2,400 kcal target, 1,850 eaten and 450 burned, the card shows 1,400 net, 2,850 allowed today and 1,000 left, and the bar's net and burned-off parts differ in color. | M15 | Verified |
 | NUT-04 | Today's totals for the chosen period (TOD-01) **shall** show calories burned (runs, walks and strength, CAR-03…06) and calories eaten. | M | U15 | With a 400 kcal run, a 300 kcal strength session and 2,000 kcal eaten in the period, the totals show 700 burned and 2,000 eaten. | M15 | Implemented |
 | NUT-05 | The Food screen **shall** be reachable from the sidebar and from Today. | M | U15 | The sidebar has a Food entry; Today's food card links to it. | M15 | Implemented |
 
@@ -336,3 +337,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.20 | 2026-12-08 | Fix in v1.8.1 for BW-02 and BW-03: history requests now give Home Assistant an end time (without one it returns only the first day), so past readings import. Statistics for a mass sensor are requested in lb, and the import line says how many recorded readings and days of long-term statistics Home Assistant had. No requirement changes. |
 | 0.21 | 2026-12-08 | U16: added §17 Import (IMP-01…05: CSV import of body weight, food and workouts with a preview, and CSV exports of weight and food); milestone M16. Implemented and Verified in v1.9.0 (`CsvImportTests`, `ImportTests`, and a browser run of the preview and import on desktop and phone). Zeros in columns a set does not use count as blank, as other apps write them; a set not done may have only its target. Also moved the 0.20 row, which 1.8.1 put in the header table. |
 | 0.22 | 2026-12-08 | U17: added IMP-06 (a workouts import can replace workouts already stored instead of skipping them). Implemented and Verified in v1.9.1 (`ImportTests`, and a browser run of skip then replace). Also fixed: choosing the same file again after an import did nothing. |
+| 0.23 | 2026-12-08 | U18: NUT-03 changed. Today's food card leads with net calories (eaten less burned); with a target, the bar shows all that was eaten, the net part in a different color from the part burned off, against the target plus calories burned, with what is left or over. Implemented and Verified in v1.9.2 (`CalorieBalanceTests`, `FoodTests`, and a browser check with the Volt and Ice accents): the net part is in the accent, the part burned off hatched grey so it stands apart from any accent, and the part over what the day allows in amber. |

@@ -68,6 +68,43 @@ public class FoodTests
         Assert.Contains("href=\"food\"", html);
     }
 
+    [Fact] // NUT-03 acceptance: 2,400 target, 1,850 eaten, 450 burned
+    public async Task Today_shows_net_calories_against_the_target_plus_burned()
+    {
+        using var app = new AppFactory();
+        _ = app.Server;
+        var settings = app.Get<SettingsService>();
+        await settings.SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
+        await settings.SetAsync(SettingsService.Keys.CardioMethod, "perMile");
+        await settings.SetAsync(SettingsService.Keys.StrengthMet, 0m);
+        await app.Get<FoodService>().AddAsync(new("Day of food", 1850));
+
+        // A 4.5 mi run at 100 kcal a mile.
+        var workouts = app.Get<WorkoutService>();
+        var id = await workouts.StartQuickAsync();
+        await workouts.AddExerciseAsync(id, (await app.Get<ProgramService>().ExercisesAsync()).First(e => e.Name == "Run").Id);
+        var set = (await workouts.GetSessionAsync(id))!.Exercises.Single().Sets.First();
+        await workouts.LogSetAsync(set.Id, null, null, 2400, 4.5m);
+        await workouts.FinishAsync(id);
+
+        var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/"));
+        Assert.Contains("data-test=\"today-net\">1,400<", html);
+        Assert.Contains("data-test=\"today-eaten\">1,850<", html);
+        Assert.Contains("data-test=\"today-burned\">450<", html);
+        Assert.Matches("data-test=\"today-left\">\\s*<b>1,000</b>", html);
+        Assert.Matches("You can have <b class=\"t2\">2,850</b> today: your 2,400 target plus 450 burned", html);
+        // All that was eaten on the bar: the net part and the part burned off, in their own colors.
+        Assert.Contains("1,850 kcal eaten of 2,850 allowed today: 1,400 net, 450 burned off", html);
+        Assert.Contains("class=\"net\" style=\"width:49.12%\"", html);
+        Assert.Contains("class=\"off\" style=\"width:15.79%\"", html);
+
+        // Over what the day allows.
+        await app.Get<FoodService>().AddAsync(new("Pizza", 1250));
+        html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/"));
+        Assert.Matches("data-test=\"today-left\">\\s*<b style=\"color:var\\(--amber\\)\">250</b>", html);
+        Assert.Contains("class=\"limit\"", html);
+    }
+
     [Fact] // NUT-04, CAR-06 acceptance: 400 run + 300 strength burned
     public void Burned_counts_runs_walks_and_strength()
     {

@@ -192,3 +192,30 @@ public class CalorieMethodTests
         Assert.Null(Nutrition.KcalFromMacros(null, null, null));
     }
 }
+
+/// <summary>[NUT-03] Net calories on Today.</summary>
+public class CalorieBalanceTests
+{
+    [Fact] // NUT-03 acceptance: 2,400 target, 1,850 eaten, 450 burned
+    public void Net_is_eaten_less_burned_against_the_target_plus_burned()
+    {
+        var b = new CalorieBalance(1850, 450, 2400);
+        Assert.Equal((1400, 2850, 1000), (b.Net, b.Allowed, b.Left));
+        Assert.Equal((1400, 450, 0), (b.NetPart, b.BurnedOffPart, b.OverPart));
+        Assert.Equal(b.Eaten, b.NetPart + b.BurnedOffPart + b.OverPart); // the bar shows all that was eaten
+        Assert.Equal(2850, b.Scale);
+        Assert.Equal(49.12m, b.Pct(b.NetPart));
+    }
+
+    [Theory]
+    [InlineData(3100, 450, 2400, 2400, 450, 250)] // over: the bar runs to what was eaten
+    [InlineData(300, 450, 2400, 0, 300, 0)]       // burned more than eaten: net is negative
+    [InlineData(0, 0, 2400, 0, 0, 0)]
+    public void The_bar_parts_add_up_to_what_was_eaten(int eaten, int burned, int target, int net, int off, int over)
+    {
+        var b = new CalorieBalance(eaten, burned, target);
+        Assert.Equal((net, off, over), (b.NetPart, b.BurnedOffPart, b.OverPart));
+        Assert.Equal(eaten, b.NetPart + b.BurnedOffPart + b.OverPart);
+        Assert.Equal(Math.Max(eaten, target + burned), b.Scale);
+    }
+}

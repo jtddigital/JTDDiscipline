@@ -752,3 +752,14 @@ a.tb { color: inherit; text-decoration: none; }
 /* CSV import [IMP-01] */
 .csv-preview { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; background: var(--surface-2); }
 [data-test="csv-format"] code { font-size: 12px; background: var(--surface-2); border-radius: 5px; padding: 1px 5px; }
+
+/* Today's net calories bar [NUT-03]: net in the accent, the part burned off hatched grey, over in amber. */
+.net-meter { display: flex; position: relative; }
+.net-meter i { border-radius: 0; flex: none; }
+.net-meter i.net, .dot.net { background: var(--accent); }
+.net-meter i.off, .dot.off { background: repeating-linear-gradient(-45deg, var(--text-2) 0 3px, rgba(182,188,200,.45) 3px 6px); }
+.net-meter i.over { background: var(--amber); }
+.net-meter .limit { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+.key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot.net, .dot.off { width: 9px; height: 9px; border-radius: 3px; }
+.nowrap { white-space: nowrap; }

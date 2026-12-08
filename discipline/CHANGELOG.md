@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.2
+
+- **Net calories on Today:** the Food today card now leads with your net calories (eaten less burned), with eaten and burned underneath.
+  - With a calorie target, the bar shows everything you've eaten. The net part is in your accent color, the part your exercise burned off is hatched grey, and anything over is amber.
+  - The bar runs to what you can have today, your target plus what you burned. The card says how much that is, and how much is left or how far over you are.
+
 ## 1.9.1
 
 - **Replace workouts when importing:** with **Workouts** chosen in **Settings › Import & export**, pick what happens to workouts you already have, **Skip** (as before) or **Replace**. A workout in the file with the same start time and name as one you have replaces it, sets and all. It keeps its place in your program, and your program's progression doesn't change. The preview and the Import button say how many will be replaced.

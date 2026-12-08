@@ -16,7 +16,7 @@
 
 **Runs and walks:** add Run, Walk, Hike or a treadmill version to a workout. Log distance and time; you'll see your pace and estimated calories. In the builder, a run can add distance or time each session.
 
-**Food:** log what you eat on the Food screen, with protein, carbs and fat, and set daily targets. On Today, the Food today card adds calories in one step and repeats recent foods with one tap. Today's totals show calories burned and eaten for the period.
+**Food:** log what you eat on the Food screen, with protein, carbs and fat, and set daily targets. On Today, the Food today card shows your net calories (eaten less burned). With a target, its bar shows all you have eaten, with the net part in your accent color and the part you burned off hatched grey, against what you can have today: your target plus what you burned. It also adds calories in one step and repeats recent foods with one tap. Today's totals show calories burned and eaten for the period.
 
 **Body & trends:** log your body weight, or let a Home Assistant scale fill it in. See your weight and training over a week, months or years. On Today, the ⋯ button on the stats card picks the period the totals cover, including a start date.
 
