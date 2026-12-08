@@ -156,7 +156,6 @@ public class CardioBodyTests
             if (Down) return new(HttpStatusCode.BadGateway);
             if (req.Headers.Authorization?.Parameter != "test-token") return new(HttpStatusCode.Unauthorized);
             var path = req.RequestUri!.AbsolutePath;
-            string Row(string state, DateTime at) => $$"""{"state":"{{state}}","last_changed":"{{at:yyyy-MM-ddTHH:mm:ss}}+00:00"}""";
             var attrs = $$"""{"unit_of_measurement":"{{Unit}}","device_class":"weight","friendly_name":"Bathroom scale"}""";
             var json = path switch
             {
@@ -166,17 +165,16 @@ public class CardioBodyTests
                     $$"""[{"entity_id":"sensor.scale_weight","state":"{{State}}","attributes":""" + attrs + "},"
                     + """{"entity_id":"sensor.kitchen_temp","state":"21","attributes":{"unit_of_measurement":"°C"}},"""
                     + """{"entity_id":"sensor.discipline_streak","state":"3","attributes":{"unit_of_measurement":"lb"}}]""",
-                _ when path.StartsWith("/core/api/history/period/", StringComparison.Ordinal) => Hist(),
+                _ when path.StartsWith("/core/api/history/period/", StringComparison.Ordinal) => Hist(req.RequestUri),
                 _ => null,
             };
             return json is null ? new(HttpStatusCode.NotFound)
                 : new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
-            string Hist()
+            string Hist(Uri uri)
             {
                 HistoryCalls++;
-                return "[[" + string.Join(",", Row("83.0", Now.AddDays(-3)), Row("unavailable", Now.AddDays(-2)),
-                    Row("82.8", Now.AddDays(-2)), Row(State, Now)) + "]]";
+                return HaHistory.Answer(uri, ("83.0", Now.AddDays(-3)), ("unavailable", Now.AddDays(-2)), ("82.8", Now.AddDays(-2)), (State, Now));
             }
         }
     }

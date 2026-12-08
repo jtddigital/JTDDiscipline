@@ -1,7 +1,7 @@
 # https://developers.home-assistant.io/docs/apps/configuration
 # version must equal the published image tag; CI refuses a release whose tag differs [HA-02].
 name: Discipline
-version: "1.8.0"
+version: "1.8.1"
 slug: discipline
 description: Workout planner and tracker with auto-progressing programs.
 url: "https://github.com/jtddigital/JTDDiscipline"

@@ -4,8 +4,9 @@
 |---|---|
 | **Document** | URS-DISCIPLINE |
 | **Version** | 0.19 |
+| 0.20 | 2026-12-08 | Fix in v1.8.1 for BW-02 and BW-03: history requests now give Home Assistant an end time (without one it returns only the first day), so past readings import. Statistics for a mass sensor are requested in lb, and the import line says how many recorded readings and days of long-term statistics Home Assistant had. No requirement changes. |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.8.0: 30 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.8.1: 30 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document

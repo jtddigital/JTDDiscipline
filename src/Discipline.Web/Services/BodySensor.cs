@@ -91,12 +91,16 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
         finally { _gate.Release(); }
     }
 
-    /// <summary>The sensor's recorded state changes since <paramref name="fromUtc"/>, as (time, lb).</summary>
+    /// <summary>
+    /// The sensor's recorded state changes from <paramref name="fromUtc"/> until now, as (time, lb). The end time must be
+    /// given: without it Home Assistant returns only the first day of the period.
+    /// </summary>
     private static async Task<List<(DateTime, decimal)>> RecordedAsync(HttpClient client, string entity, string unit, DateTime fromUtc, CancellationToken ct)
     {
-        var start = fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);
+        static string Iso(DateTime t) => Uri.EscapeDataString(t.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture));
         using var hist = await GetJsonAsync(client,
-            $"core/api/history/period/{start}?filter_entity_id={Uri.EscapeDataString(entity)}&minimal_response&no_attributes", ct);
+            $"core/api/history/period/{Iso(fromUtc)}?end_time={Iso(DateTime.UtcNow.AddMinutes(5))}"
+            + $"&filter_entity_id={Uri.EscapeDataString(entity)}&minimal_response&no_attributes", ct);
         var list = new List<(DateTime, decimal)>();
         foreach (var series in hist.RootElement.EnumerateArray())
         foreach (var row in series.EnumerateArray())
@@ -125,10 +129,15 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
             var added = await body.ImportAsync(recorded);
 
             var daily = 0;
+            int? statDays = null;
             string? statsNote = null;
             try
             {
-                var stats = await statistics.DailyAsync(entity, fromUtc, ct);
+                // Ask for pounds when the sensor reports a mass; Home Assistant converts the statistics.
+                var mass = unit.Trim().ToLowerInvariant() is "kg" or "g" or "lb" or "st";
+                var stats = await statistics.DailyAsync(entity, fromUtc, mass, ct);
+                var statUnit = mass ? "lb" : unit;
+                statDays = stats.Count;
                 var taken = await body.DaysWithReadingsAsync(from);
                 var picked = new List<(DateTime, decimal)>();
                 var rows = stats.OrderBy(x => x.StartUtc).ToList();
@@ -141,7 +150,7 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
                     var day = DateOnly.FromDateTime(history.ToLocal(st.StartUtc));
                     // The weigh-in day's mean mixes the old and new value; the held day after it has the new one.
                     var value = i + 1 < rows.Count && Held(rows[i + 1], st) ? rows[i + 1].Mean : st.Mean;
-                    if (day < from || taken.Contains(day) || WeightTrends.ToLb(value, unit) is not { } lb) continue;
+                    if (day < from || taken.Contains(day) || WeightTrends.ToLb(value, statUnit) is not { } lb) continue;
                     picked.Add((TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(new TimeOnly(12, 0)), history.Zone), lb));
                 }
                 daily = await body.ImportAsync(picked);
@@ -156,6 +165,15 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
             var total = added + daily;
             var line = total == 0 ? "Nothing new to import"
                 : $"Imported {total} reading{(total == 1 ? "" : "s")}" + (daily > 0 ? $" ({daily} from daily averages)" : "");
+            // Say what Home Assistant had, so an empty import explains itself.
+            var since = from.ToString(from.Year == history.Today.Year ? "MMM d" : "MMM d, yyyy", CultureInfo.GetCultureInfo("en-US"));
+            line += $". Since {since}, Home Assistant had {Plural(recorded.Count, "recorded reading")}";
+            line += statDays switch
+            {
+                null => "",
+                0 => " and no long-term statistics for this sensor (it needs state_class: measurement), so only what the recorder still keeps (10 days by default) can be imported",
+                { } n => $" and {Plural(n, "day")} of long-term statistics",
+            };
             Status = statsNote is null ? line : $"{line}; {statsNote}";
             LastOk = true;
             LastSyncUtc = DateTime.UtcNow;
@@ -171,6 +189,8 @@ public sealed class BodySensor(IHttpClientFactory http, SettingsService settings
         }
         finally { _gate.Release(); }
     }
+
+    private static string Plural(int n, string what) => $"{n} {what}{(n == 1 ? "" : "s")}";
 
     /// <summary>Sensors that report a weight: device class weight, or a unit of kg or lb [BW-02].</summary>
     public async Task<IReadOnlyList<WeightSensorOption>> CandidatesAsync(CancellationToken ct = default)

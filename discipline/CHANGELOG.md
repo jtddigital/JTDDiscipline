@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1
+
+- **Fixed: importing past weights brought nothing in.** Discipline asked Home Assistant for history without an end time, so it only got the first day of the period. Both **Import past readings** and the history read when you first choose a sensor now get every reading since the start date.
+- The import line in **Settings › Body weight** now says how many recorded readings and days of long-term statistics Home Assistant had. If the sensor keeps no long-term statistics, it says so. Days older than the recorder keeps (10 days by default) need them, and only sensors with `state_class: measurement` have them.
+- Long-term statistics for a kg sensor are now converted to lb by Home Assistant.
+
 ## 1.8.0
 
 - **Food:** a new screen in the sidebar for what you eat. Log a name, calories, and protein, carbs and fat. Leave calories blank and they're worked out from the macros. Edit or delete any entry, move between days, and see the last 7 days against your target. Set optional daily targets for calories and each macro.

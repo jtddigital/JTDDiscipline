@@ -92,8 +92,13 @@ public class FoodTests
     {
         public Func<IReadOnlyList<DailyStat>> Rows = () => [];
 
-        public Task<IReadOnlyList<DailyStat>> DailyAsync(string entityId, DateTime fromUtc, CancellationToken ct = default) =>
-            Task.FromResult(Rows());
+        public bool? InPounds;
+
+        public Task<IReadOnlyList<DailyStat>> DailyAsync(string entityId, DateTime fromUtc, bool inPounds, CancellationToken ct = default)
+        {
+            InPounds = inPounds;
+            return Task.FromResult(Rows());
+        }
     }
 
     private static readonly DateTime Now = DateTime.UtcNow.AddMinutes(-5);
@@ -101,12 +106,11 @@ public class FoodTests
     private static HttpResponseMessage Ha(HttpRequestMessage req)
     {
         var now = Now;
-        string Row(string state, DateTime at) => $$"""{"state":"{{state}}","last_changed":"{{at:yyyy-MM-ddTHH:mm:ss}}+00:00"}""";
         var json = req.RequestUri!.AbsolutePath switch
         {
             "/core/api/states/sensor.scale_weight" => "{\"entity_id\":\"sensor.scale_weight\",\"state\":\"82.5\",\"last_changed\":\"" + now.ToString("yyyy-MM-ddTHH:mm:ss") + "+00:00\",\"attributes\":{\"unit_of_measurement\":\"kg\"}}",
             var p when p.StartsWith("/core/api/history/period/", StringComparison.Ordinal) =>
-                "[[" + string.Join(",", Row("83.0", now.AddDays(-3)), Row("82.8", now.AddDays(-2)), Row("82.5", now)) + "]]",
+                HaHistory.Answer(req.RequestUri, ("83.0", now.AddDays(-3)), ("82.8", now.AddDays(-2)), ("82.5", now)),
             _ => null,
         };
         return json is null ? new(HttpStatusCode.NotFound) : new(HttpStatusCode.OK) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
@@ -121,7 +125,7 @@ public class FoodTests
     /// 30 days of daily statistics: a weigh-in every third day (the value moves, so min and max differ), the value held
     /// in between.
     /// </summary>
-    private static IReadOnlyList<DailyStat> Month(DateOnly today)
+    private static IReadOnlyList<DailyStat> Month(DateOnly today, decimal perKg = 1)
     {
         var rows = new List<DailyStat>();
         decimal? last = null;
@@ -131,10 +135,10 @@ public class FoodTests
             if (i % 3 == 0)
             {
                 var v = 84.0m - i * 0.05m;
-                rows.Add(new(start, (v + (last ?? v)) / 2, Math.Min(v, last ?? v), Math.Max(v, last ?? v)));
+                rows.Add(new(start, (v + (last ?? v)) / 2 * perKg, Math.Min(v, last ?? v) * perKg, Math.Max(v, last ?? v) * perKg));
                 last = v;
             }
-            else rows.Add(new(start, last!.Value, last.Value, last.Value));
+            else rows.Add(new(start, last!.Value * perKg, last.Value * perKg, last.Value * perKg));
         }
         return rows;
     }
@@ -157,7 +161,8 @@ public class FoodTests
         };
         _ = app.Server;
         var today = app.Get<HistoryService>().Today;
-        stats.Rows = () => Month(today);
+        // Home Assistant converts the kg statistics to lb when asked.
+        stats.Rows = () => Month(today, stats.InPounds == true ? 2.20462262m : 1);
         var sensor = app.Get<BodySensor>();
         var body = app.Get<BodyService>();
         Assert.Equal("Choose a sensor first", await sensor.ImportHistoryAsync(today.AddDays(-60)));
@@ -167,17 +172,26 @@ public class FoodTests
         // statistics: 10 weigh-in days, one of them (3 days ago) already recorded.
         await sensor.SyncAsync();
         Assert.Equal(3, (await body.ListAsync()).Count);
-        Assert.Equal("Imported 9 readings (9 from daily averages)", await sensor.ImportHistoryAsync(today.AddDays(-60)));
+        var from = today.AddDays(-60);
+        var since = from.ToString(from.Year == today.Year ? "MMM d" : "MMM d, yyyy", System.Globalization.CultureInfo.GetCultureInfo("en-US"));
+        Assert.Equal($"Imported 9 readings (9 from daily averages). Since {since}, Home Assistant had 3 recorded readings and 30 days of long-term statistics",
+            await sensor.ImportHistoryAsync(from));
+        Assert.True(stats.InPounds);
         var all = await body.ListAsync();
         Assert.Equal(12, all.Count);
         Assert.Equal(185.2m, all[0].Lb); // 84 kg on the first day
         Assert.Equal(184.9m, all[1].Lb); // 83.85 kg, the new value, not the day's mix of old and new
         Assert.Equal(12, all.Select(e => e.Date).Distinct().Count());
 
-        Assert.Equal("Nothing new to import", await sensor.ImportHistoryAsync(today.AddDays(-60)));
+        Assert.StartsWith("Nothing new to import. ", await sensor.ImportHistoryAsync(today.AddDays(-60)));
         await body.DeleteAsync(all[0].Id);
-        Assert.Equal("Nothing new to import", await sensor.ImportHistoryAsync(today.AddDays(-60)));
+        Assert.StartsWith("Nothing new to import. ", await sensor.ImportHistoryAsync(today.AddDays(-60)));
         Assert.Equal(11, (await body.ListAsync()).Count);
+
+        // A sensor without long-term statistics: Settings says why only recent readings came in.
+        stats.Rows = () => [];
+        Assert.Contains("3 recorded readings and no long-term statistics for this sensor (it needs state_class: measurement)",
+            await sensor.ImportHistoryAsync(today.AddDays(-60)));
 
         // Without statistics the recorded readings still come in, and Settings says why.
         stats.Rows = () => throw new InvalidOperationException("Unknown command");

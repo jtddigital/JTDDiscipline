@@ -12,7 +12,8 @@ public sealed record DailyStat(DateTime StartUtc, decimal Mean, decimal Min, dec
 /// <summary>Home Assistant's long-term statistics, which outlive the recorder's state history [BW-03].</summary>
 public interface IHaStatistics
 {
-    Task<IReadOnlyList<DailyStat>> DailyAsync(string entityId, DateTime fromUtc, CancellationToken ct = default);
+    /// <param name="inPounds">Ask Home Assistant to convert a mass sensor's statistics to lb.</param>
+    Task<IReadOnlyList<DailyStat>> DailyAsync(string entityId, DateTime fromUtc, bool inPounds, CancellationToken ct = default);
 }
 
 /// <summary>
@@ -34,7 +35,7 @@ public sealed class HaStatistics(IConfiguration config) : IHaStatistics
         }
     }
 
-    public async Task<IReadOnlyList<DailyStat>> DailyAsync(string entityId, DateTime fromUtc, CancellationToken ct = default)
+    public async Task<IReadOnlyList<DailyStat>> DailyAsync(string entityId, DateTime fromUtc, bool inPounds, CancellationToken ct = default)
     {
         if (string.IsNullOrEmpty(Token)) throw new InvalidOperationException("Not running under Home Assistant");
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -48,15 +49,18 @@ public sealed class HaStatistics(IConfiguration config) : IHaStatistics
         var auth = await ReceiveAsync(ws, timeout.Token);
         if (auth["type"]?.GetValue<string>() != "auth_ok") throw new InvalidOperationException("Home Assistant refused the token");
 
-        await SendAsync(ws, new JsonObject
+        var request = new JsonObject
         {
             ["id"] = 1,
             ["type"] = "recorder/statistics_during_period",
             ["start_time"] = fromUtc.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+            ["end_time"] = DateTime.UtcNow.AddMinutes(5).ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
             ["statistic_ids"] = new JsonArray(entityId),
             ["period"] = "day",
             ["types"] = new JsonArray("mean", "min", "max"),
-        }, timeout.Token);
+        };
+        if (inPounds) request["units"] = new JsonObject { ["mass"] = "lb" };
+        await SendAsync(ws, request, timeout.Token);
         JsonNode reply;
         do reply = await ReceiveAsync(ws, timeout.Token);
         while (reply["id"]?.GetValue<int>() != 1);
