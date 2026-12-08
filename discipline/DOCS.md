@@ -32,7 +32,10 @@ Everything is set in the app's own **Settings** page, not on this app's Configur
 - **Body weight:** choose a Home Assistant sensor that reports your weight, such as a smart scale (kg or lb). It's read every 15 minutes, or now with **Sync now**, and its recorded history is imported when you first choose it. Without a sensor, log your weight on Body & trends. **Import past readings** brings in older weights from Home Assistant's history and long-term statistics, back to a date you choose. Readings older than the recorder keeps (10 days by default) come from long-term statistics, which Home Assistant keeps only for sensors with `state_class: measurement`; the import line says what it found.
 - **Rest timer:** auto-start and a haptic alert when rest is over.
 - **Home Assistant:** turn sensors and events on or off.
-- **Data & export:** export every set as CSV, or download the database.
+- **Import & export:** import body weight, food or workouts from a CSV file, from a spreadsheet or another app. A preview shows what will be added, what you already have, and any row that can't be read, before anything is saved. Export sets, body weight or food as CSV (each imports back), or download the database.
+  - **Body weight:** a date column and a weight column. A time column, a unit column, or a unit in the header such as "Weight (kg)" is read too. Days that already have a reading are skipped.
+  - **Food:** a date column and calories, or the macros. Name, protein, carbs, fat (g) and time are optional.
+  - **Workouts:** one row per set, with date (and time), workout, exercise, and lb, reps, seconds or miles. Set number, kind (warm-up, AMRAP), done and duration are optional. Without a duration, each set counts as 2 minutes plus any timed seconds. Exercises not in the library become custom exercises. Imported workouts don't change your programs' progression or send Home Assistant events.
 
 ## Home Assistant entities
 

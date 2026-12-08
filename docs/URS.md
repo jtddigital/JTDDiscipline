@@ -3,10 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.19 |
-| 0.20 | 2026-12-08 | Fix in v1.8.1 for BW-02 and BW-03: history requests now give Home Assistant an end time (without one it returns only the first day), so past readings import. Statistics for a mass sensor are requested in lb, and the import line says how many recorded readings and days of long-term statistics Home Assistant had. No requirement changes. |
+| **Version** | 0.21 |
 | **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.8.1: 30 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.9.0: 35 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -34,6 +33,7 @@
 | **U13** | "Track run mileage and time and estimate calories burned, with the calorie parameters in Settings; runs in a program like any other exercise; track body weight by hand or from a configurable HA sensor; trends over weeks, months and years; configurable time periods on Today, including a start date, hidden in a menu" |
 | **U14** | "Add Body & trends to the phone tab bar; allow scheduling a program over 2 weeks" |
 | **U15** | "Pull in historical weights from an HA sensor; make the calorie calculation more configurable, with a simple '100 calories per mile' way; a calories-eaten interface with its own section for macros; quick add on Today; Today's totals show calories burned and eaten" |
+| **U16** | "Add a CSV import feature for weight, food, workouts" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -252,6 +252,18 @@ Added in 0.19 (U15). Food is logged by hand; there is no food database.
 | NUT-04 | Today's totals for the chosen period (TOD-01) **shall** show calories burned (runs, walks and strength, CAR-03…06) and calories eaten. | M | U15 | With a 400 kcal run, a 300 kcal strength session and 2,000 kcal eaten in the period, the totals show 700 burned and 2,000 eaten. | M15 | Implemented |
 | NUT-05 | The Food screen **shall** be reachable from the sidebar and from Today. | M | U15 | The sidebar has a Food entry; Today's food card links to it. | M15 | Implemented |
 
+## 17. Import
+
+Added in 0.21 (U16). Imports add to what is stored; they never change or delete it.
+
+| ID | Requirement | Pri | Src | Acceptance criteria | MS | Status |
+|---|---|---|---|---|---|---|
+| IMP-01 | Settings › Data & export **shall** import a CSV file of **body weight**, **food** or **workouts**. Columns are found by their header name, case and punctuation ignored, in any order, with the names other apps commonly use; unknown columns are ignored. Commas, semicolons or tabs separate values. Dates are ISO (2026-12-08) or month-first (12/8/2026), or day-first by an option; weights with no unit are lb, or kg by an option, and kg is converted to lb. Before anything is saved, a preview **shall** show the columns read, how many items will be added, how many are skipped as already stored, and each row that can't be read with its line number and why. | M | U16 | A file with a bad date on line 5 previews "1 row can't be read: line 5 …" and adds the rest only after Import is pressed. | M16 | Verified |
+| IMP-02 | A **weight** file has a date (with an optional time) and a weight. Rows on days that already had a reading before the import (deleted sensor readings included) **shall** be skipped. | M | U16 | Importing date,weight (kg) with 2 rows adds 2 readings in lb; importing the file again adds none. | M16 | Verified |
+| IMP-03 | A **food** file has a date (optional time), and per row an optional name, kcal, and optional protein, carbs and fat in g; kcal left blank is worked out from the macros (NUT-01). A row matching a stored entry on the same day (name, kcal and macros) **shall** be skipped, once per stored entry. | M | U16 | Importing 3 food rows adds 3 entries to their days; importing the file again adds none. | M16 | Verified |
+| IMP-04 | A **workouts** file has one row per set: date (and time), workout, exercise, and the set's lb, reps, seconds and/or miles, with optional set number, kind (warm-up, AMRAP), done, targets and session duration. This is the HIS-05 export's format, so an export imports back. Rows **shall** group into completed sessions by start time and workout; exercises match the library by name, and others **shall** be created as custom exercises, listed in the preview. Without a duration, a session's length is estimated (timed sets plus 2 minutes a set). A session already stored (same start minute and name) **shall** be skipped. Imported sessions count in history, records, trends and calories, but **shall not** change any program's progression or fire Home Assistant events. | M | U16 | Exporting sets.csv and importing it into an empty install recreates the sessions with the same sets and volume; importing it again adds none. | M16 | Verified |
+| IMP-05 | Settings › Data & export **should** export body weight and food as CSV in the format IMP-02 and IMP-03 read, and the sets export (HIS-05) **should** include miles and the session duration. | S | D | Each export imports back without errors. | M16 | Verified |
+
 ---
 
 ## Decisions log
@@ -294,6 +306,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M13 | Cardio, body weight, trends, Today period | CAR-01…04 · BW-01, -02 · TRD-01 · TOD-01 |
 | M14 | Two-week schedules; Body in the tab bar | WD-09 · TRD-02 |
 | M15 | Food and calories; sensor history import | NUT-01…05 · CAR-05, -06 · BW-03 |
+| M16 | CSV import | IMP-01…04 |
 
 ## Change log
 
@@ -318,3 +331,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.17 | 2026-12-08 | U13: added §15, cardio (CAR-01…04: distance and time, runs in programs, calorie estimate and its Settings parameters), body weight (BW-01 manual log, BW-02 from an HA sensor), trends over periods (TRD-01) and Today's period menu (TOD-01); milestone M13. Implemented in v1.6.0; a reading deleted in the app stays deleted when the sensor syncs again, and Body & trends is in the sidebar. |
 | 0.18 | 2026-12-08 | U14: added WD-09 (a 1- or 2-week schedule cycle in Rotation and Fixed days, with the current week settable) and TRD-02 (Body & trends in the phone tab bar); milestone M14. Implemented in v1.7.0: going to 2 weeks copies Week 1 into Week 2 and makes the current week Week 1; Days a week on a program is its busier week. |
 | 0.19 | 2026-12-08 | U15: added §16 Food and calories (NUT-01…05: food log with macros and targets, quick add and calories burned/eaten on Today), CAR-05 (calorie method: ACSM with settable constants, or per mile), CAR-06 (strength sessions by MET) and BW-03 (import a sensor's history, with long-term statistics); nutrition moved out of §12. Milestone M15. Implemented in v1.8.0. A weigh-in day's value comes from the held day after it where there is one, as that day's mean mixes the old and new readings; Settings › Cardio is now Settings › Calories. |
+| 0.20 | 2026-12-08 | Fix in v1.8.1 for BW-02 and BW-03: history requests now give Home Assistant an end time (without one it returns only the first day), so past readings import. Statistics for a mass sensor are requested in lb, and the import line says how many recorded readings and days of long-term statistics Home Assistant had. No requirement changes. |
+| 0.21 | 2026-12-08 | U16: added §17 Import (IMP-01…05: CSV import of body weight, food and workouts with a preview, and CSV exports of weight and food); milestone M16. Implemented and Verified in v1.9.0 (`CsvImportTests`, `ImportTests`, and a browser run of the preview and import on desktop and phone). Zeros in columns a set does not use count as blank, as other apps write them; a set not done may have only its target. Also moved the 0.20 row, which 1.8.1 put in the header table. |

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.9.0
+
+- **Import from CSV** in **Settings › Import & export** (formerly Data & export). Pick **Body weight**, **Food** or **Workouts**, then choose a file.
+  - You see a preview before anything is saved: the columns it read, what it will add, what you already have, and any row it can't read, with the line number and why.
+  - Columns are found by name in any order, using the names other apps commonly use. Commas, semicolons and tabs all work.
+  - Under **Options**, choose whether weights with no unit are lb or kg, and whether 3/4/2026 means March 4 or 3 April. kg is converted to lb.
+  - **Workouts** take one row per set. Sets are grouped into sessions by date, time and workout name. Exercises not in your library are added as custom exercises. Imported workouts count in history, records, trends and calories, but don't move your programs on.
+  - Importing the same file twice adds nothing the second time.
+- **New exports:** **Body weight** and **Food** as CSV. **Sets as CSV** now includes miles and each session's duration. Every export imports back.
+
 ## 1.8.1
 
 - **Fixed: importing past weights brought nothing in.** Discipline asked Home Assistant for history without an end time, so it only got the first day of the period. Both **Import past readings** and the history read when you first choose a sensor now get every reading since the start date.

@@ -32,6 +32,7 @@ builder.Services.AddSingleton<GoalService>();
 builder.Services.AddSingleton<BodyService>();
 builder.Services.AddSingleton<FoodService>();
 builder.Services.AddSingleton<ExportService>();
+builder.Services.AddSingleton<ImportService>();
 builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>
 {
     c.BaseAddress = new Uri(builder.Configuration["Discipline:SupervisorUrl"] ?? "http://supervisor/");
@@ -65,12 +66,20 @@ app.MapGet("/internal/backup-prepare", async (IDbContextFactory<AppDb> dbf) =>
     await db.Database.ExecuteSqlRawAsync("PRAGMA wal_checkpoint(TRUNCATE);");
     return Results.Text("ok");
 });
-app.MapGet("/export/sets.csv", async (ExportService export, HttpContext ctx) =>
+foreach (var (name, write) in new (string, Func<ExportService, Stream, CancellationToken, Task>)[]
 {
-    ctx.Response.ContentType = "text/csv; charset=utf-8";
-    ctx.Response.Headers.ContentDisposition = $"attachment; filename=\"discipline-sets-{DateTime.Now:yyyyMMdd}.csv\"";
-    await export.WriteSetsCsvAsync(ctx.Response.Body, ctx.RequestAborted);
-});
+    ("sets", (e, s, ct) => e.WriteSetsCsvAsync(s, ct)),
+    ("weight", (e, s, ct) => e.WriteWeightCsvAsync(s, ct)),
+    ("food", (e, s, ct) => e.WriteFoodCsvAsync(s, ct)),
+})
+{
+    app.MapGet($"/export/{name}.csv", async (ExportService export, HttpContext ctx) =>
+    {
+        ctx.Response.ContentType = "text/csv; charset=utf-8";
+        ctx.Response.Headers.ContentDisposition = $"attachment; filename=\"discipline-{name}-{DateTime.Now:yyyyMMdd}.csv\"";
+        await write(export, ctx.Response.Body, ctx.RequestAborted);
+    });
+}
 app.MapGet("/export/discipline.db", async (ExportService export, HttpContext ctx) =>
 {
     var copy = await export.SnapshotDatabaseAsync(dbPath);

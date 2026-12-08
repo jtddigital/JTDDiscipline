@@ -43,7 +43,7 @@ public class FoodTests
         Assert.Equal(["Chicken bowl", "Protein shake", "Pizza"], (await food.RecentAsync()).Select(f => f.Name));
 
         await food.DeleteAsync(bowl);
-        Assert.Single((await food.DayAsync(today)).Where(f => f.Name == "Chicken bowl")); // the repeat stays
+        Assert.Single(await food.DayAsync(today), f => f.Name == "Chicken bowl"); // the repeat stays
 
         // The Food screen with a target.
         await app.Get<SettingsService>().SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
