@@ -286,6 +286,41 @@
                 break;
 
             case "body":
+                @* Body stats and the BMR [BW-04] *@
+                <section class="card col gap16" data-test="body-stats">
+                    <div>
+                        <div style="font-weight:650;font-size:17px">Body stats</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">For your BMR, the calories your body burns at rest in a day. It's shown on Today and Food as a baseline, apart from your calorie target, and isn't taken off your net.</div>
+                    </div>
+                    <div class="field">
+                        <span>Sex</span>
+                        <div class="seg" role="radiogroup" aria-label="Sex">
+                            @foreach (var (sex, text) in new[] { (Sex.Male, "Male"), (Sex.Female, "Female") })
+                            {
+                                <button role="radio" aria-checked="@(Settings.BodySex == sex ? "true" : "false")" class="@(Settings.BodySex == sex ? "on" : "")" @onclick="@(() => Settings.SetAsync(SettingsService.Keys.BodySex, sex == Sex.Male ? "male" : "female"))">@text</button>
+                            }
+                        </div>
+                        <span class="muted small">The equation differs by 166 kcal between the two.</span>
+                    </div>
+                    <div class="row gap10 wrap-row">
+                        <label class="field" style="min-width:0;width:110px"><span>Height</span><div class="input"><input type="number" inputmode="numeric" min="3" max="8" aria-label="Height, feet" value="@(Settings.BodyHeightIn is { } hf ? ((int)(hf / 12)).ToString() : "")" @onchange="e => SetHeightAsync(e.Value, null)" /><span>ft</span></div></label>
+                        <label class="field" style="min-width:0;width:110px"><span>&nbsp;</span><div class="input"><input type="number" inputmode="decimal" min="0" max="11.5" step="0.5" aria-label="Height, inches" value="@(Settings.BodyHeightIn is { } hi ? Format.Lb(hi % 12) : "")" @onchange="e => SetHeightAsync(null, e.Value)" /><span>in</span></div></label>
+                        <label class="field" style="min-width:0"><span>Birth date</span><div class="input"><input type="date" aria-label="Birth date" max="@History.Today.ToString("yyyy-MM-dd")" value="@Settings.BodyBirthDate?.ToString("yyyy-MM-dd")" @onchange="e => Settings.SetAsync(SettingsService.Keys.BodyBirthDate, e.Value as string)" /></div></label>
+                    </div>
+                    <div class="small" data-test="bmr-line">
+                        @if (_bmr is { Kcal: { } kcal } bi)
+                        {
+                            <span>BMR <b class="num" style="font-size:15px">@kcal.ToString("N0")</b> kcal a day</span>
+                            <span class="muted"> · Mifflin-St Jeor, from @Format.Lb(bi.Lb!.Value) lb (@(Settings.CardioUsesLog ? "your latest weight" : "the fixed weight in Calories")), @Bmr.Height(bi.HeightIn!.Value) and @bi.Age years</span>
+                        }
+                        else if (_bmr is { } miss)
+                        {
+                            <span class="muted">Add your @string.Join(", ", miss.Missing.Take(miss.Missing.Count - 1))@(miss.Missing.Count > 1 ? " and " : "")@miss.Missing[^1] to see your BMR.</span>
+                            @if (miss.Missing.Contains("body weight")) { <span class="muted"> <a class="link-muted" href="body">Log your weight</a>.</span> }
+                        }
+                    </div>
+                </section>
+
                 @* Body weight from a Home Assistant sensor [BW-02] *@
                 <section class="card col gap16">
                     <div class="row between start gap12 wrap-row">
@@ -554,10 +589,13 @@
         _importFrom ??= History.Today.AddYears(-1);
     }
 
+    private BmrInfo? _bmr;
+
     private async Task LoadBodyAsync()
     {
         _latest = await Body.LatestAsync();
         _cal = await Body.CaloriesAsync();
+        _bmr = await Body.BmrAsync();
     }
 
     // Re-render on any change (e.g. from the phone).
@@ -569,6 +607,17 @@
             var snap = await History.GetAsync();
             (_sessions, _prs) = (snap.Sessions.Count, snap.Records.Count);
         }
+    }
+
+    /// <summary>Height from the feet or the inches box; the other keeps its value [BW-04].</summary>
+    private async Task SetHeightAsync(object? feet, object? inches)
+    {
+        static decimal? Num(object? v) => decimal.TryParse(v as string, NumberStyles.Number, CultureInfo.InvariantCulture, out var d) ? d : null;
+        var now = Settings.BodyHeightIn ?? 0;
+        var ft = Num(feet) ?? Math.Floor(now / 12);
+        var inch = Num(inches) ?? now % 12;
+        var total = Math.Clamp(ft, 0, 8) * 12 + Math.Clamp(inch, 0, 11.5m);
+        await Settings.SetAsync(SettingsService.Keys.BodyHeightIn, total is >= 36 and <= 96 ? total : 0);
     }
 
     /// <summary>Chooses the sensor; the first read imports its history [BW-02].</summary>

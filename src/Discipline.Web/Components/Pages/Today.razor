@@ -245,27 +245,7 @@
                         <span class="nowrap"><Icon Name="flame" Class="sm" /><b class="t2" data-test="today-burned">@bal.Burned.ToString("N0")</b> burned</span>
                     </div>
                 </div>
-                @if (bal.HasTarget)
-                {
-                    <div class="meter net-meter" style="margin-top:10px" role="img"
-                         aria-label="@($"{bal.Eaten:N0} kcal eaten of {bal.Allowed:N0} allowed today: {bal.NetPart:N0} net, {bal.BurnedOffPart:N0} burned off{(bal.OverPart > 0 ? $", {bal.OverPart:N0} over" : "")}")">
-                        <i class="net" style="width:@Css(bal.Pct(bal.NetPart))%"></i><i class="off" style="width:@Css(bal.Pct(bal.BurnedOffPart))%"></i><i class="over" style="width:@Css(bal.Pct(bal.OverPart))%"></i>
-                        @if (bal.OverPart > 0) { <b class="limit" style="left:@Css(bal.Pct(bal.Allowed))%"></b> }
-                    </div>
-                    <div class="row between gap10 wrap-row small" style="margin-top:8px">
-                        <div class="row gap12 wrap-row muted">
-                            <span class="key"><i class="dot net"></i>Net @Signed(bal.Net)</span>
-                            @if (bal.Burned > 0) { <span class="key"><i class="dot off"></i>Burned off @bal.BurnedOffPart.ToString("N0")</span> }
-                        </div>
-                        <div data-test="today-left">
-                            @if (bal.Left >= 0) { <b>@bal.Left.ToString("N0")</b><span class="muted"> left</span> }
-                            else { <b style="color:var(--amber)">@((-bal.Left).ToString("N0"))</b><span class="muted"> over</span> }
-                        </div>
-                    </div>
-                    <div class="muted small" style="margin-top:4px" data-test="today-allowed">
-                        You can have <b class="t2">@bal.Allowed.ToString("N0")</b> today@(bal.Burned > 0 ? $": your {bal.Target:N0} target plus {bal.Burned:N0} burned" : "")
-                    </div>
-                }
+                <CalorieBar Balance="bal" Bmr="_bmr" Test="today" />
                 <form class="quick-food" @onsubmit="QuickFoodAsync" @onsubmit:preventDefault>
                     <div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="kcal" aria-label="Calories to add" @bind="_quickKcal" @bind:event="oninput" /></div>
                     <div class="input"><input placeholder="What?" maxlength="80" aria-label="Food name" @bind="_quickName" /></div>
@@ -343,13 +323,13 @@
     private decimal? _bwLatest;
     private bool _menu;
     private DateOnly? _sinceDraft;
-    private static string Signed(int n) => n < 0 ? "−" + (-n).ToString("N0") : n.ToString("N0");
-    private static string Css(decimal pct) => pct.ToString("0.##", CultureInfo.InvariantCulture);
+    private static string Signed(int n) => CalorieBar.Signed(n);
 
     /// <summary>Food [NUT-03, NUT-04].</summary>
     private (int Kcal, int Days) _eaten;
     private FoodDay _foodToday = new(default, 0, 0, 0, 0, 0);
     private int _burnedToday;
+    private int? _bmr;
     private IReadOnlyList<FoodItem> _recentFood = [];
     private int? _quickKcal;
     private string? _quickName;
@@ -390,6 +370,7 @@
         _foodToday = (await Food.DaysAsync(_today, _today))[0];
         _burnedToday = _snap.Stats(new Period("day", _today, _today), cal).Calories;
         _recentFood = await Food.RecentAsync(4);
+        _bmr = (await Body.BmrAsync()).Kcal;
         (_bw, _) = await Body.TrendAsync(_period);
         _bwLatest = await Body.LatestAsync();
         _loaded = true;

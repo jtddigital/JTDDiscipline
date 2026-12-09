@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.23 |
-| **Date** | 2026-12-08 |
-| **Status** | Baselined 2026-12-05. v1.9.2: 37 Verified, 81 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Version** | 0.24 |
+| **Date** | 2026-12-09 |
+| **Status** | Baselined 2026-12-05. v1.10.0: 40 Verified, 81 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -36,6 +36,7 @@
 | **U16** | "Add a CSV import feature for weight, food, workouts" |
 | **U17** | "I need to be able to overwrite workouts with imports if I choose" |
 | **U18** | "The food section on Today should reflect net calories, not just eaten. Show total eaten on the bar but make the net a different color, and indicate the total you can have with net" |
+| **U19** | "The Food page should get similar treatment [net calories]. Add a BMR calculation based on current weight and body stats, and display it on the card and page as a baseline separate from the calorie goal" |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -237,6 +238,7 @@ Added in 0.17 (U13). Distances are in miles, matching GEN-07's US units; body we
 | TOD-01 | Today's stats **shall** cover a configurable period: this week, the last 7 days, 4 weeks, 3 months, 6 months, 1 year, all time, or since a chosen start date. The choice **shall** sit behind a menu button so the screen stays clean, and **shall** persist. | M | U13 | Choosing "Since" Nov 1 shows the workouts, volume, miles and calories since Nov 1, and the choice is kept after a reload. | M13 | Implemented |
 | TRD-02 | Body & trends **shall** be reachable from the sidebar and the phone tab bar. | M | U14 | The phone tab bar shows a Body entry that opens Body & trends, and all its entries fit a 360 px wide screen. | M14 | Implemented |
 | BW-03 | Settings › Body weight **shall** import a sensor's past readings on demand, back to a chosen date: every recorded state change, and for days the recorder no longer holds, the daily mean from Home Assistant's long-term statistics (skipping days where the value did not change, as the scale was not used). Readings already stored or deleted in the app **shall** be skipped. | M | U15 | With history for 3 days and statistics for 30 days, "Import" adds one reading per weigh-in day, says how many it added, and a second import adds none. | M15 | Implemented |
+| BW-04 | Settings › Body weight **shall** hold body stats: sex (for the formula), height (ft and in) and birth date. From them and the current body weight (the latest logged reading, or the fixed weight when Settings › Calories uses one) the app **shall** work out the basal metabolic rate (BMR) with the Mifflin-St Jeor equation, and show it there with the weight and age used. | M | U19 | Male, 180 lb, 5 ft 10 in, 40 years: 1,733 kcal a day; female with the same stats: 1,567. With no height, Settings says what is missing. | M17 | Verified |
 | CAR-05 | Calories **shall** be calculated by a method chosen in Settings › Calories: **ACSM equations** (CAR-03) or **per mile**, a fixed number of kcal per mile run (default 100) and per mile walked (default 80). The ACSM method's constants **shall** be settable: the walking and running speed limits (3.7 and 5 mph), kcal per litre of oxygen (5), and a grade for hikes. | M | U15 | Per mile: a 3 mi run is 300 kcal and a 2 mi walk 160 kcal. ACSM with a 4.5 mph running limit treats a 4.6 mph walk as a run. | M15 | Implemented |
 | CAR-06 | Strength sessions **shall** count toward calories burned at a settable MET (default 5; 0 leaves them out), over the session's time less any run time. | M | U15 | 180 lb, a 60-minute strength session at MET 5: about 408 kcal gross. | M15 | Implemented |
 
@@ -253,6 +255,8 @@ Added in 0.19 (U15). Food is logged by hand; there is no food database.
 | NUT-03 | Today **shall** have a quick add for food: kcal with an optional name in one step, and one tap to repeat a recent food. Its food card **shall** lead with today's **net** calories (eaten less burned, CAR-03…06) and show eaten and burned. With a kcal target the bar **shall** show everything eaten, with the net part in a different color from the part burned off, against what can be eaten today with exercise (the target plus the calories burned), and say how much is left or over. It **shall** link to the Food screen for macros. | M | U15, U18 | Typing 350 and Add logs 350 kcal for today without leaving Today; tapping a recent "Protein shake" logs it again. With a 2,400 kcal target, 1,850 eaten and 450 burned, the card shows 1,400 net, 2,850 allowed today and 1,000 left, and the bar's net and burned-off parts differ in color. | M15 | Verified |
 | NUT-04 | Today's totals for the chosen period (TOD-01) **shall** show calories burned (runs, walks and strength, CAR-03…06) and calories eaten. | M | U15 | With a 400 kcal run, a 300 kcal strength session and 2,000 kcal eaten in the period, the totals show 700 burned and 2,000 eaten. | M15 | Implemented |
 | NUT-05 | The Food screen **shall** be reachable from the sidebar and from Today. | M | U15 | The sidebar has a Food entry; Today's food card links to it. | M15 | Implemented |
+| NUT-06 | The Food screen **shall** show the chosen day the way Today does (NUT-03): net calories first, with eaten and burned, and with a kcal target the bar of all that was eaten, its net part in a different color from the part burned off, against the target plus burned, and what is left or over. Its 7-day view **shall** stack each day's net and burned-off parts, with the target as a line, and give the average net. | M | U19 | On a day with 1,850 kcal eaten, 450 burned and a 2,400 target, the Food screen shows 1,400 net, 2,850 allowed and 1,000 left; the day's bar in the 7-day view has a 1,400 net part and a 450 burned-off part. | M17 | Verified |
+| NUT-07 | Today's food card and the Food screen **shall** show the BMR (BW-04) as a baseline, apart from the kcal target: its value, and a marker at the BMR on the calorie bar (where the net part can be compared with it) and in the 7-day view. Without body stats they **shall** link to Settings to add them. The target and the left/over figures are unchanged by it. | M | U19 | With a 1,733 kcal BMR and a 2,400 target, both show "BMR 1,733" with a marker at 1,733 on the bar, and "left" is still worked out from the target. | M17 | Verified |
 
 ## 17. Import
 
@@ -310,6 +314,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M14 | Two-week schedules; Body in the tab bar | WD-09 · TRD-02 |
 | M15 | Food and calories; sensor history import | NUT-01…05 · CAR-05, -06 · BW-03 |
 | M16 | CSV import | IMP-01…04, -06 |
+| M17 | Net calories on the Food screen; BMR | NUT-06, -07 · BW-04 |
 
 ## Change log
 
@@ -338,3 +343,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.21 | 2026-12-08 | U16: added §17 Import (IMP-01…05: CSV import of body weight, food and workouts with a preview, and CSV exports of weight and food); milestone M16. Implemented and Verified in v1.9.0 (`CsvImportTests`, `ImportTests`, and a browser run of the preview and import on desktop and phone). Zeros in columns a set does not use count as blank, as other apps write them; a set not done may have only its target. Also moved the 0.20 row, which 1.8.1 put in the header table. |
 | 0.22 | 2026-12-08 | U17: added IMP-06 (a workouts import can replace workouts already stored instead of skipping them). Implemented and Verified in v1.9.1 (`ImportTests`, and a browser run of skip then replace). Also fixed: choosing the same file again after an import did nothing. |
 | 0.23 | 2026-12-08 | U18: NUT-03 changed. Today's food card leads with net calories (eaten less burned); with a target, the bar shows all that was eaten, the net part in a different color from the part burned off, against the target plus calories burned, with what is left or over. Implemented and Verified in v1.9.2 (`CalorieBalanceTests`, `FoodTests`, and a browser check with the Volt and Ice accents): the net part is in the accent, the part burned off hatched grey so it stands apart from any accent, and the part over what the day allows in amber. |
+| 0.24 | 2026-12-09 | U19: added NUT-06 (net calories on the Food screen, as on Today), BW-04 (body stats and BMR by Mifflin-St Jeor) and NUT-07 (BMR shown as a baseline on Today and the Food screen, apart from the target); milestone M17. Implemented and Verified in v1.10.0 (`BmrTests`, `FoodTests`, and a browser run entering body stats in Settings and checking Today and the Food screen on desktop and phone). The BMR shows as a tick on the calorie bar and a solid line in the 7-day view, with the target dashed; Today's card and the Food screen share one calorie bar. Also: a Body weight test that looked for "250" anywhere in the page failed now and then when Blazor's encrypted state happened to contain it; it now looks for the shown text. |

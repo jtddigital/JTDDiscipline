@@ -152,3 +152,29 @@ public sealed record CalorieBalance(int Eaten, int Burned, int Target)
     /// <summary>A part as a share of the bar, in percent.</summary>
     public decimal Pct(int part) => Scale <= 0 ? 0 : Math.Round(100m * part / Scale, 2);
 }
+
+/// <summary>Sex, as the BMR equation uses it [BW-04].</summary>
+public enum Sex { Male, Female }
+
+/// <summary>Basal metabolic rate: what the body burns at rest in a day [BW-04].</summary>
+public static class Bmr
+{
+    /// <summary>The Mifflin-St Jeor equation: 10 × kg + 6.25 × cm − 5 × age, +5 for men and −161 for women.</summary>
+    public static int MifflinStJeor(decimal lb, decimal heightIn, int age, Sex sex)
+    {
+        var kg = lb * 0.45359237m;
+        var cm = heightIn * 2.54m;
+        var kcal = 10 * kg + 6.25m * cm - 5 * age + (sex == Sex.Male ? 5 : -161);
+        return (int)Math.Max(0, Math.Round(kcal, MidpointRounding.AwayFromZero));
+    }
+
+    /// <summary>Whole years from a birth date to a day.</summary>
+    public static int Age(DateOnly born, DateOnly on)
+    {
+        var age = on.Year - born.Year;
+        return on < born.AddYears(age) ? age - 1 : age;
+    }
+
+    /// <summary>A height in inches as feet and inches: 70 is 5′ 10″.</summary>
+    public static string Height(decimal inches) => $"{(int)(inches / 12)}′ {Format.Lb(inches % 12)}″";
+}

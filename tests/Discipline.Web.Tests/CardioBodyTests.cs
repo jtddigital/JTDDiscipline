@@ -120,7 +120,9 @@ public class CardioBodyTests
         var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/body?p=4w"));
         Assert.Contains(">180.1</b>", html);
         Assert.Contains("−1 lb", html);
-        Assert.DoesNotContain("250", html);
+        // As shown text: Blazor's encrypted component state can contain "250" by chance.
+        Assert.DoesNotContain(">250", html);
+        Assert.DoesNotContain("250 lb", html);
     }
 
     [Fact] // TOD-01 acceptance

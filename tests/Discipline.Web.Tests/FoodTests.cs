@@ -49,7 +49,7 @@ public class FoodTests
         await app.Get<SettingsService>().SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
         var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/food"));
         Assert.Contains("data-test=\"food-kcal\">1,480<", html);
-        Assert.Contains("920 kcal left", html);
+        Assert.Matches("data-test=\"food-left\">\\s*<b>920</b>", html);
         Assert.Contains("Pizza", WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync($"/food?d={today.AddDays(-1):yyyy-MM-dd}")));
     }
 
@@ -94,7 +94,7 @@ public class FoodTests
         Assert.Matches("data-test=\"today-left\">\\s*<b>1,000</b>", html);
         Assert.Matches("You can have <b class=\"t2\">2,850</b> today: your 2,400 target plus 450 burned", html);
         // All that was eaten on the bar: the net part and the part burned off, in their own colors.
-        Assert.Contains("1,850 kcal eaten of 2,850 allowed today: 1,400 net, 450 burned off", html);
+        Assert.Contains("1,850 kcal eaten of 2,850 allowed: 1,400 net, 450 burned off", html);
         Assert.Contains("class=\"net\" style=\"width:49.12%\"", html);
         Assert.Contains("class=\"off\" style=\"width:15.79%\"", html);
 
@@ -102,7 +102,91 @@ public class FoodTests
         await app.Get<FoodService>().AddAsync(new("Pizza", 1250));
         html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/"));
         Assert.Matches("data-test=\"today-left\">\\s*<b style=\"color:var\\(--amber\\)\">250</b>", html);
-        Assert.Contains("class=\"limit\"", html);
+        Assert.Contains("class=\"over\" style=\"width:", html);
+        Assert.DoesNotContain("class=\"over\" style=\"width:0%", html);
+    }
+
+    /// <summary>A 4.5 mi run at 100 kcal a mile, finished now: 450 kcal burned today.</summary>
+    private static async Task RunAsync(AppFactory app)
+    {
+        await app.Get<SettingsService>().SetAsync(SettingsService.Keys.CardioMethod, "perMile");
+        await app.Get<SettingsService>().SetAsync(SettingsService.Keys.StrengthMet, 0m);
+        var workouts = app.Get<WorkoutService>();
+        var id = await workouts.StartQuickAsync();
+        await workouts.AddExerciseAsync(id, (await app.Get<ProgramService>().ExercisesAsync()).First(e => e.Name == "Run").Id);
+        var set = (await workouts.GetSessionAsync(id))!.Exercises.Single().Sets.First();
+        await workouts.LogSetAsync(set.Id, null, null, 2400, 4.5m);
+        await workouts.FinishAsync(id);
+    }
+
+    [Fact] // NUT-06 acceptance
+    public async Task Food_screen_shows_the_day_net()
+    {
+        using var app = new AppFactory();
+        _ = app.Server;
+        await app.Get<SettingsService>().SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
+        await app.Get<FoodService>().AddAsync(new("Day of food", 1850));
+        await app.Get<FoodService>().AddAsync(new("Yesterday", 2000, Date: app.Get<HistoryService>().Today.AddDays(-1)));
+        await RunAsync(app);
+
+        var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/food"));
+        Assert.Contains("data-test=\"food-net\">1,400<", html);
+        Assert.Contains("data-test=\"food-kcal\">1,850<", html);
+        Assert.Contains("data-test=\"food-burned\">450<", html);
+        Assert.Matches("data-test=\"food-left\">\\s*<b>1,000</b>", html);
+        Assert.Contains("You can have <b class=\"t2\">2,850</b> today: your 2,400 target plus 450 burned", html);
+        // The 7 days: today's bar is 1,400 net under 450 burned off; yesterday's is all net.
+        var today = app.Get<HistoryService>().Today;
+        Assert.Contains($"data-test=\"food-bar-{today:yyyy-MM-dd}\" data-net=\"1400\" data-off=\"450\"", html);
+        Assert.Contains($"data-test=\"food-bar-{today.AddDays(-1):yyyy-MM-dd}\" data-net=\"2000\" data-off=\"0\"", html);
+        Assert.Contains("data-test=\"food-avg\">avg net 1,700 kcal", html);
+
+        // Another day says "that day".
+        html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync($"/food?d={today.AddDays(-1):yyyy-MM-dd}"));
+        Assert.Contains("You can have <b class=\"t2\">2,400</b> that day", html);
+    }
+
+    [Fact] // BW-04, NUT-07 acceptance
+    public async Task Bmr_is_a_baseline_on_Today_and_Food()
+    {
+        using var app = new AppFactory();
+        _ = app.Server;
+        var settings = app.Get<SettingsService>();
+        var today = app.Get<HistoryService>().Today;
+        await settings.SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
+        await app.Get<FoodService>().AddAsync(new("Day of food", 1850));
+        await RunAsync(app);
+        var client = app.CreateClient();
+
+        // Without body stats: a way to add them.
+        Assert.Null((await app.Get<BodyService>().BmrAsync()).Kcal);
+        Assert.Contains("data-test=\"today-bmr-missing\"", await client.GetStringAsync("/"));
+        Assert.Contains("Add your sex, height, birth date and body weight to see your BMR.",
+            WebUtility.HtmlDecode(await client.GetStringAsync("/settings?s=body")));
+
+        await settings.SetAsync(SettingsService.Keys.BodySex, "male");
+        await settings.SetAsync(SettingsService.Keys.BodyHeightIn, 70m);
+        await settings.SetAsync(SettingsService.Keys.BodyBirthDate, today.AddYears(-40).ToString("yyyy-MM-dd"));
+        await app.Get<BodyService>().AddAsync(180, today);
+        var bmr = await app.Get<BodyService>().BmrAsync();
+        Assert.Equal((1733, 40), (bmr.Kcal, bmr.Age));
+        Assert.Empty(bmr.Missing);
+
+        foreach (var (page, test) in new[] { ("/", "today"), ("/food", "food") })
+        {
+            var html = WebUtility.HtmlDecode(await client.GetStringAsync(page));
+            Assert.Matches($"data-test=\"{test}-bmr\"[^>]*>.*BMR 1,733", html);
+            Assert.Contains($"data-test=\"{test}-bmr-tick\" style=\"left:60.81%\"", html); // 1,733 of 2,850
+            Assert.Matches($"data-test=\"{test}-left\">\\s*<b>1,000</b>", html); // still from the target
+            Assert.DoesNotContain($"{test}-bmr-missing", html);
+        }
+        Assert.Contains("--bmr:", await client.GetStringAsync("/food"));
+        var set = WebUtility.HtmlDecode(await client.GetStringAsync("/settings?s=body"));
+        Assert.Matches("BMR <b[^>]*>1,733</b> kcal a day", set);
+        Assert.Contains("from 180 lb (your latest weight), 5′ 10″ and 40 years", set);
+
+        await settings.SetAsync(SettingsService.Keys.BodySex, "female");
+        Assert.Equal(1567, (await app.Get<BodyService>().BmrAsync()).Kcal);
     }
 
     [Fact] // NUT-04, CAR-06 acceptance: 400 run + 300 strength burned

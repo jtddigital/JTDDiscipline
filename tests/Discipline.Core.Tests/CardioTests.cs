@@ -219,3 +219,26 @@ public class CalorieBalanceTests
         Assert.Equal(Math.Max(eaten, target + burned), b.Scale);
     }
 }
+
+/// <summary>[BW-04] Basal metabolic rate.</summary>
+public class BmrTests
+{
+    [Fact] // BW-04 acceptance: 180 lb, 5 ft 10 in, 40 years
+    public void Mifflin_St_Jeor_from_lb_and_inches()
+    {
+        // 10 × 81.65 kg + 6.25 × 177.8 cm − 5 × 40 + 5 = 1,732.8
+        Assert.Equal(1733, Bmr.MifflinStJeor(180, 70, 40, Sex.Male));
+        Assert.Equal(1567, Bmr.MifflinStJeor(180, 70, 40, Sex.Female));
+        Assert.Equal(1683, Bmr.MifflinStJeor(180, 70, 50, Sex.Male)); // 5 a year less
+    }
+
+    [Fact]
+    public void Age_counts_whole_years_and_height_reads_in_feet()
+    {
+        Assert.Equal(40, Bmr.Age(new DateOnly(1986, 12, 9), new DateOnly(2026, 12, 9)));
+        Assert.Equal(39, Bmr.Age(new DateOnly(1986, 12, 10), new DateOnly(2026, 12, 9)));
+        Assert.Equal("5′ 10″", Bmr.Height(70));
+        Assert.Equal("6′ 0″", Bmr.Height(72));
+        Assert.Equal("5′ 9.5″", Bmr.Height(69.5m));
+    }
+}

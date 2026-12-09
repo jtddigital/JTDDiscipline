@@ -11,6 +11,14 @@ public sealed record BodyEntry(int Id, DateTime Local, decimal Lb, string Source
     public bool FromSensor => Source == BodyWeight.Sensor;
 }
 
+/// <summary>The BMR and what it was worked out from; <see cref="Kcal"/> is null while something is missing [BW-04].</summary>
+public sealed record BmrInfo(int? Kcal, decimal? Lb, decimal? HeightIn, int? Age, Sex? Sex)
+{
+    public IReadOnlyList<string> Missing =>
+        new[] { (Sex is null, "sex"), (HeightIn is null, "height"), (Age is null, "birth date"), (Lb is null, "body weight") }
+            .Where(m => m.Item1).Select(m => m.Item2).ToList();
+}
+
 /// <summary>Body weight: manual entries and sensor readings, and the calorie settings that use it [BW-01, CAR-04].</summary>
 public sealed class BodyService(IDbContextFactory<AppDb> dbf, AppEvents events, SettingsService settings, HistoryService history)
 {
@@ -117,6 +125,21 @@ public sealed class BodyService(IDbContextFactory<AppDb> dbf, AppEvents events, 
             HikeGradePct = settings.CardioHikeGrade,
             StrengthMet = settings.StrengthMet,
         };
+    }
+
+    /// <summary>
+    /// The BMR by Mifflin-St Jeor from the body stats and the current weight: the latest reading, or the fixed weight
+    /// when Settings › Calories uses one [BW-04].
+    /// </summary>
+    public async Task<BmrInfo> BmrAsync()
+    {
+        var lb = settings.CardioUsesLog ? await LatestAsync() : settings.CardioBodyLb;
+        var height = settings.BodyHeightIn;
+        int? age = settings.BodyBirthDate is { } born ? Bmr.Age(born, history.Today) : null;
+        if (age is < 1 or > 120) age = null;
+        var sex = settings.BodySex;
+        int? kcal = lb is { } w && height is { } h && age is { } a && sex is { } x ? Bmr.MifflinStJeor(w, h, a, x) : null;
+        return new(kcal, lb, height, age, sex);
     }
 
     /// <summary>The weight trend over a period [TRD-01].</summary>

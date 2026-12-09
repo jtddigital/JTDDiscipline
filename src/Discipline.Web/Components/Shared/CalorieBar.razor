@@ -1,0 +1,60 @@
+@* Calories eaten against what the day allows, with the BMR as a baseline [NUT-03, NUT-06, NUT-07] *@
+@if (Balance.HasTarget)
+{
+    var b = Balance;
+    <div class="net-bar" style="margin-top:@(Top)px">
+        <div class="meter net-meter" role="img"
+             aria-label="@($"{b.Eaten:N0} kcal eaten of {b.Allowed:N0} allowed: {b.NetPart:N0} net, {b.BurnedOffPart:N0} burned off{(b.OverPart > 0 ? $", {b.OverPart:N0} over" : "")}{(Bmr is { } a ? $"; BMR {a:N0}" : "")}")">
+            <i class="net" style="width:@Css(b.Pct(b.NetPart))%"></i><i class="off" style="width:@Css(b.Pct(b.BurnedOffPart))%"></i><i class="over" style="width:@Css(b.Pct(b.OverPart))%"></i>
+        </div>
+        @if (Bmr is { } bmr && bmr <= b.Scale) { <b class="bmr-tick" data-test="@Test-bmr-tick" style="left:@Css(b.Pct(bmr))%" title="BMR @bmr.ToString("N0") kcal"></b> }
+    </div>
+    <div class="row between gap10 wrap-row small" style="margin-top:8px">
+        <div class="row gap12 wrap-row muted">
+            <span class="key"><i class="dot net"></i>Net @Signed(b.Net)</span>
+            @if (b.Burned > 0) { <span class="key"><i class="dot off"></i>Burned off @b.BurnedOffPart.ToString("N0")</span> }
+            @BmrKey
+        </div>
+        <div data-test="@Test-left">
+            @if (b.Left >= 0) { <b>@b.Left.ToString("N0")</b><span class="muted"> left</span> }
+            else { <b style="color:var(--amber)">@((-b.Left).ToString("N0"))</b><span class="muted"> over</span> }
+        </div>
+    </div>
+    <div class="muted small" style="margin-top:4px" data-test="@Test-allowed">
+        You can have <b class="t2">@b.Allowed.ToString("N0")</b> @Day@(b.Burned > 0 ? $": your {b.Target:N0} target plus {b.Burned:N0} burned" : "")
+    </div>
+}
+else if (Bmr is not null)
+{
+    <div class="row gap12 wrap-row small muted" style="margin-top:8px">@BmrKey</div>
+}
+@if (Bmr is null && ShowMissing)
+{
+    <div class="muted small" style="margin-top:6px" data-test="@Test-bmr-missing">
+        <a class="link-muted" href="settings?s=body">Add your body stats</a> to see your BMR, what you burn at rest.
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public CalorieBalance Balance { get; set; } = null!;
+    /// <summary>The BMR, kcal a day; null when the body stats are missing.</summary>
+    [Parameter] public int? Bmr { get; set; }
+    /// <summary>Offer the link to Settings when there is no BMR.</summary>
+    [Parameter] public bool ShowMissing { get; set; } = true;
+    /// <summary>The data-test prefix: today or food.</summary>
+    [Parameter] public string Test { get; set; } = "today";
+    /// <summary>"today", or the day shown.</summary>
+    [Parameter] public string Day { get; set; } = "today";
+    [Parameter] public int Top { get; set; } = 10;
+
+    private RenderFragment BmrKey => __builder =>
+    {
+        if (Bmr is { } bmr)
+        {
+            <span class="key" data-test="@Test-bmr" title="Basal metabolic rate: what your body burns at rest in a day"><i class="tick"></i>BMR @bmr.ToString("N0")</span>
+        }
+    };
+
+    public static string Signed(int n) => n < 0 ? "−" + (-n).ToString("N0") : n.ToString("N0");
+    private static string Css(decimal pct) => pct.ToString("0.##", CultureInfo.InvariantCulture);
+}

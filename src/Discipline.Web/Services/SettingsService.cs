@@ -51,6 +51,9 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
         public const string FoodCarbsTarget = "food.carbs";
         public const string FoodFatTarget = "food.fat";
         public const string BodySensor = "body.sensor";
+        public const string BodySex = "body.sex";
+        public const string BodyHeightIn = "body.heightIn";
+        public const string BodyBirthDate = "body.birthDate";
         public const string TodayPeriod = "today.period";
         public const string TodaySince = "today.since";
     }
@@ -181,6 +184,10 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
 
     // Today's stats period [TOD-01]
     public string TodayPeriod => Get(Keys.TodayPeriod) ?? "week";
+    /// <summary>Body stats for the BMR [BW-04].</summary>
+    public Sex? BodySex => Get(Keys.BodySex) switch { "male" => Sex.Male, "female" => Sex.Female, _ => null };
+    public decimal? BodyHeightIn => Dec(Keys.BodyHeightIn, 0) is > 0 and var h ? h : null;
+    public DateOnly? BodyBirthDate => DateOnly.TryParseExact(Get(Keys.BodyBirthDate), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
     public DateOnly? TodaySince => DateOnly.TryParseExact(Get(Keys.TodaySince), "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) ? d : null;
 
     // Active program

@@ -759,7 +759,22 @@ a.tb { color: inherit; text-decoration: none; }
 .net-meter i.net, .dot.net { background: var(--accent); }
 .net-meter i.off, .dot.off { background: repeating-linear-gradient(-45deg, var(--text-2) 0 3px, rgba(182,188,200,.45) 3px 6px); }
 .net-meter i.over { background: var(--amber); }
-.net-meter .limit { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--text); }
+.net-bar { position: relative; }
+/* The BMR: a baseline tick standing out of the bar [NUT-07]. */
+.bmr-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--text); box-shadow: 0 0 0 1.5px var(--surface); }
+.key .tick { width: 2px; height: 12px; border-radius: 1px; background: var(--text); display: inline-block; }
 .key { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 .dot.net, .dot.off { width: 9px; height: 9px; border-radius: 3px; }
 .nowrap { white-space: nowrap; }
+
+/* The Food screen's 7 days: each day's net part with the part burned off above it, the target dashed, the BMR solid [NUT-06, NUT-07]. */
+.tb .stack { display: flex; flex-direction: column; width: 100%; max-width: 34px; border-radius: 6px 6px 2px 2px; overflow: hidden; }
+.tb .stack i { width: 100%; max-width: none; border-radius: 0; opacity: 1; min-height: 0; }
+.tb .stack i.net { background: var(--accent); }
+.tb .stack i.off { background: repeating-linear-gradient(-45deg, var(--text-2) 0 3px, rgba(182,188,200,.45) 3px 6px); }
+.tb .stack.dim { opacity: .45; }
+.tbw.bmr { position: relative; }
+.tbw.bmr::before { content: ""; position: absolute; left: -2px; right: -2px; bottom: var(--bmr); border-top: 2px solid var(--text); opacity: .85; z-index: 1; }
+.tbw.tgt::after { z-index: 1; }
+.key .dash { width: 12px; border-top: 1.5px dashed var(--text-2); display: inline-block; }
+.key .tick.wide { width: 12px; height: 0; border-top: 2px solid var(--text); background: none; }

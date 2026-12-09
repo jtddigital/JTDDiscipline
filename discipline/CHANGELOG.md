@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.10.0
+
+- **Net calories on the Food screen,** as on Today. The day's card leads with net calories (eaten less burned), with eaten and burned underneath. With a calorie target, its bar shows everything eaten: the net part in your accent color, the part burned off hatched grey, anything over in amber. It also says what you can have that day (your target plus what you burned) and how much is left.
+- **The last 7 days** stack each day's net part under the part burned off, with your target as a dashed line, and give your average net.
+- **BMR:** add your sex, height and birth date in **Settings › Body weight**, under **Body stats**. Discipline works out your basal metabolic rate, the calories your body burns at rest, with the Mifflin-St Jeor equation from your latest weight.
+  - Today and Food show your BMR as a baseline: a tick on the calorie bar and a solid line in the 7-day view, so you can compare your net with it.
+  - It's separate from your calorie target and isn't taken off your net. Without body stats, both screens link to Settings to add them.
+
 ## 1.9.2
 
 - **Net calories on Today:** the Food today card now leads with your net calories (eaten less burned), with eaten and burned underneath.

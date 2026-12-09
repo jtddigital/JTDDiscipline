@@ -35,32 +35,25 @@
     var target = Settings.FoodKcalTarget;
     <div class="grid-body">
         <div class="col gap20">
+            @* The day's net calories, as on Today [NUT-06, NUT-07] *@
             <section class="card">
-                <div class="row between start gap12 wrap-row">
-                    <div>
-                        <div class="label">Eaten</div>
-                        <div class="bw-now"><b class="num" data-test="food-kcal">@t.Kcal.ToString("N0")</b><small>@(target > 0 ? $"/ {target:N0} kcal" : "kcal")</small></div>
-                        @if (target > 0)
-                        {
-                            var left = target - t.Kcal;
-                            <div class="muted small" data-test="food-left">@(left >= 0 ? $"{left:N0} kcal left" : $"{-left:N0} kcal over")</div>
-                        }
-                    </div>
-                    <div class="bw-stats">
-                        <div><div class="label">Burned</div><div class="v num">@_burned.ToString("N0") <small>kcal</small></div></div>
-                        <div><div class="label">Balance</div><div class="v num">@Signed(t.Kcal - _burned) <small>kcal</small></div></div>
+                @{ var bal = new CalorieBalance(t.Kcal, _burned, target); }
+                <div class="label">Net calories</div>
+                <div class="row between baseline gap12 wrap-row">
+                    <div class="bw-now"><b class="num" data-test="food-net">@CalorieBar.Signed(bal.Net)</b><small>net kcal@(bal.HasTarget ? $" / {bal.Target:N0}" : "")</small></div>
+                    <div class="muted small">
+                        <span class="nowrap"><b class="t2" data-test="food-kcal">@bal.Eaten.ToString("N0")</b> eaten</span>
+                        <span> − </span>
+                        <span class="nowrap"><Icon Name="flame" Class="sm" /><b class="t2" data-test="food-burned">@bal.Burned.ToString("N0")</b> burned</span>
                     </div>
                 </div>
-                @if (target > 0)
-                {
-                    <div class="meter" style="margin-top:14px" role="img" aria-label="@t.Kcal of @target kcal"><i style="width:@Pct(t.Kcal, target)%" class="@(t.Kcal > target ? "over" : "")"></i></div>
-                }
+                <CalorieBar Balance="bal" Bmr="_bmr" Test="food" Day="@(_day == History.Today ? "today" : "that day")" Top="14" />
                 <div class="macros">
                     @Macro("Protein", t.ProteinG, Settings.FoodProteinTarget, "var(--accent)")
                     @Macro("Carbs", t.CarbsG, Settings.FoodCarbsTarget, "var(--cyan, #5ad1e6)")
                     @Macro("Fat", t.FatG, Settings.FoodFatTarget, "var(--amber)")
                 </div>
-                <div class="muted small" style="margin-top:10px">Burned counts today's runs, walks and lifting (Settings › Calories), not your resting burn.</div>
+                <div class="muted small" style="margin-top:10px">Net is what you ate less what the day's runs, walks and lifting burned (Settings › Calories). Your BMR, what you burn at rest, is a baseline to compare with; it isn't taken off.</div>
             </section>
 
             <section class="card" id="add">
@@ -115,21 +108,37 @@
 
         <div class="col gap20">
             <section class="card">
-                <div class="row between"><div class="label">Last 7 days</div><span class="muted small">avg @Avg.ToString("N0") kcal</span></div>
-                @{ var max = Math.Max(_week.Select(d => d.Kcal).DefaultIfEmpty(0).Max(), target); }
-                <div class="tbars" role="img" aria-label="kcal eaten each day of the last 7 days">
-                    @foreach (var d in _week)
+                <div class="row between"><div class="label">Last 7 days</div><span class="muted small" data-test="food-avg">avg net @CalorieBar.Signed(AvgNet) kcal</span></div>
+                @{
+                    var max = new[] { _week.Select(d => d.Kcal).DefaultIfEmpty(0).Max(), target, _bmr ?? 0 }.Max();
+                    string Line(int v) => max > 0 && v > 0 ? Math.Round(v * 100m / max, 1).ToString(CultureInfo.InvariantCulture) + "%" : "";
+                    var lines = (target > 0 ? $"--tgt:{Line(target)};" : "") + (_bmr is int bmrV ? $"--bmr:{Line(bmrV)};" : "");
+                }
+                <div class="tbars" role="img" aria-label="kcal each day of the last 7 days: the net part, with the part burned off above it">
+                    @for (var i = 0; i < _week.Count; i++)
                     {
-                        <a class="tb" href="@DayHref(d.Date)" title="@DayText(d.Date): @d.Kcal.ToString("N0") kcal">
-                            <span class="tv">@(d.Kcal > 0 ? d.Kcal >= 1000 ? $"{d.Kcal / 1000m:0.#}k" : d.Kcal.ToString() : "")</span>
-                            <div class="tbw @(target > 0 ? "tgt" : "")" style="@(target > 0 && max > 0 ? $"--tgt:{Math.Round(target * 100m / max)}%" : "")">
-                                <i class="@(d.Date == _day ? "" : "dim")" style="height:@(max == 0 ? 0 : Math.Max(d.Kcal > 0 ? 3 : 0, (int)Math.Round(d.Kcal * 100m / max)))%"></i>
+                        var d = _week[i];
+                        var bal7 = new CalorieBalance(d.Kcal, _burnedWeek[i], target);
+                        var off = Math.Min(d.Kcal, _burnedWeek[i]);
+                        var net = d.Kcal - off;
+                        <a class="tb" href="@DayHref(d.Date)" title="@DayText(d.Date): @d.Kcal.ToString("N0") kcal eaten, @_burnedWeek[i].ToString("N0") burned, @CalorieBar.Signed(bal7.Net) net" data-test="food-bar-@d.Date.ToString("yyyy-MM-dd")" data-net="@net" data-off="@off">
+                            <span class="tv">@(d.Kcal > 0 ? Short(bal7.Net) : "")</span>
+                            <div class="tbw @(target > 0 ? "tgt" : "") @(_bmr is not null ? "bmr" : "")" style="@lines">
+                                <span class="stack @(d.Date == _day ? "" : "dim")" style="height:@(max == 0 ? "0" : Math.Max(d.Kcal > 0 ? 3 : 0, Math.Round(d.Kcal * 100m / max, 1)).ToString(CultureInfo.InvariantCulture))%">
+                                    @if (off > 0) { <i class="off" style="flex:@off"></i> }
+                                    @if (net > 0) { <i class="net" style="flex:@net"></i> }
+                                </span>
                             </div>
                             <span class="tl">@d.Date.ToString("ddd", En)[..2]</span>
                         </a>
                     }
                 </div>
-                @if (target > 0) { <div class="muted small" style="margin-top:8px">The line is your target.</div> }
+                <div class="row gap12 wrap-row small muted" style="margin-top:10px">
+                    <span class="key"><i class="dot net"></i>Net</span>
+                    <span class="key"><i class="dot off"></i>Burned off</span>
+                    @if (target > 0) { <span class="key"><i class="dash"></i>Target</span> }
+                    @if (_bmr is not null) { <span class="key"><i class="tick wide"></i>BMR</span> }
+                </div>
             </section>
 
             <section class="card col gap12">
@@ -169,12 +178,21 @@
     private IReadOnlyList<FoodDay> _week = [];
     private FoodDay _totals = new(default, 0, 0, 0, 0, 0);
     private int _burned;
+    private int[] _burnedWeek = [];
+    private int? _bmr;
     private Form _in = new();
     private int? _editId;
     private string? _error;
 
     private int? MacroKcal => Nutrition.KcalFromMacros(_in.Protein, _in.Carbs, _in.Fat);
-    private int Avg => _week.Count(d => d.Entries > 0) is var n && n > 0 ? _week.Sum(d => d.Kcal) / n : 0;
+    /// <summary>The average net over the days with food logged.</summary>
+    private int AvgNet => _week.Select((d, i) => (d, i)).Where(x => x.d.Entries > 0).Select(x => x.d.Kcal - _burnedWeek[x.i]).ToList() is { Count: > 0 } n
+        ? (int)Math.Round(n.Average()) : 0;
+
+    /// <summary>A bar label: 1.4k, −250.</summary>
+    private static string Short(int kcal) => Math.Abs(kcal) >= 1000
+        ? (kcal < 0 ? "−" : "") + (Math.Abs(kcal) / 1000m).ToString("0.#", CultureInfo.InvariantCulture) + "k"
+        : CalorieBar.Signed(kcal);
 
     protected override async Task OnParametersSetAsync()
     {
@@ -198,7 +216,10 @@
         _totals = _week[^1];
         _recent = await Food.RecentAsync(8);
         var snap = await History.GetAsync();
-        _burned = snap.Stats(new Period("day", _day, _day), await Body.CaloriesAsync()).Calories;
+        var cal = await Body.CaloriesAsync();
+        _burnedWeek = _week.Select(w => snap.Stats(new Period("day", w.Date, w.Date), cal).Calories).ToArray();
+        _burned = _burnedWeek[^1];
+        _bmr = (await Body.BmrAsync()).Kcal;
         _loaded = true;
     }
 
@@ -252,8 +273,6 @@
 
     private static string MacroText(FoodItem f) => !f.HasMacros ? ""
         : $" · P {Format.Lb(f.ProteinG ?? 0)} · C {Format.Lb(f.CarbsG ?? 0)} · F {Format.Lb(f.FatG ?? 0)}";
-
-    private static string Signed(int v) => v > 0 ? $"+{v:N0}" : v < 0 ? $"−{-v:N0}" : "0";
 
     private static int Pct(decimal v, decimal of) => of <= 0 ? 0 : (int)Math.Clamp(Math.Round(v * 100 / of), 0, 100);
 
