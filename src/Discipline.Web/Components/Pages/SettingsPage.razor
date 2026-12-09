@@ -60,6 +60,36 @@
                 </section>
                 break;
 
+            case "today":
+                // Today's cards: show or hide each and move it up or down [TOD-03]
+                var cards = Settings.TodayCards;
+                <section class="card tight" data-test="today-cards">
+                    <div style="padding:6px 0 10px">
+                        <div style="font-weight:650;font-size:17px">Today's cards</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">The workout card always comes first. The rest follow in this order: down the screen on a phone, across two columns on a wide screen.</div>
+                    </div>
+                    <div class="opt card-order">
+                        <span class="ord-btns"></span>
+                        <div class="grow"><div style="font-weight:600">Workout</div><div class="d">Up next, or the workout in progress</div></div>
+                        <span class="muted small">Always first</span>
+                    </div>
+                    @for (var i = 0; i < cards.Count; i++)
+                    {
+                        var c = cards[i];
+                        var (first, last) = (i == 0, i == cards.Count - 1);
+                        <div class="opt card-order @(c.Shown ? "" : "off")" data-card="@c.Key">
+                            <span class="ord-btns">
+                                <button class="btn icon sm ghost" aria-label="Move @c.Name up" disabled="@first" @onclick="() => Settings.SetTodayCardsAsync(TodayLayout.Move(cards, c.Key, -1))"><Icon Name="up" Class="sm" /></button>
+                                <button class="btn icon sm ghost" aria-label="Move @c.Name down" disabled="@last" @onclick="() => Settings.SetTodayCardsAsync(TodayLayout.Move(cards, c.Key, 1))"><Icon Name="down" Class="sm" /></button>
+                            </span>
+                            <div class="grow"><div style="font-weight:600">@c.Name</div><div class="d">@CardDetail(c.Key)</div></div>
+                            <Toggle Value="c.Shown" Label="@($"Show {c.Name}")" ValueChanged="v => Settings.SetTodayCardsAsync(TodayLayout.Show(cards, c.Key, v))" />
+                        </div>
+                    }
+                    <div style="padding:12px 0 6px"><button class="link-muted" @onclick="() => Settings.SetTodayCardsAsync(TodayLayout.Default)"><Icon Name="undo" Class="sm" />Reset to the default</button></div>
+                </section>
+                break;
+
             case "equipment":
                 var inv = Settings.Inventory;
                 var loading = inv.ToLoading();
@@ -535,13 +565,25 @@
     private static readonly (string Key, string Icon, string Text)[] Sections =
     [
         ("appearance", "sparkle", "Appearance"),
+        ("today", "home", "Today"),
         ("equipment", "dumbbell", "Equipment"),
         ("rest", "timer", "Rest timer"),
         ("cardio", "run", "Calories"),
         ("body", "scale", "Body weight"),
-        ("ha", "home", "Home Assistant"),
+        ("ha", "wifi", "Home Assistant"),
         ("data", "note", "Import & export"),
     ];
+
+    private static string CardDetail(string key) => key switch
+    {
+        "week" => "Your training days this week",
+        "totals" => "Workouts, volume, calories, body weight and a lift chart over the period you pick",
+        "food" => "Calories eaten of what you can have, with a quick add",
+        "goals" => "Your open goals, when you have some",
+        "sessions" => "Your last three workouts",
+        "records" => "Your latest personal records, when you have some",
+        _ => "",
+    };
 
     private static readonly decimal[] HandlePlateSizes = [25, 15, 10, 5, 2.5m, 1.25m];
     private static readonly IReadOnlyDictionary<decimal, int> DefaultHandlePlates = new Dictionary<decimal, int> { [10] = 4, [5] = 4, [2.5m] = 4 };

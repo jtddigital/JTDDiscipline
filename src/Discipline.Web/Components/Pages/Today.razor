@@ -30,279 +30,282 @@
         </div>
     </div>
 
-    <div class="grid-main">
-        <div class="col gap20">
-            @if (_active is not null)
-            {
-                <section class="card hero">
-                    <div class="row between wrap-row gap16">
-                        <div>
-                            <span class="tag up"><Icon Name="bolt" Class="sm" />IN PROGRESS</span>
-                            <h2 style="margin-top:14px">@_active.Name</h2>
-                            <div class="row gap16 t2 wrap-row" style="margin-top:8px;font-size:13.5px">
-                                <span class="row gap6"><Icon Name="clock" Class="sm" /><span class="num" data-since="@Ui.Epoch(_active.StartedAt)"></span></span>
-                                <span class="row gap6"><Icon Name="check" Class="sm" />@ActiveDone of @ActivePlanned sets</span>
-                            </div>
-                        </div>
-                        <a class="btn primary big" href="workout"><Icon Name="play" />Resume</a>
-                    </div>
-                </section>
-            }
-            else if (_next is not null)
-            {
-                <section class="card hero">
-                    <div class="row between start wrap-row gap16">
-                        <div>
-                            <div class="row gap8 wrap-row"><span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span><span class="muted" style="font-size:13px">Week @_next.Week · @(_next.On is { } on ? (on == _today ? "Today" : on == _today.AddDays(1) ? "Tomorrow" : on.ToString("dddd", CultureInfo.InvariantCulture)) : $"Day {DayIndex + 1} of {_next.Program.Days.Count}")</span></div>
-                            <h2 style="margin-top:14px">@_next.Day.Name</h2>
-                            <div class="row gap16 t2 wrap-row" style="margin-top:8px;font-size:13.5px">
-                                <span class="row gap6"><Icon Name="dumbbell" Class="sm" />@_next.Lifts.Count exercises · @_next.TotalSets sets</span>
-                                <span class="row gap6"><Icon Name="clock" Class="sm" />~@_next.Minutes min</span>
-                                @if (_next.WentUp > 0)
-                                {
-                                    <span class="row gap6 accent"><Icon Name="trend" Class="sm" />@_next.WentUp went up</span>
-                                }
-                            </div>
-                        </div>
-                        <div class="col gap10 hide-mobile" style="align-items:flex-end">
-                            <button class="btn primary big" @onclick="StartAsync" disabled="@_busy"><Icon Name="play" />Start workout</button>
-                            @if (_next.Program.Days.Count > 1)
-                            {
-                                <button class="link-muted" @onclick="SwapAsync"><Icon Name="swap" Class="sm" />Swap for @SwapDay.Name</button>
-                            }
-                        </div>
-                    </div>
-                    <div class="hero-list">
-                        @foreach (var (l, i) in _next.Lifts.Select((l, i) => (l, i)))
-                        {
-                            <div class="ex-row">
-                                <div class="ex-ix">@(i + 1)</div>
-                                <div style="min-width:0">
-                                    <div class="ex-name ellipsis">@l.Exercise.Name</div>
-                                    <div class="ex-meta ellipsis">@l.Exercise.Equipment.Label() · @l.Exercise.PrimaryMuscle.Label()@(l.Lift.RepsMax > l.Lift.RepsMin && l.Exercise.Tracking != TrackingType.Time ? $" · {l.Lift.RepsMin}–{l.Lift.RepsMax} reps" : "")</div>
+    @* The workout card first, then the cards in the order chosen in Settings › Today. A wide screen splits them
+       between two columns; a phone stacks them in that order [TOD-03]. *@
+    <div class="grid-main today-grid">
+        <div class="col gap20 today-col">
+            <div class="tcard" style="order:0" data-card="hero">
+                @if (_active is not null)
+                {
+                    <section class="card hero">
+                        <div class="row between wrap-row gap16">
+                            <div>
+                                <span class="tag up"><Icon Name="bolt" Class="sm" />IN PROGRESS</span>
+                                <h2 style="margin-top:14px">@_active.Name</h2>
+                                <div class="row gap16 t2 wrap-row" style="margin-top:8px;font-size:13.5px">
+                                    <span class="row gap6"><Icon Name="clock" Class="sm" /><span class="num" data-since="@Ui.Epoch(_active.StartedAt)"></span></span>
+                                    <span class="row gap6"><Icon Name="check" Class="sm" />@ActiveDone of @ActivePlanned sets</span>
                                 </div>
-                                <span class="delta">
-                                    @if (l.LastDelta is { } delta)
+                            </div>
+                            <a class="btn primary big" href="workout"><Icon Name="play" />Resume</a>
+                        </div>
+                    </section>
+                }
+                else if (_next is not null)
+                {
+                    <section class="card hero">
+                        <div class="row between start wrap-row gap16">
+                            <div>
+                                <div class="row gap8 wrap-row"><span class="tag up"><Icon Name="bolt" Class="sm" />UP NEXT</span><span class="muted" style="font-size:13px">Week @_next.Week · @(_next.On is { } on ? (on == _today ? "Today" : on == _today.AddDays(1) ? "Tomorrow" : on.ToString("dddd", CultureInfo.InvariantCulture)) : $"Day {DayIndex + 1} of {_next.Program.Days.Count}")</span></div>
+                                <h2 style="margin-top:14px">@_next.Day.Name</h2>
+                                <div class="row gap16 t2 wrap-row" style="margin-top:8px;font-size:13.5px">
+                                    <span class="row gap6"><Icon Name="dumbbell" Class="sm" />@_next.Lifts.Count exercises · @_next.TotalSets sets</span>
+                                    <span class="row gap6"><Icon Name="clock" Class="sm" />~@_next.Minutes min</span>
+                                    @if (_next.WentUp > 0)
                                     {
-                                        <span class="tag @Ui.OutcomeClass(l.LastOutcome)">@if (Ui.OutcomeClass(l.LastOutcome) == "up") {<Icon Name="arrowup" Class="sm" />}@delta</span>
+                                        <span class="row gap6 accent"><Icon Name="trend" Class="sm" />@_next.WentUp went up</span>
                                     }
-                                </span>
-                                <div class="ex-target">@l.Scheme</div>
+                                </div>
                             </div>
-                        }
-                        @if (_next.Lifts.Count == 0)
-                        {
-                            <div class="ex-row"><span></span><span class="muted">This day has no exercises yet.</span></div>
-                        }
-                    </div>
-                    <div class="only-mobile" style="margin-top:14px">
-                        <button class="btn primary big block" @onclick="StartAsync" disabled="@_busy"><Icon Name="play" />Start workout</button>
-                        <div class="row gap16" style="margin-top:12px;justify-content:center">
-                            @if (_next.Program.Days.Count > 1)
+                            <div class="col gap10 hide-mobile" style="align-items:flex-end">
+                                <button class="btn primary big" @onclick="StartAsync" disabled="@_busy"><Icon Name="play" />Start workout</button>
+                                @if (_next.Program.Days.Count > 1)
+                                {
+                                    <button class="link-muted" @onclick="SwapAsync"><Icon Name="swap" Class="sm" />Swap for @SwapDay.Name</button>
+                                }
+                            </div>
+                        </div>
+                        <div class="hero-list">
+                            @foreach (var (l, i) in _next.Lifts.Select((l, i) => (l, i)))
                             {
-                                <button class="link-muted" style="min-height:44px" @onclick="SwapAsync"><Icon Name="swap" Class="sm" />Swap for @SwapDay.Name</button>
+                                <div class="ex-row">
+                                    <div class="ex-ix">@(i + 1)</div>
+                                    <div style="min-width:0">
+                                        <div class="ex-name ellipsis">@l.Exercise.Name</div>
+                                        <div class="ex-meta ellipsis">@l.Exercise.Equipment.Label() · @l.Exercise.PrimaryMuscle.Label()@(l.Lift.RepsMax > l.Lift.RepsMin && l.Exercise.Tracking != TrackingType.Time ? $" · {l.Lift.RepsMin}–{l.Lift.RepsMax} reps" : "")</div>
+                                    </div>
+                                    <span class="delta">
+                                        @if (l.LastDelta is { } delta)
+                                        {
+                                            <span class="tag @Ui.OutcomeClass(l.LastOutcome)">@if (Ui.OutcomeClass(l.LastOutcome) == "up") {<Icon Name="arrowup" Class="sm" />}@delta</span>
+                                        }
+                                    </span>
+                                    <div class="ex-target">@l.Scheme</div>
+                                </div>
                             }
-                            <button class="link-muted" style="min-height:44px" @onclick="QuickAsync"><Icon Name="plus" Class="sm" />Quick workout</button>
+                            @if (_next.Lifts.Count == 0)
+                            {
+                                <div class="ex-row"><span></span><span class="muted">This day has no exercises yet.</span></div>
+                            }
                         </div>
-                    </div>
-                </section>
-            }
-            else
-            {
-                <section class="card hero">
-                    <span class="tag up"><Icon Name="sparkle" Class="sm" />GET STARTED</span>
-                    <h2 style="margin-top:14px">Pick a program</h2>
-                    <p class="t2" style="margin-top:8px;max-width:520px">Choose one of the built-in plans and Discipline sets every weight for you, going up when you hit your sets. Or just log a quick workout.</p>
-                    <div class="row gap10 wrap-row" style="margin-top:20px">
-                        <a class="btn primary big" href="programs"><Icon Name="layers" />Browse programs</a>
-                        <button class="btn big" @onclick="QuickAsync"><Icon Name="plus" />Quick workout</button>
-                    </div>
-                </section>
-            }
-
-            @if (_lifts.Count > 0)
-            {
-                var series = _snap!.Series[_chartLift];
-                // The chart follows Today's period when it holds at least two sessions [TOD-01].
-                var inPeriod = series.Points.Where(p => _period.Contains(DateOnly.FromDateTime(p.Local))).ToList();
-                var pts = inPeriod.Count >= 2 ? inPeriod : series.Points.TakeLast(24).ToList();
-                var first = inPeriod.Count >= 2 ? pts[0] : pts.FirstOrDefault(p => p.Local >= pts[^1].Local.AddDays(-56)) ?? pts[0];
-                var gain = pts[^1].Value - first.Value;
-                <section class="card">
-                    <div class="row between start wrap-row gap12">
-                        <div>
-                            <div class="label">@series.Name · @(series.Tracking == TrackingType.Reps ? "best set" : series.Tracking == TrackingType.Time ? "longest hold" : "working weight")</div>
-                            <div class="row gap10 baseline wrap-row" style="margin-top:8px">
-                                <div class="stat"><span class="v">@Ui.Lb(pts[^1].Value)<small>@series.Unit</small></span></div>
-                                @if (gain != 0)
+                        <div class="only-mobile" style="margin-top:14px">
+                            <button class="btn primary big block" @onclick="StartAsync" disabled="@_busy"><Icon Name="play" />Start workout</button>
+                            <div class="row gap16" style="margin-top:12px;justify-content:center">
+                                @if (_next.Program.Days.Count > 1)
                                 {
-                                    var weeks = Math.Max(1, (int)Math.Round((pts[^1].Local - first.Local).TotalDays / 7));
-                                    <span class="tag @(gain > 0 ? "up" : "warn")"><Icon Name="trend" Class="sm" />@(gain > 0 ? "+" : "")@Ui.Lb(gain) @series.Unit in @weeks wk@(weeks == 1 ? "" : "s")</span>
+                                    <button class="link-muted" style="min-height:44px" @onclick="SwapAsync"><Icon Name="swap" Class="sm" />Swap for @SwapDay.Name</button>
                                 }
+                                <button class="link-muted" style="min-height:44px" @onclick="QuickAsync"><Icon Name="plus" Class="sm" />Quick workout</button>
                             </div>
                         </div>
-                        @if (_lifts.Count > 1)
-                        {
-                            <div class="seg">
-                                @foreach (var l in _lifts)
-                                {
-                                    <button class="@(l.Id == _chartLift ? "on" : "")" @onclick="() => _chartLift = l.Id">@l.Short</button>
-                                }
-                            </div>
-                        }
-                    </div>
-                    <div style="margin-top:12px">
-                        <LineChart Series="@([new LineChart.Line(series.Name, Settings.ChartAccent ? "var(--accent)" : "#9B8CFF", pts.Select(p => new LineChart.Point(p.Local, (double)p.Value)).ToList(), Area: true)])" Height="126" />
-                    </div>
-                </section>
+                    </section>
+                }
+                else
+                {
+                    <section class="card hero">
+                        <span class="tag up"><Icon Name="sparkle" Class="sm" />GET STARTED</span>
+                        <h2 style="margin-top:14px">Pick a program</h2>
+                        <p class="t2" style="margin-top:8px;max-width:520px">Choose one of the built-in plans and Discipline sets every weight for you, going up when you hit your sets. Or just log a quick workout.</p>
+                        <div class="row gap10 wrap-row" style="margin-top:20px">
+                            <a class="btn primary big" href="programs"><Icon Name="layers" />Browse programs</a>
+                            <button class="btn big" @onclick="QuickAsync"><Icon Name="plus" />Quick workout</button>
+                        </div>
+                    </section>
+                }
+            </div>
+            @foreach (var k in _left)
+            {
+                <div class="tcard" style="order:@Order(k)" data-card="@k">@Card(k)</div>
             }
         </div>
-
-        <div class="col gap20">
-            <section class="card">
-                <div class="row between"><div class="label">This week</div><span class="muted" style="font-size:12.5px">@WeekDone of @WeekPlanned done@(_streak > 1 ? $" · {_streak}-week streak" : "")</span></div>
-                <div class="week" style="margin-top:16px">
-                    @foreach (var d in _week)
-                    {
-                        var cls = d.State switch { DayState.Done => "done", DayState.Today => "today", DayState.Missed => "missed", DayState.Planned => "", _ => "rest" };
-                        var label = $"{d.Date:dddd d}: " + d.State switch { DayState.Done => "done", DayState.Today => "today", DayState.Missed => "missed", DayState.Planned => "training day", _ => "rest day" };
-                        <div class="day @(d.IsToday ? "is-today" : "")">
-                            <div class="b @cls" role="img" aria-label="@label">
-                                <i class="wd">@Ui.Weekday(d.Date)</i>
-                                <b class="dn">@d.Date.Day</b>
-                                <span class="st">
-                                    @switch (d.State)
-                                    {
-                                        case DayState.Done: <Icon Name="check" />; break;
-                                        case DayState.Today when _next is not null || _active is not null: <Icon Name="play" />; break;
-                                        case DayState.Planned or DayState.Missed: <i></i>; break;
-                                    }
-                                </span>
-                            </div>
-                        </div>
-                    }
-                </div>
-                <div class="divider" style="margin:18px 0"></div>
-                @* Stats over a period chosen from a menu [TOD-01] *@
-                <div class="row between" style="position:relative">
-                    <div class="label">Totals · <span data-test="period-label">@Periods.Label(_period)</span></div>
-                    <button class="btn icon ghost" aria-label="Choose the period" aria-haspopup="menu" aria-expanded="@(_menu ? "true" : "false")" @onclick="ToggleMenu"><Icon Name="more" /></button>
-                    @if (_menu)
-                    {
-                        <button class="pop-scrim" aria-label="Close" tabindex="-1" @onclick="() => _menu = false"></button>
-                        <div class="pop" role="menu" aria-label="Period">
-                            @foreach (var (key, label) in Periods.TodayOptions.Where(o => o.Key != "since"))
-                            {
-                                <button role="menuitemradio" aria-checked="@(_period.Key == key ? "true" : "false")" class="@(_period.Key == key ? "on" : "")" @onclick="() => SetPeriodAsync(key)">@label@if (_period.Key == key) {<Icon Name="check" Class="sm" />}</button>
-                            }
-                            <div class="pop-since">
-                                <span class="@(_period.Key == "since" ? "accent" : "muted")">Since</span>
-                                <input type="date" class="input" aria-label="Start date" max="@_today.ToString("yyyy-MM-dd")" @bind="_sinceDraft" />
-                                <button class="btn sm primary" disabled="@(_sinceDraft is null)" @onclick="ApplySinceAsync">Show</button>
-                            </div>
-                        </div>
-                    }
-                </div>
-                <div class="stats3" style="margin-top:10px">
-                    <div class="stat"><div class="label">Workouts</div><div class="v" style="margin-top:6px">@_stats.Workouts</div></div>
-                    <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">@VolumeValue<small>@VolumeUnit</small></div></div>
-                    <div class="stat"><div class="label">Time</div><div class="v" style="margin-top:6px">@Ui.Hours(_stats.Time)<small>h</small></div></div>
-                </div>
-                @if (_stats.Miles > 0)
-                {
-                    <div class="stats3" style="margin-top:14px">
-                        <div class="stat"><div class="label">Distance</div><div class="v" style="margin-top:6px">@Format.Miles(Math.Round(_stats.Miles, 1))<small>mi</small></div></div>
-                        <div class="stat"><div class="label">Run time</div><div class="v" style="margin-top:6px">@Ui.Hours(TimeSpan.FromSeconds(_stats.RunSeconds))<small>h</small></div></div>
-                        <div class="stat"><div class="label">Pace</div><div class="v" style="margin-top:6px">@(Cardio.Pace(_stats.Miles, _stats.RunSeconds) is { } pace ? pace.Replace(" /mi", "") : "–")<small>/mi</small></div></div>
-                    </div>
-                }
-                @* Calories burned and eaten over the period [NUT-04] *@
-                <div class="stats3" style="margin-top:14px">
-                    <div class="stat"><div class="label">Burned</div><div class="v" style="margin-top:6px" data-test="period-burned">@_stats.Calories.ToString("N0")<small>kcal</small></div></div>
-                    <div class="stat"><div class="label">Eaten</div><div class="v" style="margin-top:6px" data-test="period-eaten">@_eaten.Kcal.ToString("N0")<small>kcal</small></div></div>
-                    <div class="stat"><div class="label">Eaten / day</div><div class="v" style="margin-top:6px">@(_eaten.Days > 0 ? (_eaten.Kcal / _eaten.Days).ToString("N0") : "–")<small>kcal</small></div></div>
-                </div>
-                <a class="list-row bw-today" href="body" style="margin-top:12px">
-                    <div class="ico-tile"><Icon Name="scale" /></div>
-                    <div class="grow" style="min-width:0">
-                        <div class="row-title">Body weight</div>
-                        <div class="muted small">@(_bwLatest is null ? "Log your weight" : _bw is { } t && t.Daily.Count >= 2 ? $"{Signed(t.Change)} lb · {char.ToLowerInvariant(Periods.Label(_period)[0])}{Periods.Label(_period)[1..]}" : "Body & trends")</div>
-                    </div>
-                    @if (_bwLatest is { } lb) { <div class="ex-target">@Format.Lb(lb) lb</div> }
-                    <Icon Name="right" Class="sm muted" />
-                </a>
-            </section>
-
-            @* Food today, with a quick add [NUT-03] *@
-            <section class="card food-today">
-                <div class="row between"><div class="label">Food today</div><a class="link-muted" href="food">Food &amp; macros<Icon Name="right" Class="sm" /></a></div>
-                @{ var bal = new CalorieBalance(_foodToday.Kcal, _burnedToday, Settings.FoodKcalTarget); }
-                <div class="row between baseline gap12 wrap-row" style="margin-top:8px">
-                    <div class="bw-now" style="margin-top:0"><b class="num" data-test="today-net">@Signed(bal.Net)</b><small>net kcal@(bal.HasTarget ? $" / {bal.Target:N0}" : "")</small></div>
-                    <div class="muted small">
-                        <span class="nowrap"><b class="t2" data-test="today-eaten">@bal.Eaten.ToString("N0")</b> eaten</span>
-                        <span> − </span>
-                        <span class="nowrap"><Icon Name="flame" Class="sm" /><b class="t2" data-test="today-burned">@bal.Burned.ToString("N0")</b> burned</span>
-                    </div>
-                </div>
-                <CalorieBar Balance="bal" Bmr="_bmr" Test="today" />
-                <form class="quick-food" @onsubmit="QuickFoodAsync" @onsubmit:preventDefault>
-                    <div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="kcal" aria-label="Calories to add" @bind="_quickKcal" @bind:event="oninput" /></div>
-                    <div class="input"><input placeholder="What?" maxlength="80" aria-label="Food name" @bind="_quickName" /></div>
-                    <button class="btn primary" type="submit" disabled="@(_quickKcal is not > 0)"><Icon Name="plus" />Add</button>
-                </form>
-                @if (_quickError is { } qe) { <div class="small" style="color:var(--amber);margin-top:6px">@qe</div> }
-                @if (_recentFood.Count > 0)
-                {
-                    <div class="chips" style="margin-top:10px" aria-label="Recent foods">
-                        @foreach (var r in _recentFood)
-                        {
-                            <button class="chip" @onclick="() => RepeatFoodAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
-                        }
-                    </div>
-                }
-            </section>
-
-            @if (_goals.Count > 0)
+        <div class="col gap20 today-col">
+            @foreach (var k in _right)
             {
-                <GoalsCard Goals="_goals" Today="_today" />
-            }
-
-            <section class="card" style="padding-bottom:8px">
-                <div class="row between"><div class="label">Recent sessions</div><a class="link-muted" href="history">History<Icon Name="right" Class="sm" /></a></div>
-                <div style="margin-top:8px">
-                    @foreach (var s in _snap!.Sessions.Take(3))
-                    {
-                        <SessionRow Session="s" Today="_today" Compact="true" BackLabel="Today" />
-                    }
-                    @if (_snap.Sessions.Count == 0)
-                    {
-                        <div class="list-row muted">No sessions yet. Your first one shows up here.</div>
-                    }
-                </div>
-            </section>
-
-            @if (_snap.Records.Count > 0)
-            {
-                <section class="card" style="padding-bottom:8px">
-                    <div class="label">Personal records</div>
-                    <div style="margin-top:8px">
-                        @foreach (var r in _snap.Records.Take(3))
-                        {
-                            <a class="list-row" href="@Ui.Via(Nav, $"history/{r.SessionId}", "Today")">
-                                <div class="ico-tile vio"><Icon Name="trophy" /></div>
-                                <div class="grow"><div class="row-title">@r.Exercise</div><div class="muted small">@r.Detail · @Ui.When(r.Local, _today)</div></div>
-                                <div class="ex-target">@r.Display</div>
-                            </a>
-                        }
-                    </div>
-                </section>
+                <div class="tcard" style="order:@Order(k)" data-card="@k">@Card(k)</div>
             }
         </div>
     </div>
 }
 
 @code {
+    // Each of Today's cards after the workout card, by key [TOD-03]
+    private RenderFragment Card(string key) => __builder =>
+    {
+        switch (key)
+        {
+            case "week":
+                    <section class="card">
+                        <div class="row between"><div class="label">This week</div><span class="muted" style="font-size:12.5px">@WeekDone of @WeekPlanned done@(_streak > 1 ? $" · {_streak}-week streak" : "")</span></div>
+                        <div class="week" style="margin-top:16px">
+                            @foreach (var d in _week)
+                            {
+                                var cls = d.State switch { DayState.Done => "done", DayState.Today => "today", DayState.Missed => "missed", DayState.Planned => "", _ => "rest" };
+                                var label = $"{d.Date:dddd d}: " + d.State switch { DayState.Done => "done", DayState.Today => "today", DayState.Missed => "missed", DayState.Planned => "training day", _ => "rest day" };
+                                <div class="day @(d.IsToday ? "is-today" : "")">
+                                    <div class="b @cls" role="img" aria-label="@label">
+                                        <i class="wd">@Ui.Weekday(d.Date)</i>
+                                        <b class="dn">@d.Date.Day</b>
+                                        <span class="st">
+                                            @switch (d.State)
+                                            {
+                                                case DayState.Done: <Icon Name="check" />; break;
+                                                case DayState.Today when _next is not null || _active is not null: <Icon Name="play" />; break;
+                                                case DayState.Planned or DayState.Missed: <i></i>; break;
+                                            }
+                                        </span>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                    </section>
+                break;
+            case "totals":
+                    @* One Totals card: the period menu, its stats and the lift chart, which follows the period [TOD-01, TOD-02] *@
+                    <section class="card" data-test="totals-card">
+                        @* Stats over a period chosen from a menu [TOD-01] *@
+                        <div class="row between" style="position:relative">
+                            <div class="label">Totals · <span data-test="period-label">@Periods.Label(_period)</span></div>
+                            <button class="btn icon ghost" aria-label="Choose the period" aria-haspopup="menu" aria-expanded="@(_menu ? "true" : "false")" @onclick="ToggleMenu"><Icon Name="more" /></button>
+                            @if (_menu)
+                            {
+                                <button class="pop-scrim" aria-label="Close" tabindex="-1" @onclick="() => _menu = false"></button>
+                                <div class="pop" role="menu" aria-label="Period">
+                                    @foreach (var (pk, plabel) in Periods.TodayOptions.Where(o => o.Key != "since"))
+                                    {
+                                        <button role="menuitemradio" aria-checked="@(_period.Key == pk ? "true" : "false")" class="@(_period.Key == pk ? "on" : "")" @onclick="() => SetPeriodAsync(pk)">@plabel@if (_period.Key == pk) {<Icon Name="check" Class="sm" />}</button>
+                                    }
+                                    <div class="pop-since">
+                                        <span class="@(_period.Key == "since" ? "accent" : "muted")">Since</span>
+                                        <input type="date" class="input" aria-label="Start date" max="@_today.ToString("yyyy-MM-dd")" @bind="_sinceDraft" />
+                                        <button class="btn sm primary" disabled="@(_sinceDraft is null)" @onclick="ApplySinceAsync">Show</button>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="stats3" style="margin-top:10px">
+                            <div class="stat"><div class="label">Workouts</div><div class="v" style="margin-top:6px">@_stats.Workouts</div></div>
+                            <div class="stat"><div class="label">Volume</div><div class="v" style="margin-top:6px">@VolumeValue<small>@VolumeUnit</small></div></div>
+                            <div class="stat"><div class="label">Time</div><div class="v" style="margin-top:6px">@Ui.Hours(_stats.Time)<small>h</small></div></div>
+                        </div>
+                        @if (_stats.Miles > 0)
+                        {
+                            <div class="stats3" style="margin-top:14px">
+                                <div class="stat"><div class="label">Distance</div><div class="v" style="margin-top:6px">@Format.Miles(Math.Round(_stats.Miles, 1))<small>mi</small></div></div>
+                                <div class="stat"><div class="label">Run time</div><div class="v" style="margin-top:6px">@Ui.Hours(TimeSpan.FromSeconds(_stats.RunSeconds))<small>h</small></div></div>
+                                <div class="stat"><div class="label">Pace</div><div class="v" style="margin-top:6px">@(Cardio.Pace(_stats.Miles, _stats.RunSeconds) is { } pace ? pace.Replace(" /mi", "") : "–")<small>/mi</small></div></div>
+                            </div>
+                        }
+                        @if (_lifts.Count > 0)
+                        {
+                        var series = _snap!.Series[_chartLift];
+                        // The chart follows Today's period when it holds at least two sessions [TOD-01].
+                        var inPeriod = series.Points.Where(p => _period.Contains(DateOnly.FromDateTime(p.Local))).ToList();
+                        var pts = inPeriod.Count >= 2 ? inPeriod : series.Points.TakeLast(24).ToList();
+                        var first = inPeriod.Count >= 2 ? pts[0] : pts.FirstOrDefault(p => p.Local >= pts[^1].Local.AddDays(-56)) ?? pts[0];
+                        var gain = pts[^1].Value - first.Value;
+                        <div class="divider" style="margin:18px 0 16px"></div>
+                        <div data-test="totals-chart">
+                            <div class="row between start wrap-row gap12">
+                                <div>
+                                    <div class="label">@series.Name · @(series.Tracking == TrackingType.Reps ? "best set" : series.Tracking == TrackingType.Time ? "longest hold" : "working weight")</div>
+                                    <div class="row gap10 baseline wrap-row" style="margin-top:8px">
+                                        <div class="stat"><span class="v">@Ui.Lb(pts[^1].Value)<small>@series.Unit</small></span></div>
+                                        @if (gain != 0)
+                                        {
+                                            var weeks = Math.Max(1, (int)Math.Round((pts[^1].Local - first.Local).TotalDays / 7));
+                                            <span class="tag @(gain > 0 ? "up" : "warn")"><Icon Name="trend" Class="sm" />@(gain > 0 ? "+" : "")@Ui.Lb(gain) @series.Unit in @weeks wk@(weeks == 1 ? "" : "s")</span>
+                                        }
+                                    </div>
+                                </div>
+                                @if (_lifts.Count > 1)
+                                {
+                                    <div class="seg">
+                                        @foreach (var l in _lifts)
+                                        {
+                                            <button class="@(l.Id == _chartLift ? "on" : "")" @onclick="() => _chartLift = l.Id">@l.Short</button>
+                                        }
+                                    </div>
+                                }
+                            </div>
+                            <div style="margin-top:12px">
+                                <LineChart Series="@([new LineChart.Line(series.Name, Settings.ChartAccent ? "var(--accent)" : "#9B8CFF", pts.Select(p => new LineChart.Point(p.Local, (double)p.Value)).ToList(), Area: true)])" Height="126" />
+                            </div>
+                        </div>
+                        }
+                        @* Calories burned and eaten over the period [NUT-04] *@
+                        <div class="stats3" style="margin-top:18px">
+                            <div class="stat"><div class="label">Burned</div><div class="v" style="margin-top:6px" data-test="period-burned">@_stats.Calories.ToString("N0")<small>kcal</small></div></div>
+                            <div class="stat"><div class="label">Eaten</div><div class="v" style="margin-top:6px" data-test="period-eaten">@_eaten.Kcal.ToString("N0")<small>kcal</small></div></div>
+                            <div class="stat"><div class="label">Eaten / day</div><div class="v" style="margin-top:6px">@(_eaten.Days > 0 ? (_eaten.Kcal / _eaten.Days).ToString("N0") : "–")<small>kcal</small></div></div>
+                        </div>
+                        <a class="list-row bw-today" href="body" style="margin-top:12px">
+                            <div class="ico-tile"><Icon Name="scale" /></div>
+                            <div class="grow" style="min-width:0">
+                                <div class="row-title">Body weight</div>
+                                <div class="muted small">@(_bwLatest is null ? "Log your weight" : _bw is { } t && t.Daily.Count >= 2 ? $"{Signed(t.Change)} lb · {char.ToLowerInvariant(Periods.Label(_period)[0])}{Periods.Label(_period)[1..]}" : "Body & trends")</div>
+                            </div>
+                            @if (_bwLatest is { } lb) { <div class="ex-target">@Format.Lb(lb) lb</div> }
+                            <Icon Name="right" Class="sm muted" />
+                        </a>
+                    </section>
+                break;
+            case "food":
+                    @* Food today, with a quick add [NUT-03] *@
+                    <section class="card food-today">
+                        <div class="row between"><div class="label">Food today</div><a class="link-muted" href="food">Food &amp; macros<Icon Name="right" Class="sm" /></a></div>
+                        @{ var bal = new CalorieBalance(_foodToday.Kcal, _burnedToday, Settings.FoodKcalTarget); }
+                        <CalorieBar Balance="bal" Bmr="_bmr" Test="today" />
+                        <form class="quick-food" @onsubmit="QuickFoodAsync" @onsubmit:preventDefault>
+                            <div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="kcal" aria-label="Calories to add" @bind="_quickKcal" @bind:event="oninput" /></div>
+                            <div class="input"><input placeholder="What?" maxlength="80" aria-label="Food name" @bind="_quickName" /></div>
+                            <button class="btn primary" type="submit" disabled="@(_quickKcal is not > 0)"><Icon Name="plus" />Add</button>
+                        </form>
+                        @if (_quickError is { } qe) { <div class="small" style="color:var(--amber);margin-top:6px">@qe</div> }
+                        @if (_recentFood.Count > 0)
+                        {
+                            <div class="chips" style="margin-top:10px" aria-label="Recent foods">
+                                @foreach (var r in _recentFood)
+                                {
+                                    <button class="chip" @onclick="() => RepeatFoodAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
+                                }
+                            </div>
+                        }
+                    </section>
+                break;
+            case "goals":
+                    <GoalsCard Goals="_goals" Today="_today" />
+                break;
+            case "sessions":
+                    <section class="card" style="padding-bottom:8px">
+                        <div class="row between"><div class="label">Recent sessions</div><a class="link-muted" href="history">History<Icon Name="right" Class="sm" /></a></div>
+                        <div style="margin-top:8px">
+                            @foreach (var s in _snap!.Sessions.Take(3))
+                            {
+                                <SessionRow Session="s" Today="_today" Compact="true" BackLabel="Today" />
+                            }
+                            @if (_snap.Sessions.Count == 0)
+                            {
+                                <div class="list-row muted">No sessions yet. Your first one shows up here.</div>
+                            }
+                        </div>
+                    </section>
+                break;
+            case "records":
+                    <RecordsCard Records="_snap!.Records" Today="_today" />
+                break;
+        }
+    };
+
     private bool _loaded, _busy;
     private DateOnly _today;
     private Session? _active;
@@ -373,8 +376,37 @@
         _bmr = (await Body.BmrAsync()).Kcal;
         (_bw, _) = await Body.TrendAsync(_period);
         _bwLatest = await Body.LatestAsync();
+        Layout();
         _loaded = true;
     }
+
+    // Card layout [TOD-03]: the cards shown, in the chosen order, split between two columns on a wide screen
+    private List<string> _left = [], _right = [];
+    private Dictionary<string, int> _order = [];
+    private int Order(string key) => _order.GetValueOrDefault(key);
+
+    private void Layout()
+    {
+        var cards = Settings.TodayCards.Where(c => c.Shown && Has(c.Key)).ToList();
+        _order = cards.Select((c, i) => (c.Key, i + 1)).ToDictionary(x => x.Key, x => x.Item2);
+        (_left, _right) = TodayLayout.Columns(cards.Select(c => (c.Key, Height(c.Key))), HeroHeight);
+    }
+
+    /// <summary>Goals and records have no card until there is something to show.</summary>
+    private bool Has(string key) => key switch { "goals" => _goals.Count > 0, "records" => _snap!.Records.Count > 0, _ => true };
+
+    // Rough card heights in px, enough to balance the two columns
+    private int HeroHeight => _active is not null ? 150 : _next is not null ? 210 + 52 * Math.Max(1, _next.Lifts.Count) : 230;
+    private int Height(string key) => key switch
+    {
+        "week" => 150,
+        "totals" => 340 + (_stats.Miles > 0 ? 90 : 0) + (_lifts.Count > 0 ? 250 : 0),
+        "food" => 290 + (_recentFood.Count > 0 ? 45 : 0),
+        "goals" => 70 + 85 * _goals.Count,
+        "sessions" => 70 + 62 * Math.Clamp(_snap!.Sessions.Count, 1, 3),
+        "records" => 70 + 62 * Math.Min(3, _snap!.Records.Count),
+        _ => 200,
+    };
 
     /// <summary>Logs kcal for today in one step [NUT-03].</summary>
     private async Task QuickFoodAsync()

@@ -48,7 +48,7 @@ public class FoodTests
         // The Food screen with a target.
         await app.Get<SettingsService>().SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
         var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/food"));
-        Assert.Contains("data-test=\"food-kcal\">1,480<", html);
+        Assert.Contains("data-test=\"food-eaten\">1,480<", html);
         Assert.Matches("data-test=\"food-left\">\\s*<b>920</b>", html);
         Assert.Contains("Pizza", WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync($"/food?d={today.AddDays(-1):yyyy-MM-dd}")));
     }
@@ -88,11 +88,12 @@ public class FoodTests
         await workouts.FinishAsync(id);
 
         var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/"));
+        Assert.Contains("data-test=\"today-allowed-kcal\">2,850<", html); // gross / net allowed [NUT-03]
         Assert.Contains("data-test=\"today-net\">1,400<", html);
         Assert.Contains("data-test=\"today-eaten\">1,850<", html);
         Assert.Contains("data-test=\"today-burned\">450<", html);
         Assert.Matches("data-test=\"today-left\">\\s*<b>1,000</b>", html);
-        Assert.Matches("You can have <b class=\"t2\">2,850</b> today: your 2,400 target plus 450 burned", html);
+        Assert.Contains("<b class=\"t2\">2,850</b> allowed today: your 2,400 target plus 450 burned", html);
         // All that was eaten on the bar: the net part and the part burned off, in their own colors.
         Assert.Contains("1,850 kcal eaten of 2,850 allowed: 1,400 net, 450 burned off", html);
         Assert.Contains("class=\"net\" style=\"width:49.12%\"", html);
@@ -131,10 +132,11 @@ public class FoodTests
 
         var html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/food"));
         Assert.Contains("data-test=\"food-net\">1,400<", html);
-        Assert.Contains("data-test=\"food-kcal\">1,850<", html);
+        Assert.Contains("data-test=\"food-eaten\">1,850<", html);
+        Assert.Contains("data-test=\"food-allowed-kcal\">2,850<", html);
         Assert.Contains("data-test=\"food-burned\">450<", html);
         Assert.Matches("data-test=\"food-left\">\\s*<b>1,000</b>", html);
-        Assert.Contains("You can have <b class=\"t2\">2,850</b> today: your 2,400 target plus 450 burned", html);
+        Assert.Contains("<b class=\"t2\">2,850</b> allowed today: your 2,400 target plus 450 burned", html);
         // The 7 days: today's bar is 1,400 net under 450 burned off; yesterday's is all net.
         var today = app.Get<HistoryService>().Today;
         Assert.Contains($"data-test=\"food-bar-{today:yyyy-MM-dd}\" data-net=\"1400\" data-off=\"450\"", html);
@@ -143,7 +145,7 @@ public class FoodTests
 
         // Another day says "that day".
         html = WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync($"/food?d={today.AddDays(-1):yyyy-MM-dd}"));
-        Assert.Contains("You can have <b class=\"t2\">2,400</b> that day", html);
+        Assert.Contains("<b class=\"t2\">2,400</b> allowed that day: your target, nothing burned", html);
     }
 
     [Fact] // BW-04, NUT-07 acceptance

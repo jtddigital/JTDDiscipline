@@ -185,6 +185,12 @@
         <div class="muted small" style="margin-top:20px">Pick a program to see plan forecasts. <a class="link" href="programs">Programs</a></div>
     }
 
+    @* Personal records, as on Today [GOAL-09] *@
+    @if (_records.Count > 0)
+    {
+        <div style="margin-top:20px"><RecordsCard Records="_records" Today="_today" Count="5" BackLabel="Goals" /></div>
+    }
+
     @if (reached.Count > 0)
     {
         <section class="card" style="margin-top:20px;padding-bottom:8px">
@@ -243,6 +249,7 @@
     private DateOnly _today;
     private List<GoalView> _goals = [];
     private ProgramForecast? _forecast;
+    private IReadOnlyList<PersonalRecord> _records = [];
     private string? _programName;
     private List<Exercise> _programLifts = [];
     private List<Exercise> _exercises = [];
@@ -267,6 +274,7 @@
         _today = History.Today;
         _goals = await Goals.ListAsync();
         _forecast = await Goals.ProgramForecastAsync();
+        _records = (await History.GetAsync()).Records;
         (_programName, _programLifts) = await Goals.ProgramExercisesAsync();
         _loaded = true;
     }

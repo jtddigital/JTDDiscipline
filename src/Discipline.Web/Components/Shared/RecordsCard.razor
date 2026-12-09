@@ -1,0 +1,23 @@
+@* The latest personal records, on Today and Goals [HIS-04, GOAL-09] *@
+@inject NavigationManager Nav
+<section class="card" style="padding-bottom:8px" data-test="records-card">
+    <div class="row between"><div class="label">Personal records</div><a class="link-muted" href="history">History<Icon Name="right" Class="sm" /></a></div>
+    <div style="margin-top:8px">
+        @foreach (var r in Records.Take(Count))
+        {
+            <a class="list-row" href="@Ui.Via(Nav, $"history/{r.SessionId}", BackLabel)">
+                <div class="ico-tile vio"><Icon Name="trophy" /></div>
+                <div class="grow" style="min-width:0"><div class="row-title ellipsis">@r.Exercise</div><div class="muted small ellipsis">@r.Detail · @Ui.When(r.Local, Today)</div></div>
+                <div class="ex-target">@r.Display</div>
+            </a>
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<PersonalRecord> Records { get; set; } = [];
+    [Parameter] public DateOnly Today { get; set; }
+    [Parameter] public int Count { get; set; } = 3;
+    /// <summary>Where the session's Back button returns to [GEN-11].</summary>
+    [Parameter] public string BackLabel { get; set; } = "Today";
+}

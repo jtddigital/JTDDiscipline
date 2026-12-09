@@ -503,6 +503,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 }
 @media (max-width: 1100px) {
   .grid-main, .grid-hist { grid-template-columns: minmax(0, 1fr); }
+  /* One column: Today's cards stack in the chosen order [TOD-03] */
+  .today-grid > .today-col { display: contents; }
   .bwrap { grid-template-columns: minmax(0, 1fr); }
   .lib-panel { position: static; max-height: none; }
   .lib-list { max-height: 420px; }
@@ -778,3 +780,8 @@ a.tb { color: inherit; text-decoration: none; }
 .tbw.tgt::after { z-index: 1; }
 .key .dash { width: 12px; border-top: 1.5px dashed var(--text-2); display: inline-block; }
 .key .tick.wide { width: 12px; height: 0; border-top: 2px solid var(--text); background: none; }
+
+/* Settings › Today: card order [TOD-03] */
+.card-order { gap: 14px; }
+.card-order .ord-btns { display: inline-flex; gap: 4px; width: 76px; flex: none; }
+.card-order.off .grow { opacity: .5; }

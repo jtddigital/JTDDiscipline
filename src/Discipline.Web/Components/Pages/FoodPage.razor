@@ -38,20 +38,12 @@
             @* The day's net calories, as on Today [NUT-06, NUT-07] *@
             <section class="card">
                 @{ var bal = new CalorieBalance(t.Kcal, _burned, target); }
-                <div class="label">Net calories</div>
-                <div class="row between baseline gap12 wrap-row">
-                    <div class="bw-now"><b class="num" data-test="food-net">@CalorieBar.Signed(bal.Net)</b><small>net kcal@(bal.HasTarget ? $" / {bal.Target:N0}" : "")</small></div>
-                    <div class="muted small">
-                        <span class="nowrap"><b class="t2" data-test="food-kcal">@bal.Eaten.ToString("N0")</b> eaten</span>
-                        <span> − </span>
-                        <span class="nowrap"><Icon Name="flame" Class="sm" /><b class="t2" data-test="food-burned">@bal.Burned.ToString("N0")</b> burned</span>
-                    </div>
-                </div>
-                <CalorieBar Balance="bal" Bmr="_bmr" Test="food" Day="@(_day == History.Today ? "today" : "that day")" Top="14" />
+                <div class="label">Calories</div>
+                <CalorieBar Balance="bal" Bmr="_bmr" Test="food" Day="@(_day == History.Today ? "today" : "that day")" HeadTop="6" />
                 <div class="macros">
-                    @Macro("Protein", t.ProteinG, Settings.FoodProteinTarget, "var(--accent)")
-                    @Macro("Carbs", t.CarbsG, Settings.FoodCarbsTarget, "var(--cyan, #5ad1e6)")
-                    @Macro("Fat", t.FatG, Settings.FoodFatTarget, "var(--amber)")
+                    @MacroEaten("Protein", t.ProteinG, Settings.FoodProteinTarget, "var(--accent)")
+                    @MacroEaten("Carbs", t.CarbsG, Settings.FoodCarbsTarget, "var(--cyan, #5ad1e6)")
+                    @MacroEaten("Fat", t.FatG, Settings.FoodFatTarget, "var(--amber)")
                 </div>
                 <div class="muted small" style="margin-top:10px">Net is what you ate less what the day's runs, walks and lifting burned (Settings › Calories). Your BMR, what you burn at rest, is a baseline to compare with; it isn't taken off.</div>
             </section>
@@ -62,7 +54,7 @@
                 </div>
                 <form class="food-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
                     <label class="field ff-name"><span>Name</span><div class="input"><input placeholder="e.g. Chicken bowl" maxlength="80" aria-label="Food name" @bind="_in.Name" /></div></label>
-                    <label class="field"><span>Calories</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="@(MacroKcal is { } mk ? mk.ToString() : "kcal")" aria-label="Calories" @bind="_in.Kcal" @bind:event="oninput" /><span>kcal</span></div></label>
+                    <label class="field"><span>Calories</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="@(MacroKcal is { } mk ? mk.ToString() : "")" aria-label="Calories" @bind="_in.Kcal" @bind:event="oninput" /></div></label>
                     <label class="field"><span>Protein</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Protein in grams" @bind="_in.Protein" @bind:event="oninput" /><span>g</span></div></label>
                     <label class="field"><span>Carbs</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Carbs in grams" @bind="_in.Carbs" @bind:event="oninput" /><span>g</span></div></label>
                     <label class="field"><span>Fat</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Fat in grams" @bind="_in.Fat" @bind:event="oninput" /><span>g</span></div></label>
@@ -146,11 +138,11 @@
                     <div class="label">Daily targets</div>
                     <div class="muted small" style="margin-top:4px">Optional. 0 means no target.</div>
                 </div>
-                <div class="steps">
+                <div class="steps tgt-steps">
                     <Stepper Label="Calories a day" Value="Settings.FoodKcalTarget" Step="50" Min="0" Max="10000" Display="@(Settings.FoodKcalTarget > 0 ? Settings.FoodKcalTarget.ToString("N0") : "none")" Unit="@(Settings.FoodKcalTarget > 0 ? "kcal" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodKcalTarget, v)" />
-                    <Stepper Label="Protein a day" Value="Settings.FoodProteinTarget" Step="5" Min="0" Max="600" Display="@(Settings.FoodProteinTarget > 0 ? null : "none")" Unit="@(Settings.FoodProteinTarget > 0 ? "g" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodProteinTarget, v)" />
-                    <Stepper Label="Carbs a day" Value="Settings.FoodCarbsTarget" Step="5" Min="0" Max="1000" Display="@(Settings.FoodCarbsTarget > 0 ? null : "none")" Unit="@(Settings.FoodCarbsTarget > 0 ? "g" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodCarbsTarget, v)" />
-                    <Stepper Label="Fat a day" Value="Settings.FoodFatTarget" Step="5" Min="0" Max="400" Display="@(Settings.FoodFatTarget > 0 ? null : "none")" Unit="@(Settings.FoodFatTarget > 0 ? "g" : "")" ValueChanged="v => Settings.SetAsync(SettingsService.Keys.FoodFatTarget, v)" />
+                    @MacroTarget(Macro.Protein)
+                    @MacroTarget(Macro.Carbs)
+                    @MacroTarget(Macro.Fat)
                 </div>
             </section>
         </div>
@@ -276,7 +268,38 @@
 
     private static int Pct(decimal v, decimal of) => of <= 0 ? 0 : (int)Math.Clamp(Math.Round(v * 100 / of), 0, 100);
 
-    private RenderFragment Macro(string name, decimal grams, int target, string color) => __builder =>
+    // One macro's daily target, in grams or as a % of the kcal target [NUT-02]
+    private RenderFragment MacroTarget(Macro m) => __builder =>
+    {
+        var pct = Settings.MacroInPct(m);
+        var label = $"{m} a day";
+        var max = m switch { Macro.Protein => 600, Macro.Carbs => 1000, _ => 400 };
+        var key = m.ToString().ToLowerInvariant();
+        <div class="col gap6" data-test="tgt-@key">
+            @if (pct)
+            {
+                var v = Settings.MacroPct(m);
+                <Stepper Label="@label" Value="v" Step="1" Min="0" Max="100" Display="@(v > 0 ? null : "none")" Unit="@(v > 0 ? "%" : "")" ValueChanged="x => Settings.SetAsync(SettingsService.Keys.MacroPct(m), x)" />
+            }
+            else
+            {
+                var v = Settings.MacroGrams(m);
+                <Stepper Label="@label" Value="v" Step="5" Min="0" Max="max" Display="@(v > 0 ? null : "none")" Unit="@(v > 0 ? "g" : "")" ValueChanged="x => Settings.SetAsync(SettingsService.Keys.MacroGrams(m), x)" />
+            }
+            <div class="row gap8 wrap-row">
+                <div class="seg sm" role="radiogroup" aria-label="@($"{m} target in")">
+                    <button role="radio" aria-checked="@(pct ? "false" : "true")" class="@(pct ? "" : "on")" @onclick="() => Settings.SetMacroUnitAsync(m, false)">g</button>
+                    <button role="radio" aria-checked="@(pct ? "true" : "false")" class="@(pct ? "on" : "")" @onclick="() => Settings.SetMacroUnitAsync(m, true)">% kcal</button>
+                </div>
+                @if (pct && Settings.MacroPct(m) > 0)
+                {
+                    <span class="muted small" data-test="tgt-@key-g">@(Settings.FoodKcalTarget > 0 ? $"= {Settings.MacroTarget(m)} g" : "needs a calorie target")</span>
+                }
+            </div>
+        </div>
+    };
+
+    private RenderFragment MacroEaten(string name, decimal grams, int target, string color) => __builder =>
     {
         <div class="macro">
             <div class="label">@name</div>

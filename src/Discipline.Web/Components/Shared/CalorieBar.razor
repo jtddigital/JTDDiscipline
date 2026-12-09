@@ -1,8 +1,26 @@
-@* Calories eaten against what the day allows, with the BMR as a baseline [NUT-03, NUT-06, NUT-07] *@
-@if (Balance.HasTarget)
+@* Gross kcal eaten over the net calories allowed, the bar, and the BMR as a baseline [NUT-03, NUT-06, NUT-07] *@
+@{ var b = Balance; }
+<div class="row between baseline gap12 wrap-row" style="margin-top:@(HeadTop)px">
+    <div class="bw-now" style="margin-top:0">
+        <b class="num" data-test="@Test-eaten">@b.Eaten.ToString("N0")</b>
+        @if (b.HasTarget) { <small>/ <span data-test="@Test-allowed-kcal">@b.Allowed.ToString("N0")</span> kcal</small> }
+        else { <small>kcal eaten</small> }
+    </div>
+    <div class="muted small row gap6"><Icon Name="flame" Class="sm" /><span><b class="t2" data-test="@Test-burned">@b.Burned.ToString("N0")</b> burned</span></div>
+</div>
+<div class="muted small" style="margin-top:2px" data-test="@Test-allowed">
+    @if (b.HasTarget)
+    {
+        <span><b class="t2">@b.Allowed.ToString("N0")</b> allowed @Day: @(b.Burned > 0 ? $"your {b.Target:N0} target plus {b.Burned:N0} burned" : "your target, nothing burned")</span>
+    }
+    else
+    {
+        <span>Net <b class="t2" data-test="@Test-net">@Signed(b.Net)</b> after @b.Burned.ToString("N0") burned. Set a calorie target on Food to see what you can have.</span>
+    }
+</div>
+@if (b.HasTarget)
 {
-    var b = Balance;
-    <div class="net-bar" style="margin-top:@(Top)px">
+    <div class="net-bar" style="margin-top:12px">
         <div class="meter net-meter" role="img"
              aria-label="@($"{b.Eaten:N0} kcal eaten of {b.Allowed:N0} allowed: {b.NetPart:N0} net, {b.BurnedOffPart:N0} burned off{(b.OverPart > 0 ? $", {b.OverPart:N0} over" : "")}{(Bmr is { } a ? $"; BMR {a:N0}" : "")}")">
             <i class="net" style="width:@Css(b.Pct(b.NetPart))%"></i><i class="off" style="width:@Css(b.Pct(b.BurnedOffPart))%"></i><i class="over" style="width:@Css(b.Pct(b.OverPart))%"></i>
@@ -11,7 +29,7 @@
     </div>
     <div class="row between gap10 wrap-row small" style="margin-top:8px">
         <div class="row gap12 wrap-row muted">
-            <span class="key"><i class="dot net"></i>Net @Signed(b.Net)</span>
+            <span class="key"><i class="dot net"></i>Net <b class="t2" data-test="@Test-net">@Signed(b.Net)</b></span>
             @if (b.Burned > 0) { <span class="key"><i class="dot off"></i>Burned off @b.BurnedOffPart.ToString("N0")</span> }
             @BmrKey
         </div>
@@ -19,9 +37,6 @@
             @if (b.Left >= 0) { <b>@b.Left.ToString("N0")</b><span class="muted"> left</span> }
             else { <b style="color:var(--amber)">@((-b.Left).ToString("N0"))</b><span class="muted"> over</span> }
         </div>
-    </div>
-    <div class="muted small" style="margin-top:4px" data-test="@Test-allowed">
-        You can have <b class="t2">@b.Allowed.ToString("N0")</b> @Day@(b.Burned > 0 ? $": your {b.Target:N0} target plus {b.Burned:N0} burned" : "")
     </div>
 }
 else if (Bmr is not null)
@@ -43,9 +58,9 @@ else if (Bmr is not null)
     [Parameter] public bool ShowMissing { get; set; } = true;
     /// <summary>The data-test prefix: today or food.</summary>
     [Parameter] public string Test { get; set; } = "today";
-    /// <summary>"today", or the day shown.</summary>
+    /// <summary>"today", or "that day".</summary>
     [Parameter] public string Day { get; set; } = "today";
-    [Parameter] public int Top { get; set; } = 10;
+    [Parameter] public int HeadTop { get; set; } = 8;
 
     private RenderFragment BmrKey => __builder =>
     {

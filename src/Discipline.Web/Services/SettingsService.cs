@@ -50,12 +50,17 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
         public const string FoodProteinTarget = "food.protein";
         public const string FoodCarbsTarget = "food.carbs";
         public const string FoodFatTarget = "food.fat";
+        /// <summary>Per macro, "pct" when its target is a % of the kcal target, else grams [NUT-02].</summary>
+        public static string MacroUnit(Macro m) => $"food.{m.ToString().ToLowerInvariant()}.unit";
+        public static string MacroPct(Macro m) => $"food.{m.ToString().ToLowerInvariant()}.pct";
+        public static string MacroGrams(Macro m) => m switch { Macro.Protein => FoodProteinTarget, Macro.Carbs => FoodCarbsTarget, _ => FoodFatTarget };
         public const string BodySensor = "body.sensor";
         public const string BodySex = "body.sex";
         public const string BodyHeightIn = "body.heightIn";
         public const string BodyBirthDate = "body.birthDate";
         public const string TodayPeriod = "today.period";
         public const string TodaySince = "today.since";
+        public const string TodayCards = "today.cards";
     }
 
     public async Task LoadAsync(CancellationToken ct = default)
@@ -175,15 +180,33 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
 
     // Food targets, 0 for none [NUT-02]
     public int FoodKcalTarget => (int)Dec(Keys.FoodKcalTarget, 0);
-    public int FoodProteinTarget => (int)Dec(Keys.FoodProteinTarget, 0);
-    public int FoodCarbsTarget => (int)Dec(Keys.FoodCarbsTarget, 0);
-    public int FoodFatTarget => (int)Dec(Keys.FoodFatTarget, 0);
+    public int FoodProteinTarget => MacroTarget(Macro.Protein);
+    public int FoodCarbsTarget => MacroTarget(Macro.Carbs);
+    public int FoodFatTarget => MacroTarget(Macro.Fat);
+    public bool MacroInPct(Macro m) => Get(Keys.MacroUnit(m)) == "pct";
+    public int MacroPct(Macro m) => (int)Dec(Keys.MacroPct(m), 0);
+    public int MacroGrams(Macro m) => (int)Dec(Keys.MacroGrams(m), 0);
+    /// <summary>A macro's target in grams a day: as set, or worked out from its % of the kcal target; 0 for none.</summary>
+    public int MacroTarget(Macro m) => MacroInPct(m) ? Nutrition.GramsFromPct(m, MacroPct(m), FoodKcalTarget) : MacroGrams(m);
+
+    /// <summary>Switches a macro target between grams and a % of calories, carrying the current target across.</summary>
+    public async Task SetMacroUnitAsync(Macro m, bool pct)
+    {
+        if (pct == MacroInPct(m)) return;
+        var grams = MacroTarget(m);
+        if (pct && FoodKcalTarget > 0 && grams > 0) await SetAsync(Keys.MacroPct(m), Nutrition.PctFromGrams(m, grams, FoodKcalTarget));
+        if (!pct && grams > 0) await SetAsync(Keys.MacroGrams(m), grams);
+        await SetAsync(Keys.MacroUnit(m), pct ? "pct" : "g");
+    }
 
     /// <summary>The Home Assistant entity body weight is read from, or null [BW-02].</summary>
     public string? BodySensor => string.IsNullOrWhiteSpace(Get(Keys.BodySensor)) ? null : Get(Keys.BodySensor)!.Trim();
 
     // Today's stats period [TOD-01]
     public string TodayPeriod => Get(Keys.TodayPeriod) ?? "week";
+    /// <summary>Today's cards in order, with which are hidden [TOD-03].</summary>
+    public IReadOnlyList<TodayLayout.Card> TodayCards => TodayLayout.Parse(Get(Keys.TodayCards));
+    public Task SetTodayCardsAsync(IEnumerable<TodayLayout.Card> cards) => SetAsync(Keys.TodayCards, TodayLayout.Format(cards));
     /// <summary>Body stats for the BMR [BW-04].</summary>
     public Sex? BodySex => Get(Keys.BodySex) switch { "male" => Sex.Male, "female" => Sex.Female, _ => null };
     public decimal? BodyHeightIn => Dec(Keys.BodyHeightIn, 0) is > 0 and var h ? h : null;

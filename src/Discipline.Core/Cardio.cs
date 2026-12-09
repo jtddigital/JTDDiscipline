@@ -127,7 +127,19 @@ public static class Nutrition
     public static int? KcalFromMacros(decimal? proteinG, decimal? carbsG, decimal? fatG) =>
         proteinG is null && carbsG is null && fatG is null ? null
             : (int)Math.Round(4 * (proteinG ?? 0) + 4 * (carbsG ?? 0) + 9 * (fatG ?? 0), MidpointRounding.AwayFromZero);
+
+    public static int KcalPerGram(Macro m) => m == Macro.Fat ? 9 : 4;
+
+    /// <summary>Grams a day for a macro target set as a % of the kcal target [NUT-02]; 0 with no kcal target.</summary>
+    public static int GramsFromPct(Macro m, decimal pct, int kcalTarget) =>
+        pct <= 0 || kcalTarget <= 0 ? 0 : (int)Math.Round(pct / 100 * kcalTarget / KcalPerGram(m), MidpointRounding.AwayFromZero);
+
+    /// <summary>The % of the kcal target that grams of a macro make up; 0 with no kcal target.</summary>
+    public static int PctFromGrams(Macro m, decimal grams, int kcalTarget) =>
+        grams <= 0 || kcalTarget <= 0 ? 0 : (int)Math.Round(grams * KcalPerGram(m) * 100 / kcalTarget, MidpointRounding.AwayFromZero);
 }
+
+public enum Macro { Protein, Carbs, Fat }
 
 /// <summary>
 /// A day's calories in and out [NUT-03]: net is eaten less burned, and with a target the day allows the target plus

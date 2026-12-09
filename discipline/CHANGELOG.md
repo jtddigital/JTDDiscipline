@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.11.0
+
+- **Food card: eaten / allowed.** On Today and the Food screen, the card leads with what you've eaten over what you can have: your calorie target plus what you burned (for example 1,850 / 2,850 kcal). Net (eaten less burned), burned, the bar and what's left stay underneath.
+- **Macro targets as a % of calories.** In Food › Daily targets, each of protein, carbs and fat can be set in grams or as a % of your calorie target (4 kcal per g of protein and carbs, 9 of fat). A % target shows its grams and follows the calorie target. Switching keeps the current target.
+- **One Totals card on Today.** The period menu, the totals and the main-lift chart are now one card, so the chart sits with the period that controls it. **This week** holds just the week.
+- **Arrange Today:** **Settings › Today** lets you hide any of Today's cards and move them up or down. The workout card stays first. On a phone the cards follow your order; on a wide screen they fill two columns in that order.
+- **Personal records on Goals,** as on Today.
+- Fixed: the Calories box on the Food screen showed a cut-off "kcal". It has no unit now, like protein, carbs and fat.
+- Settings › Home Assistant has a new icon, since Today now uses the home icon there.
+
 ## 1.10.0
 
 - **Net calories on the Food screen,** as on Today. The day's card leads with net calories (eaten less burned), with eaten and burned underneath. With a calorie target, its bar shows everything eaten: the net part in your accent color, the part burned off hatched grey, anything over in amber. It also says what you can have that day (your target plus what you burned) and how much is left.
