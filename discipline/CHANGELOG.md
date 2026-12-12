@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.0
+
+- **Servings.** Each food entry has a number of servings, with calories and macros per serving. Change it after adding: − and + on the entry in the day's list (half a serving at a time), or any amount from 0.1 to 50 in its editor. Recent foods repeat with their servings.
+- **Edit food where it is.** Tapping an entry opens its editor right under it, so on a phone it's in view: name, servings, calories, macros, date and time, with Delete.
+- **Earlier days.** Tap the day at the top of the Food screen to pick any earlier day, or step back with the arrow. You can add, edit or delete food on that day, or move an entry to another day.
+- **Food in the phone's tab bar.** The labels are a touch smaller so all eight fit on a 360 px screen.
+- The food CSV export adds a servings column (calories and macros stay as totals), and the import reads one.
+
 ## 1.11.0
 
 - **Food card: eaten / allowed.** On Today and the Food screen, the card leads with what you've eaten over what you can have: your calorie target plus what you burned (for example 1,850 / 2,850 kcal). Net (eaten less burned), burned, the bar and what's left stay underneath.

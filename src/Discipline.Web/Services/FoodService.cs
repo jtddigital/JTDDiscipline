@@ -4,15 +4,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Discipline.Web.Services;
 
-/// <summary>A food entry in local time, for the screens [NUT-01].</summary>
-public sealed record FoodItem(int Id, DateTime Local, string Name, int Kcal, decimal? ProteinG, decimal? CarbsG, decimal? FatG)
+/// <summary>A food entry in local time, for the screens [NUT-01]: per serving, and in total for its servings [NUT-08].</summary>
+public sealed record FoodItem(int Id, DateTime Local, string Name, int ServingKcal, decimal? ServingProteinG, decimal? ServingCarbsG, decimal? ServingFatG, decimal Servings = 1)
 {
     public DateOnly Date => DateOnly.FromDateTime(Local);
-    public bool HasMacros => ProteinG is not null || CarbsG is not null || FatG is not null;
+    public bool HasMacros => ServingProteinG is not null || ServingCarbsG is not null || ServingFatG is not null;
+    public int Kcal => Nutrition.Kcal(ServingKcal, Servings);
+    public decimal? ProteinG => Nutrition.Grams(ServingProteinG, Servings);
+    public decimal? CarbsG => Nutrition.Grams(ServingCarbsG, Servings);
+    public decimal? FatG => Nutrition.Grams(ServingFatG, Servings);
 }
 
-/// <summary>What the user typed; kcal may be left out when macros are given [NUT-01].</summary>
-public sealed record FoodInput(string? Name, int? Kcal, decimal? ProteinG = null, decimal? CarbsG = null, decimal? FatG = null, DateOnly? Date = null);
+/// <summary>
+/// What the user typed [NUT-01, NUT-08]: kcal and macros per serving (kcal may be left out when macros are given), the
+/// servings, and the day and optionally the time [NUT-09].
+/// </summary>
+public sealed record FoodInput(string? Name, int? Kcal, decimal? ProteinG = null, decimal? CarbsG = null, decimal? FatG = null, DateOnly? Date = null,
+    decimal Servings = 1, TimeOnly? Time = null);
 
 /// <summary>A day's food [NUT-02].</summary>
 public sealed record FoodDay(DateOnly Date, int Kcal, decimal ProteinG, decimal CarbsG, decimal FatG, int Entries);
@@ -24,7 +32,7 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
 
     private DateTime StartUtc(DateOnly d) => TimeZoneInfo.ConvertTimeToUtc(d.ToDateTime(TimeOnly.MinValue), history.Zone);
 
-    private FoodItem ToItem(FoodEntry f) => new(f.Id, history.ToLocal(f.AtUtc), f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG);
+    private FoodItem ToItem(FoodEntry f) => new(f.Id, history.ToLocal(f.AtUtc), f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG, f.Servings);
 
     /// <summary>Entries from <paramref name="from"/> through <paramref name="to"/>, oldest first.</summary>
     public async Task<IReadOnlyList<FoodItem>> ListAsync(DateOnly from, DateOnly to)
@@ -56,8 +64,8 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         await using var db = await dbf.CreateDbContextAsync();
         var q = db.Foods.AsNoTracking().Where(f => f.AtUtc < StartUtc(p.To.AddDays(1)));
         if (p.From is { } from) { var a = StartUtc(from); q = q.Where(f => f.AtUtc >= a); }
-        var rows = await q.Select(f => new { f.AtUtc, f.Kcal }).ToListAsync();
-        return (rows.Sum(r => r.Kcal), rows.Select(r => DateOnly.FromDateTime(history.ToLocal(r.AtUtc))).Distinct().Count());
+        var rows = await q.Select(f => new { f.AtUtc, f.Kcal, f.Servings }).ToListAsync();
+        return (rows.Sum(r => Nutrition.Kcal(r.Kcal, r.Servings)), rows.Select(r => DateOnly.FromDateTime(history.ToLocal(r.AtUtc))).Distinct().Count());
     }
 
     /// <summary>The latest entry of each named food, newest first, for one-tap repeats [NUT-03].</summary>
@@ -79,13 +87,27 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         return row.Id;
     }
 
-    /// <summary>Logs a past entry again, now [NUT-03].</summary>
-    public async Task<int> RepeatAsync(int id)
+    /// <summary>Logs a past entry again, with its servings, now or on <paramref name="day"/> [NUT-03, NUT-08].</summary>
+    public async Task<int> RepeatAsync(int id, DateOnly? day = null)
     {
         await using var db = await dbf.CreateDbContextAsync();
         var f = await db.Foods.AsNoTracking().FirstAsync(x => x.Id == id);
-        return await AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG));
+        return await AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG, day, f.Servings));
     }
+
+    /// <summary>Changes an entry's servings, its kcal and macros per serving unchanged [NUT-08].</summary>
+    public async Task SetServingsAsync(int id, decimal servings)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        if (await db.Foods.FindAsync(id) is not { } row) return;
+        row.Servings = CheckServings(servings);
+        await db.SaveChangesAsync();
+        Changed();
+    }
+
+    private static decimal CheckServings(decimal s) => s is >= Nutrition.MinServings and <= Nutrition.MaxServings
+        ? Math.Round(s, 2, MidpointRounding.AwayFromZero)
+        : throw new ArgumentException($"Enter servings between {Nutrition.ServingsText(Nutrition.MinServings)} and {Nutrition.ServingsText(Nutrition.MaxServings)}.");
 
     public async Task UpdateAsync(int id, FoodInput input)
     {
@@ -115,7 +137,14 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         row.Name = (input.Name ?? "").Trim() is var n && n.Length > 80 ? n[..80] : n;
         row.Kcal = kcal.Value;
         (row.ProteinG, row.CarbsG, row.FatG) = (p, c, f);
-        if (input.Date is { } date)
+        row.Servings = CheckServings(input.Servings);
+        if (input.Time is { } at)
+        {
+            // An exact time, on the given day or the entry's own [NUT-09].
+            var day = input.Date ?? (isNew ? history.Today : DateOnly.FromDateTime(history.ToLocal(row.AtUtc)));
+            row.AtUtc = TimeZoneInfo.ConvertTimeToUtc(day.ToDateTime(at), history.Zone);
+        }
+        else if (input.Date is { } date)
         {
             // Today means now; another day keeps its time, or noon for a new entry.
             var time = isNew ? new TimeOnly(12, 0) : TimeOnly.FromDateTime(history.ToLocal(row.AtUtc));

@@ -285,7 +285,7 @@ public class BodyWeight
     public bool Hidden { get; set; }
 }
 
-/// <summary>Something eaten [NUT-01].</summary>
+/// <summary>Something eaten [NUT-01]: kcal and macros are per serving, and it counts them times the servings [NUT-08].</summary>
 public class FoodEntry
 {
     public int Id { get; set; }
@@ -295,4 +295,5 @@ public class FoodEntry
     public decimal? ProteinG { get; set; }
     public decimal? CarbsG { get; set; }
     public decimal? FatG { get; set; }
+    public decimal Servings { get; set; } = 1;
 }

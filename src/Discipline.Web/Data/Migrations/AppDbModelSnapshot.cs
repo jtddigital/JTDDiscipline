@@ -233,6 +233,9 @@ namespace Discipline.Web.Data.Migrations
                     b.Property<decimal?>("ProteinG")
                         .HasColumnType("TEXT");
 
+                    b.Property<decimal>("Servings")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.HasIndex("AtUtc");

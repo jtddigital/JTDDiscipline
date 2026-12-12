@@ -15,9 +15,21 @@
         <h1>Food</h1>
         <div class="sub">What you ate, with protein, carbs and fat.</div>
     </div>
-    <div class="row gap8 day-nav" role="group" aria-label="Day">
+    @* Any earlier day, a day at a time or from a date picker [NUT-09] *@
+    <div class="row gap8 day-nav" role="group" aria-label="Day" style="position:relative">
         <a class="btn icon ghost" href="@DayHref(_day.AddDays(-1))" aria-label="Previous day"><Icon Name="left" /></a>
-        <b class="day-nav-d" data-test="food-day">@DayText(_day)</b>
+        <button class="day-nav-d" data-test="food-day" aria-haspopup="dialog" aria-expanded="@(_pick ? "true" : "false")" aria-label="@($"{DayText(_day)}: choose a day")" @onclick="TogglePick"><Icon Name="calendar" Class="sm" />@DayText(_day)</button>
+        @if (_pick)
+        {
+            <button class="pop-scrim" aria-label="Close" tabindex="-1" @onclick="() => _pick = false"></button>
+            <div class="pop pop-day" role="dialog" aria-label="Choose a day">
+                <div class="pop-since">
+                    <input type="date" class="input" aria-label="Pick a day" max="@History.Today.ToString("yyyy-MM-dd")" @bind="_pickDate" />
+                    <button class="btn sm primary" disabled="@(_pickDate is null)" @onclick="GoPick">Show</button>
+                </div>
+                @if (_day != History.Today) { <a class="pop-today" href="food"><Icon Name="home" Class="sm" />Back to today</a> }
+            </div>
+        }
         @if (_day < History.Today)
         {
             <a class="btn icon ghost" href="@DayHref(_day.AddDays(1))" aria-label="Next day"><Icon Name="right" /></a>
@@ -49,28 +61,19 @@
             </section>
 
             <section class="card" id="add">
-                <div class="row between"><div class="label">@(_editId is null ? "Add food" : "Edit")</div>
-                    @if (_editId is not null) { <button class="link-muted" @onclick="Cancel">Cancel</button> }
-                </div>
-                <form class="food-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
-                    <label class="field ff-name"><span>Name</span><div class="input"><input placeholder="e.g. Chicken bowl" maxlength="80" aria-label="Food name" @bind="_in.Name" /></div></label>
-                    <label class="field"><span>Calories</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="@(MacroKcal is { } mk ? mk.ToString() : "")" aria-label="Calories" @bind="_in.Kcal" @bind:event="oninput" /></div></label>
-                    <label class="field"><span>Protein</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Protein in grams" @bind="_in.Protein" @bind:event="oninput" /><span>g</span></div></label>
-                    <label class="field"><span>Carbs</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Carbs in grams" @bind="_in.Carbs" @bind:event="oninput" /><span>g</span></div></label>
-                    <label class="field"><span>Fat</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Fat in grams" @bind="_in.Fat" @bind:event="oninput" /><span>g</span></div></label>
-                    <button class="btn primary ff-go" type="submit"><Icon Name="@(_editId is null ? "plus" : "check")" />@(_editId is null ? "Add" : "Save")</button>
+                <div class="label" data-test="add-label">Add food@(_day == History.Today ? "" : $" · {DayText(_day)}")</div>
+                <form class="food-form" @onsubmit="AddAsync" @onsubmit:preventDefault>
+                    @Fields(_in, "")
+                    <button class="btn primary ff-go" type="submit"><Icon Name="plus" />Add</button>
                 </form>
-                <div class="muted small" style="margin-top:8px">
-                    @if (_in.Kcal is null && MacroKcal is { } k) { <span data-test="macro-kcal">From the macros: <b class="t2">@k kcal</b> (4 per g of protein and carbs, 9 per g of fat).</span> }
-                    else { <span>Leave calories blank to work them out from the macros.</span> }
-                </div>
+                @Hint(_in)
                 @if (_error is { } err) { <div class="small" style="color:var(--amber);margin-top:6px">@err</div> }
-                @if (_recent.Count > 0 && _editId is null)
+                @if (_recent.Count > 0)
                 {
                     <div class="chips" style="margin-top:12px" aria-label="Recent foods">
                         @foreach (var r in _recent)
                         {
-                            <button class="chip" @onclick="() => RepeatAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
+                            <button class="chip" @onclick="() => RepeatAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal@(r.Servings == 1 ? "" : $", {Nutrition.ServingsText(r.Servings)} servings")"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
                         }
                     </div>
                 }
@@ -85,14 +88,41 @@
                 <div style="margin-top:6px">
                     @foreach (var f in _items.AsEnumerable().Reverse())
                     {
-                        <div class="list-row food-row @(_editId == f.Id ? "on" : "")">
-                            <button class="grow food-edit" style="min-width:0" @onclick="() => Edit(f)" aria-label="Edit @(f.Name.Length > 0 ? f.Name : "entry") at @Time(f)">
+                        var what = f.Name.Length > 0 ? f.Name : "entry";
+                        var (less, more) = (Nutrition.StepServings(f.Servings, -1), Nutrition.StepServings(f.Servings, 1));
+                        <div class="list-row food-row @(_editId == f.Id ? "on" : "")" data-food="@f.Id">
+                            <button class="grow food-edit" style="min-width:0" @onclick="() => Edit(f)" aria-expanded="@(_editId == f.Id ? "true" : "false")" aria-label="Edit @what at @Time(f)">
                                 <div style="font-weight:600" class="ellipsis">@(f.Name.Length > 0 ? f.Name : "Food")</div>
-                                <div class="muted small">@Time(f)@MacroText(f)</div>
+                                <div class="muted small ellipsis">@Time(f)@(f.Servings == 1 ? "" : $" · {Nutrition.ServingsText(f.Servings)} × {f.ServingKcal:N0}")@MacroText(f)</div>
                             </button>
-                            <b class="num">@f.Kcal.ToString("N0")<small class="muted"> kcal</small></b>
-                            <button class="btn icon ghost" aria-label="Delete @(f.Name.Length > 0 ? f.Name : "entry") at @Time(f)" @onclick="() => DeleteAsync(f)"><Icon Name="trash" Class="sm" /></button>
+                            @* Servings, half a serving at a time [NUT-08] *@
+                            <div class="srv" role="group" aria-label="Servings of @what">
+                                <button class="pm" type="button" aria-label="One half serving less of @what" disabled="@(less is null)" @onclick="() => ServingsAsync(f, less)"><Icon Name="minus" Class="sm" /></button>
+                                <b data-test="servings-@f.Id" title="Servings">@Nutrition.ServingsText(f.Servings)</b>
+                                <button class="pm" type="button" aria-label="One half serving more of @what" disabled="@(more is null)" @onclick="() => ServingsAsync(f, more)"><Icon Name="plus" Class="sm" /></button>
+                            </div>
+                            <b class="num food-kcal" data-test="kcal-@f.Id">@f.Kcal.ToString("N0")<small class="muted"> kcal</small></b>
                         </div>
+                        @if (_editId == f.Id)
+                        {
+                            @* The entry's editor, in place [NUT-09] *@
+                            <form class="food-editor" data-test="food-editor" @onsubmit="SaveEditAsync" @onsubmit:preventDefault>
+                                <div class="food-form">
+                                    @Fields(_ed, "ed-")
+                                    <label class="field"><span>Date</span><div class="input"><input type="date" max="@History.Today.ToString("yyyy-MM-dd")" aria-label="Date" @bind="_ed.Date" /></div></label>
+                                    <label class="field"><span>Time</span><div class="input"><input type="time" aria-label="Time" @bind="_ed.Time" /></div></label>
+                                </div>
+                                @Hint(_ed)
+                                @if (_editError is { } ee) { <div class="small" style="color:var(--amber);margin-top:6px">@ee</div> }
+                                <div class="row between gap10 wrap-row" style="margin-top:12px">
+                                    <button class="btn sm ghost danger" type="button" aria-label="Delete @what at @Time(f)" @onclick="() => DeleteAsync(f)"><Icon Name="trash" Class="sm" />Delete</button>
+                                    <div class="row gap8">
+                                        <button class="btn sm ghost" type="button" @onclick="Cancel">Cancel</button>
+                                        <button class="btn sm primary" type="submit"><Icon Name="check" Class="sm" />Save</button>
+                                    </div>
+                                </div>
+                            </form>
+                        }
                     }
                 </div>
             </section>
@@ -154,6 +184,7 @@
 
     private static readonly CultureInfo En = CultureInfo.GetCultureInfo("en-US");
 
+    /// <summary>An entry as typed: kcal and macros per serving [NUT-08].</summary>
     private sealed class Form
     {
         public string? Name { get; set; }
@@ -161,6 +192,12 @@
         public decimal? Protein { get; set; }
         public decimal? Carbs { get; set; }
         public decimal? Fat { get; set; }
+        public decimal? Servings { get; set; } = 1;
+        public DateOnly? Date { get; set; }
+        public TimeOnly? Time { get; set; }
+
+        public int? MacroKcal => Nutrition.KcalFromMacros(Protein, Carbs, Fat);
+        public decimal Count => Servings is > 0 ? Servings.Value : 1;
     }
 
     private bool _loaded;
@@ -173,10 +210,11 @@
     private int[] _burnedWeek = [];
     private int? _bmr;
     private Form _in = new();
+    private Form _ed = new();
     private int? _editId;
-    private string? _error;
-
-    private int? MacroKcal => Nutrition.KcalFromMacros(_in.Protein, _in.Carbs, _in.Fat);
+    private string? _error, _editError;
+    private bool _pick;
+    private DateOnly? _pickDate;
     /// <summary>The average net over the days with food logged.</summary>
     private int AvgNet => _week.Select((d, i) => (d, i)).Where(x => x.d.Entries > 0).Select(x => x.d.Kcal - _burnedWeek[x.i]).ToList() is { Count: > 0 } n
         ? (int)Math.Round(n.Average()) : 0;
@@ -215,38 +253,61 @@
         _loaded = true;
     }
 
-    private async Task SaveAsync()
+    /// <summary>Adds to the day shown, today or earlier [NUT-09].</summary>
+    private async Task AddAsync()
     {
         _error = null;
-        var input = new FoodInput(_in.Name, _in.Kcal, _in.Protein, _in.Carbs, _in.Fat, _day);
-        try
-        {
-            if (_editId is { } id) await Food.UpdateAsync(id, input);
-            else await Food.AddAsync(input);
-        }
+        try { await Food.AddAsync(new(_in.Name, _in.Kcal, _in.Protein, _in.Carbs, _in.Fat, _day, _in.Servings ?? 1)); }
         catch (ArgumentException ex) { _error = ex.Message; return; }
+        _in = new();
+        await LoadAsync();
+    }
+
+    private async Task SaveEditAsync()
+    {
+        if (_editId is not { } id) return;
+        _editError = null;
+        try { await Food.UpdateAsync(id, new(_ed.Name, _ed.Kcal, _ed.Protein, _ed.Carbs, _ed.Fat, _ed.Date ?? _day, _ed.Servings ?? 1, _ed.Time)); }
+        catch (ArgumentException ex) { _editError = ex.Message; return; }
         Cancel();
         await LoadAsync();
     }
 
     private async Task RepeatAsync(FoodItem f)
     {
-        await Food.AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG, _day));
+        await Food.RepeatAsync(f.Id, _day);
+        await LoadAsync();
+    }
+
+    /// <summary>Half a serving more or less, in one tap [NUT-08].</summary>
+    private async Task ServingsAsync(FoodItem f, decimal? servings)
+    {
+        if (servings is not { } s) return;
+        await Food.SetServingsAsync(f.Id, s);
+        if (_editId == f.Id) _ed.Servings = s;
         await LoadAsync();
     }
 
     private void Edit(FoodItem f)
     {
+        if (_editId == f.Id) { Cancel(); return; }
         _editId = f.Id;
-        _error = null;
-        _in = new() { Name = f.Name, Kcal = f.Kcal, Protein = f.ProteinG, Carbs = f.CarbsG, Fat = f.FatG };
+        _editError = null;
+        _ed = new()
+        {
+            Name = f.Name, Kcal = f.ServingKcal, Protein = Tidy(f.ServingProteinG), Carbs = Tidy(f.ServingCarbsG), Fat = Tidy(f.ServingFatG),
+            Servings = Tidy(f.Servings), Date = f.Date, Time = TimeOnly.FromDateTime(f.Local), // 2.0 → 2
+        };
     }
+
+    /// <summary>30.0 → 30 in the inputs.</summary>
+    private static decimal? Tidy(decimal? v) => v is { } x ? x / 1.000000000000000000000000000000000m : null;
 
     private void Cancel()
     {
         _editId = null;
-        _error = null;
-        _in = new();
+        _editError = null;
+        _ed = new();
     }
 
     private async Task DeleteAsync(FoodItem f)
@@ -256,6 +317,50 @@
         await LoadAsync();
     }
 
+    private void TogglePick()
+    {
+        _pick = !_pick;
+        _pickDate = _day;
+    }
+
+    private void GoPick()
+    {
+        if (_pickDate is not { } d) return;
+        _pick = false;
+        Nav.NavigateTo(DayHref(d > History.Today ? History.Today : d));
+    }
+
+    // The name, servings, kcal and macros fields, for adding and for the editor [NUT-01, NUT-08]
+    private RenderFragment Fields(Form m, string id) => __builder =>
+    {
+        <label class="field ff-name"><span>Name</span><div class="input"><input placeholder="e.g. Chicken bowl" maxlength="80" aria-label="@(id == "" ? "Food name" : "Name")" @bind="m.Name" /></div></label>
+        <label class="field"><span>Servings</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0.1" max="50" aria-label="Servings" @bind="m.Servings" @bind:event="oninput" /></div></label>
+        <label class="field"><span>@(m.Count == 1 ? "Calories" : "kcal each")</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="@(m.MacroKcal is { } mk ? mk.ToString() : "")" aria-label="@(m.Count == 1 ? "Calories" : "Calories per serving")" @bind="m.Kcal" @bind:event="oninput" /></div></label>
+        <label class="field"><span>Protein</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Protein in grams" @bind="m.Protein" @bind:event="oninput" /><span>g</span></div></label>
+        <label class="field"><span>Carbs</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Carbs in grams" @bind="m.Carbs" @bind:event="oninput" /><span>g</span></div></label>
+        <label class="field"><span>Fat</span><div class="input"><input type="number" inputmode="decimal" step="0.1" min="0" aria-label="Fat in grams" @bind="m.Fat" @bind:event="oninput" /><span>g</span></div></label>
+    };
+
+    // What the fields add up to: kcal from the macros, and the total for the servings [NUT-01, NUT-08]
+    private RenderFragment Hint(Form m) => __builder =>
+    {
+        var each = m.Kcal ?? m.MacroKcal;
+        <div class="muted small" style="margin-top:8px">
+            @if (m.Count != 1 && each is { } e)
+            {
+                <span data-test="servings-total">@Nutrition.ServingsText(m.Count) servings of @e.ToString("N0") kcal: <b class="t2">@Nutrition.Kcal(e, m.Count).ToString("N0") kcal</b>@(m.Kcal is null ? " (from the macros)" : ""). Calories and macros are per serving.</span>
+            }
+            else if (m.Kcal is null && m.MacroKcal is { } k)
+            {
+                <span data-test="macro-kcal">From the macros: <b class="t2">@k kcal</b> (4 per g of protein and carbs, 9 per g of fat).</span>
+            }
+            else
+            {
+                <span>Leave calories blank to work them out from the macros. Calories and macros are per serving.</span>
+            }
+        </div>
+    };
+
     private string DayHref(DateOnly d) => d == History.Today ? "food" : $"food?d={d:yyyy-MM-dd}";
 
     private string DayText(DateOnly d) =>
@@ -263,6 +368,7 @@
 
     private static string Time(FoodItem f) => f.Local.ToString("h:mm tt", En);
 
+    // The entry's total macros, for its servings
     private static string MacroText(FoodItem f) => !f.HasMacros ? ""
         : $" · P {Format.Lb(f.ProteinG ?? 0)} · C {Format.Lb(f.CarbsG ?? 0)} · F {Format.Lb(f.FatG ?? 0)}";
 

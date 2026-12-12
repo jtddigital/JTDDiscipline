@@ -49,3 +49,29 @@ public class MacroTargetTests
         Assert.Equal(0, Nutrition.PctFromGrams(Macro.Fat, 80, 0));
     }
 }
+
+/// <summary>[NUT-08] Servings: per-serving kcal and macros counted times the servings, stepped by half a serving.</summary>
+public class ServingTests
+{
+    [Fact]
+    public void Totals_count_the_servings()
+    {
+        Assert.Equal(225, Nutrition.Kcal(150, 1.5m));
+        Assert.Equal(251, Nutrition.Kcal(167, 1.5m)); // 250.5 rounds up
+        Assert.Equal(7.5m, Nutrition.Grams(5, 1.5m));
+        Assert.Null(Nutrition.Grams(null, 2));
+        Assert.Equal("1.5", Nutrition.ServingsText(1.50m));
+        Assert.Equal("2", Nutrition.ServingsText(2.0m));
+    }
+
+    [Fact]
+    public void Servings_step_by_half_onto_the_half_grid()
+    {
+        Assert.Equal(1.5m, Nutrition.StepServings(1, 1));
+        Assert.Equal(0.5m, Nutrition.StepServings(1, -1));
+        Assert.Null(Nutrition.StepServings(0.5m, -1));        // half a serving is the least by tapping
+        Assert.Equal(1.5m, Nutrition.StepServings(1.25m, 1)); // an odd amount from the editor snaps to the grid
+        Assert.Equal(1m, Nutrition.StepServings(1.25m, -1));
+        Assert.Null(Nutrition.StepServings(50, 1));
+    }
+}

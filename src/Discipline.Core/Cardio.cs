@@ -130,6 +130,25 @@ public static class Nutrition
 
     public static int KcalPerGram(Macro m) => m == Macro.Fat ? 9 : 4;
 
+    // Servings [NUT-08]: an entry's kcal and macros are per serving and count times the servings
+    public const decimal MinServings = 0.1m, MaxServings = 50m, ServingStep = 0.5m;
+
+    public static int Kcal(int perServing, decimal servings) => (int)Math.Round(perServing * servings, MidpointRounding.AwayFromZero);
+
+    public static decimal? Grams(decimal? perServing, decimal servings) =>
+        perServing is { } g ? Math.Round(g * servings, 1, MidpointRounding.AwayFromZero) : null;
+
+    /// <summary>The servings half a serving up or down from <paramref name="servings"/>, kept within range; null at the end.</summary>
+    public static decimal? StepServings(decimal servings, int direction)
+    {
+        var next = direction > 0 ? Math.Floor(servings / ServingStep) * ServingStep + ServingStep
+                                 : Math.Ceiling(servings / ServingStep) * ServingStep - ServingStep;
+        return next < ServingStep || next > MaxServings ? null : next;
+    }
+
+    /// <summary>1, 1.5, 0.25.</summary>
+    public static string ServingsText(decimal servings) => servings.ToString("0.##", System.Globalization.CultureInfo.InvariantCulture);
+
     /// <summary>Grams a day for a macro target set as a % of the kcal target [NUT-02]; 0 with no kcal target.</summary>
     public static int GramsFromPct(Macro m, decimal pct, int kcalTarget) =>
         pct <= 0 || kcalTarget <= 0 ? 0 : (int)Math.Round(pct / 100 * kcalTarget / KcalPerGram(m), MidpointRounding.AwayFromZero);

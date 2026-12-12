@@ -1,4 +1,5 @@
 using System.Globalization;
+using Discipline.Core;
 using System.Text;
 using Discipline.Web.Data;
 using Microsoft.Data.Sqlite;
@@ -64,17 +65,18 @@ public sealed class ExportService(IDbContextFactory<AppDb> dbf, HistoryService h
         }
     }
 
-    /// <summary>Food entries [IMP-05].</summary>
+    /// <summary>Food entries [IMP-05]: total kcal and macros for each entry's servings, and the servings [NUT-08].</summary>
     public async Task WriteFoodCsvAsync(Stream output, CancellationToken ct)
     {
         await using var db = await dbf.CreateDbContextAsync(ct);
         var rows = await db.Foods.AsNoTracking().OrderBy(f => f.AtUtc).ToListAsync(ct);
         await using var w = new StreamWriter(output, new UTF8Encoding(true), leaveOpen: true);
-        await w.WriteLineAsync("date,time,name,kcal,protein_g,carbs_g,fat_g");
+        await w.WriteLineAsync("date,time,name,kcal,protein_g,carbs_g,fat_g,servings");
         foreach (var r in rows)
         {
             var local = history.ToLocal(r.AtUtc);
-            await w.WriteLineAsync(string.Join(',', Day(local), Time(local), Csv(r.Name), N(r.Kcal), N(r.ProteinG), N(r.CarbsG), N(r.FatG)));
+            await w.WriteLineAsync(string.Join(',', Day(local), Time(local), Csv(r.Name), N(Nutrition.Kcal(r.Kcal, r.Servings)),
+                N(Nutrition.Grams(r.ProteinG, r.Servings)), N(Nutrition.Grams(r.CarbsG, r.Servings)), N(Nutrition.Grams(r.FatG, r.Servings)), N(r.Servings)));
         }
     }
 

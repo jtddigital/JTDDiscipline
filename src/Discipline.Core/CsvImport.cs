@@ -17,7 +17,8 @@ public sealed record CsvError(int Line, string Message);
 
 public sealed record WeightRow(int Line, DateOnly Date, TimeOnly? Time, decimal Lb);
 
-public sealed record FoodRow(int Line, DateOnly Date, TimeOnly? Time, string Name, int Kcal, decimal? ProteinG, decimal? CarbsG, decimal? FatG);
+/// <summary>A food row; kcal and macros are totals for its servings [IMP-03, NUT-08].</summary>
+public sealed record FoodRow(int Line, DateOnly Date, TimeOnly? Time, string Name, int Kcal, decimal? ProteinG, decimal? CarbsG, decimal? FatG, decimal Servings = 1);
 
 /// <summary>One set of a workouts file [IMP-04].</summary>
 public sealed record SetRow(int Line, DateOnly Date, TimeOnly? Time, string Workout, string Exercise, int? SetNo, SetKind Kind,
@@ -114,6 +115,7 @@ public static partial class CsvImport
     private static readonly string[] KgNames = ["kg", "kgs", "weightkg", "weightkgs", "bodyweightkg", "kilograms", "weightkilograms", "masskg"];
     private static readonly string[] UnitNames = ["unit", "units", "weightunit"];
     private static readonly string[] NameNames = ["name", "food", "foodname", "item", "description", "meal"];
+    private static readonly string[] ServingNames = ["servings", "serving", "numberofservings", "qty", "quantity", "portions"];
     private static readonly string[] KcalNames = ["kcal", "calories", "calorieskcal", "energy", "energykcal", "cal", "cals"];
     private static readonly string[] ProteinNames = ["protein", "proteing", "proteingrams"];
     private static readonly string[] CarbNames = ["carbs", "carbsg", "carbohydrates", "carbohydratesg", "carb", "carbohydrate", "carbohydrateg", "totalcarbs", "totalcarbsg"];
@@ -169,6 +171,7 @@ public static partial class CsvImport
         if (t.Missing(errors, ("date", date), ("calories", kcal ?? p ?? c ?? f)) is { } missing) return missing.As<FoodRow>();
         var time = t.Find(TimeNames);
         var name = t.Find(NameNames);
+        var servings = t.Find(ServingNames);
         var rows = new List<FoodRow>();
         foreach (var (line, cells) in t.Rows)
         {
@@ -185,7 +188,9 @@ public static partial class CsvImport
                 var total = k is { } kv ? (int)Math.Round(kv, MidpointRounding.AwayFromZero) : Nutrition.KcalFromMacros(pg, cg, fg);
                 if (total is not (> 0 and <= 20000)) throw new FormatException(total is null ? "no calories or macros" : $"{total} kcal is out of range");
                 var n = name is { } ni ? cells.At(ni) : "";
-                rows.Add(new(line, d, tm, n.Length > 120 ? n[..120] : n, total.Value, pg, cg, fg));
+                var sv = servings is { } si ? Number(cells.At(si), t.Delimiter, "servings") : null;
+                if (sv is { } x && x is < Nutrition.MinServings or > Nutrition.MaxServings) throw new FormatException($"{x} servings is out of range");
+                rows.Add(new(line, d, tm, n.Length > 120 ? n[..120] : n, total.Value, pg, cg, fg, sv is { } sx ? Math.Round(sx, 2) : 1));
             }
             catch (FormatException ex) { errors.Add(new(line, ex.Message)); }
         }

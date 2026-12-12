@@ -78,6 +78,7 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
     {
         var parsed = CsvImport.Food(text, o);
         await using var db = await dbf.CreateDbContextAsync();
+        static decimal? PerServing(decimal? g, decimal servings) => g is { } v ? Math.Round(v / servings, 1, MidpointRounding.AwayFromZero) : null;
         static string Key(DateOnly d, string name, int kcal, decimal? p, decimal? c, decimal? f) =>
             $"{d:yyyyMMdd}|{name.Trim().ToLowerInvariant()}|{kcal}|{p:0.#}|{c:0.#}|{f:0.#}";
         var stored = new Dictionary<string, int>();
@@ -86,7 +87,8 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
             var from = Utc(parsed.Rows.Min(r => r.Date).AddDays(-1), TimeOnly.MinValue);
             foreach (var e in await db.Foods.AsNoTracking().Where(f => f.AtUtc >= from).ToListAsync())
             {
-                var k = Key(LocalDay(e.AtUtc), e.Name, e.Kcal, e.ProteinG, e.CarbsG, e.FatG);
+                var k = Key(LocalDay(e.AtUtc), e.Name, Nutrition.Kcal(e.Kcal, e.Servings), Nutrition.Grams(e.ProteinG, e.Servings),
+                    Nutrition.Grams(e.CarbsG, e.Servings), Nutrition.Grams(e.FatG, e.Servings));
                 stored[k] = stored.GetValueOrDefault(k) + 1;
             }
         }
@@ -101,7 +103,10 @@ public sealed class ImportService(IDbContextFactory<AppDb> dbf, AppEvents events
         {
             db.Foods.AddRange(add.Select(r => new FoodEntry
             {
-                AtUtc = Utc(r.Date, r.Time), Name = r.Name.Trim(), Kcal = r.Kcal, ProteinG = r.ProteinG, CarbsG = r.CarbsG, FatG = r.FatG,
+                // The file has totals; stored per serving [NUT-08]
+                AtUtc = Utc(r.Date, r.Time), Name = r.Name.Trim(), Servings = r.Servings,
+                Kcal = (int)Math.Round(r.Kcal / r.Servings, MidpointRounding.AwayFromZero),
+                ProteinG = PerServing(r.ProteinG, r.Servings), CarbsG = PerServing(r.CarbsG, r.Servings), FatG = PerServing(r.FatG, r.Servings),
             }));
             await db.SaveChangesAsync();
             log.LogInformation("Imported {Count} food entries from CSV", add.Count);

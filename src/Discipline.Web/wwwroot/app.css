@@ -524,7 +524,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
     display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
     background: rgba(14,16,20,.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid var(--line);
   }
-  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10.5px; color: var(--muted); font-weight: 500; white-space: nowrap; min-width: 0; }
+  /* Eight entries, Food included, fit a 360 px screen [TRD-02, NUT-05] */
+  .tabbar a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 10px; letter-spacing: -.15px; color: var(--muted); font-weight: 500; white-space: nowrap; min-width: 0; }
   .tabbar a svg { width: 22px; height: 22px; }
   .tabbar a.active { color: var(--accent); }
   .hero { padding: 18px; }
@@ -571,7 +572,8 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
   .hide-tiny { display: none; }
   .steppers { grid-template-columns: minmax(0, 1fr); }
   .sw .s span { font-size: 11px; }
-  .tabbar a { font-size: 9.5px; letter-spacing: -.1px; }
+  .tabbar { padding-left: 2px; padding-right: 2px; }
+  .tabbar a { font-size: 9px; letter-spacing: -.2px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
@@ -713,11 +715,29 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 .macro-dot { height: 3px; margin-top: 8px; border-radius: 99px; opacity: .5; width: 28px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips .chip { display: inline-flex; align-items: center; gap: 6px; }
-.food-form { display: grid; grid-template-columns: minmax(0, 2fr) repeat(4, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin-top: 12px; }
+.food-form { display: grid; grid-template-columns: minmax(0, 2fr) repeat(5, minmax(0, 1fr)) auto; gap: 10px; align-items: end; margin-top: 12px; }
+.food-editor .food-form { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.food-editor .food-form .ff-name { grid-column: 1 / -1; }
+@media (max-width: 480px) { .food-editor .food-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .food-form .btn { height: 44px; }
 @media (max-width: 900px) { .food-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } .food-form .ff-name { grid-column: 1 / -1; } .food-form .ff-go { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .food-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .food-row .food-edit { text-align: left; }
+/* Servings on each entry, and its editor in place [NUT-08, NUT-09] */
+.food-row { gap: 10px; }
+.food-row .srv { display: inline-flex; align-items: center; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; flex: none; }
+.food-row .srv .pm { width: 32px; height: 32px; border-radius: 8px; display: grid; place-items: center; color: var(--text-2); }
+.food-row .srv .pm:disabled { opacity: .35; }
+.food-row .srv b { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; font-size: 14px; }
+.food-row .food-kcal { min-width: 64px; text-align: right; flex: none; }
+.food-editor { background: var(--accent-soft); margin: 0 -10px 6px; padding: 4px 10px 12px; border-radius: 0 0 10px 10px; }
+.food-editor .food-form { margin-top: 6px; }
+.food-row.on { border-radius: 10px 10px 0 0 !important; border-bottom-color: transparent; }
+button.day-nav-d { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; padding: 6px 8px; border-radius: 10px; color: var(--text); }
+button.day-nav-d:hover { background: var(--surface-2); }
+.pop.pop-day { min-width: 260px; }
+.pop-day .pop-since { grid-template-columns: minmax(0, 1fr) auto; border-top: 0; margin-top: 0; padding: 6px; }
+.pop-today { display: flex; align-items: center; gap: 8px; padding: 10px 12px; color: var(--text-2); font-size: 13.5px; border-top: 1px solid var(--line); }
 .food-row.on { background: var(--accent-soft); margin: 0 -10px; padding-left: 10px; padding-right: 10px; border-radius: 10px; }
 .food-row small { font-size: 12px; }
 .tbw.tgt { position: relative; }

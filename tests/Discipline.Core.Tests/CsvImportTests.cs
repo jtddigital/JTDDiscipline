@@ -76,6 +76,15 @@ public class CsvImportTests
         Assert.Equal("Oats", CsvImport.Food("date,meal,food,kcal\n2026-12-01,Breakfast,Oats,300", Lb).Rows[0].Name);
     }
 
+    [Fact] // IMP-03, NUT-08: an optional servings column
+    public void Food_reads_servings()
+    {
+        var p = CsvImport.Food("date,name,kcal,protein_g,servings\n2026-12-01,Oats,300,10,2\n2026-12-01,Tea,5,,\n2026-12-02,Lots,100,,99\n", Lb);
+        Assert.Equal([2m, 1m], p.Rows.Select(r => r.Servings));
+        Assert.Equal((300, 10m), (p.Rows[0].Kcal, p.Rows[0].ProteinG)); // totals, as the file has them
+        Assert.Equal((4, "99 servings is out of range"), (p.Errors[0].Line, p.Errors[0].Message));
+    }
+
     [Fact] // IMP-04: Discipline's own export
     public void Workouts_read_the_sets_export()
     {

@@ -420,7 +420,7 @@
 
     private async Task RepeatFoodAsync(FoodItem f)
     {
-        await Food.AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG));
+        await Food.RepeatAsync(f.Id); // with its servings [NUT-08]
         await LoadAsync();
     }
 
