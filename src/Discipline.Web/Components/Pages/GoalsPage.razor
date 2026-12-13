@@ -190,6 +190,10 @@
     {
         <div style="margin-top:20px"><RecordsCard Records="_records" Today="_today" Count="5" BackLabel="Goals" /></div>
     }
+    @if (_runBests.Count > 0)
+    {
+        <div style="margin-top:20px"><RunRecordsCard Bests="_runBests" Today="_today" BackLabel="Goals" /></div>
+    }
 
     @if (reached.Count > 0)
     {
@@ -250,6 +254,7 @@
     private List<GoalView> _goals = [];
     private ProgramForecast? _forecast;
     private IReadOnlyList<PersonalRecord> _records = [];
+    private IReadOnlyDictionary<string, PersonalRecord> _runBests = new Dictionary<string, PersonalRecord>();
     private string? _programName;
     private List<Exercise> _programLifts = [];
     private List<Exercise> _exercises = [];
@@ -274,7 +279,8 @@
         _today = History.Today;
         _goals = await Goals.ListAsync();
         _forecast = await Goals.ProgramForecastAsync();
-        _records = (await History.GetAsync()).Records;
+        var snap = await History.GetAsync();
+        (_records, _runBests) = (snap.Records, snap.RunBests);
         (_programName, _programLifts) = await Goals.ProgramExercisesAsync();
         _loaded = true;
     }

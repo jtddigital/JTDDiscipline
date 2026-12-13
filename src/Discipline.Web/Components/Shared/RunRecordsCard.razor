@@ -1,0 +1,33 @@
+@* The current running record at each distance [HIS-06] *@
+@inject NavigationManager Nav
+<section class="card" style="padding-bottom:8px" data-test="run-records">
+    <div class="row between gap10"><div class="label">Running records</div><span class="muted small">At each run's average pace</span></div>
+    <div style="margin-top:8px">
+        @foreach (var d in RunRecords.Distances)
+        {
+            if (Bests.TryGetValue(d.Key, out var r))
+            {
+                <a class="list-row" href="@Ui.Via(Nav, $"history/{r.SessionId}", BackLabel)" data-test="run-record-@d.Key">
+                    <div class="ico-tile vio"><Icon Name="run" /></div>
+                    <div class="grow" style="min-width:0"><div class="row-title">@d.Name</div><div class="muted small ellipsis">@r.Detail · @Ui.When(r.Local, Today)</div></div>
+                    <div class="ex-target">@r.Display</div>
+                </a>
+            }
+            else
+            {
+                <div class="list-row" data-test="run-record-@d.Key">
+                    <div class="ico-tile" style="opacity:.45"><Icon Name="run" /></div>
+                    <div class="grow" style="min-width:0"><div class="row-title muted">@d.Name</div><div class="muted small">Not run yet: @Format.Miles(Math.Round(d.Miles, 1)) mi</div></div>
+                    <div class="ex-target muted">–</div>
+                </div>
+            }
+        }
+    </div>
+</section>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyDictionary<string, PersonalRecord> Bests { get; set; } = new Dictionary<string, PersonalRecord>();
+    [Parameter] public DateOnly Today { get; set; }
+    /// <summary>Where the session's Back button returns to [GEN-11].</summary>
+    [Parameter] public string BackLabel { get; set; } = "History";
+}

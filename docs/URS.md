@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.28 |
+| **Version** | 0.30 |
 | **Date** | 2026-12-09 |
-| **Status** | Baselined 2026-12-05. v1.12.0: 47 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.13.0: 48 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -39,6 +39,7 @@
 | **U19** | "The Food page should get similar treatment [net calories]. Add a BMR calculation based on current weight and body stats, and display it on the card and page as a baseline separate from the calorie goal" |
 | **U20** | "The food card on Food and Today should say gross calories / net calories allowed (target + calories from exercise). Remove the cut-off kcal in the calories box. Daily food targets static or a % of calories. One totals card with the graph in it. Today configurable from Settings: cards hidden or moved up and down. The records card also in Goals" |
 | **U21** | "I want to be able to adjust the servings of a food after it's added. The phone display should have food in the bottom bar. I need to be able to adjust previous days of food." |
+| **U22** | "There should be more personal records for running. Fastest mile, 5k, 10k, half marathon, marathon." |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -130,6 +131,7 @@
 | HIS-03 | History **should** show per-lift charts (weight, e1RM, volume) and a consistency heatmap. | S | D | Matches the History mockup. | M5 | Implemented |
 | HIS-04 | The app **should** detect and display personal records. | S | D | A PR is flagged on the summary and in history (e1RM by the Epley formula). | M5 | Implemented |
 | HIS-05 | The app **should** export history as CSV. | S | D | The CSV opens in Excel with one row per set. | M5 | Verified |
+| HIS-06 | The app **shall** keep **running records**: the fastest mile, 5K, 10K, half marathon and marathon. A completed run set (an exercise with "run" or "jog" in its name) counts for every distance it covers (within 1 %, so a 3.1 mi run is a 5K), timed at the run's average pace, since a set holds only its total distance and time. A run faster than every earlier one at a distance **shall** be a PR like a lift's (HIS-04), on the session and in the records; a first run at a distance is its first record. A pace under 3:30 /mi is ignored as a typo. History and Goals **shall** list the current record at each distance, with its pace, date and session. | M | U22 | A 3.2 mi run in 25:36 sets a 5K of 24:51 and a mile of 8:00 (8:00 /mi), and its session shows 2 PRs; a later 1 mi in 7:30 beats only the mile. History and Goals show both, and the 10K, half marathon and marathon as not yet run. | M20 | Verified |
 
 ## 8. Theming
 
@@ -324,6 +326,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M17 | Net calories on the Food screen; BMR | NUT-06, -07 · BW-04 |
 | M18 | Today layout; macro targets by %; records on Goals | TOD-02, -03 · GOAL-09 |
 | M19 | Food servings; earlier days; Food in the tab bar | NUT-05 · NUT-08 · NUT-09 · IMP-03 · IMP-05 |
+| M20 | Running records | HIS-06 |
 
 ## Change log
 
@@ -357,3 +360,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.26 | 2026-12-09 | U20 Implemented and Verified in v1.11.0: NUT-02, NUT-03, NUT-06, TOD-02, TOD-03 and GOAL-09 (`TodayLayoutTests` and `MacroTargetTests` in Core and Web, `FoodTests`, and a browser run on desktop and phone: period change in the Totals card, protein switched to % on the Food screen, records moved to the top and Recent sessions hidden in Settings › Today). Settings › Home Assistant takes the wifi icon, since Settings › Today uses the home icon of the Today tab. |
 | 0.27 | 2026-12-12 | U21: added NUT-08 (servings per food entry, adjustable after adding) and NUT-09 (earlier days' food added, edited and deleted as today's, with a date picker and the editor opening in place on the entry); NUT-05 adds the phone tab bar; IMP-03 and IMP-05 add a servings column to food CSV files; milestone M19. |
 | 0.28 | 2026-12-12 | U21 Implemented and Verified in v1.12.0: NUT-05, NUT-08 and NUT-09 (`FoodServingsTests`, `ServingTests`, `CsvImportTests`, and a browser run on desktop and phone: Food from the tab bar, − and + on an entry, 1.5 servings saved in its editor, an earlier day picked and food added there). IMP-03 and IMP-05 stay Verified with the servings column. Storage: a food entry's kcal and macros are now per serving, with a Servings column (existing entries migrate as 1 serving, so their totals are unchanged). The tab bar's labels are 10 px (9 px at 360 px or less) so its eight entries fit. |
+| 0.29 | 2026-12-13 | U22: added HIS-06 (running records: fastest mile, 5K, 10K, half marathon and marathon, from each run at its average pace); milestone M20. |
+| 0.30 | 2026-12-13 | U22 Implemented and Verified in v1.13.0: HIS-06 (`RunRecordsTests` in Core and Web, and a browser run importing four runs as a workouts CSV and checking the Running records card on History and Goals on desktop and phone). |

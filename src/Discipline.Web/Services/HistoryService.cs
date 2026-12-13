@@ -37,10 +37,14 @@ public sealed record PeriodStats(DateOnly From, int Workouts, decimal Volume, in
         s.Sum(x => x.RunCalories(c)), s.Sum(x => x.StrengthCalories(c)), TimeSpan.FromTicks(s.Sum(x => x.Duration.Ticks)));
 }
 
+/// <summary>
+/// A personal record [HIS-04]. A running record [HIS-06] has <see cref="Run"/>: its <see cref="Seconds"/> are the time for
+/// that distance, <see cref="Miles"/> the run it came from, and <see cref="From"/> that run's exercise.
+/// </summary>
 public sealed record PersonalRecord(int ExerciseId, string Exercise, TrackingType Tracking, int SessionId, DateTime Local,
-    decimal? Weight, int? Reps, int? Seconds, decimal Score, decimal? Miles = null)
+    decimal? Weight, int? Reps, int? Seconds, decimal Score, decimal? Miles = null, RunDistance? Run = null, string? From = null)
 {
-    public string Display => Tracking switch
+    public string Display => Run is not null ? Format.Duration(Seconds ?? 0) : Tracking switch
     {
         TrackingType.Distance => $"{Format.Miles(Miles ?? 0)} mi",
         TrackingType.Time => Format.Seconds(Seconds ?? 0),
@@ -50,7 +54,9 @@ public sealed record PersonalRecord(int ExerciseId, string Exercise, TrackingTyp
         _ => $"{Format.Lb(Weight ?? 0)} × {Reps}",
     };
 
-    public string Detail => Tracking switch
+    public string Detail => Run is { } d
+        ? (Cardio.Pace(d.Miles, Seconds) ?? "") + (Miles > d.Miles * 1.01m ? $" · in a {Format.Miles(Miles.Value)} mi {From?.ToLowerInvariant()}" : "")
+        : Tracking switch
     {
         TrackingType.WeightReps => $"e1RM {Format.Lb(Score)} lb",
         TrackingType.Reps when Weight is > 0 => "Bodyweight +" + Format.Lb(Weight.Value),
@@ -74,6 +80,8 @@ public sealed class HistorySnapshot
     public required IReadOnlyList<SessionSummary> Sessions { get; init; } // newest first
     public required IReadOnlyList<PersonalRecord> Records { get; init; }  // every PR, newest first
     public required IReadOnlyDictionary<int, PersonalRecord> Best { get; init; }
+    /// <summary>The current running record at each distance, by <see cref="RunDistance.Key"/> [HIS-06].</summary>
+    public IReadOnlyDictionary<string, PersonalRecord> RunBests { get; init; } = new Dictionary<string, PersonalRecord>();
     public required IReadOnlyDictionary<int, LiftSeries> Series { get; init; }
     public required IReadOnlyList<(int ExerciseId, string Name, int Count)> Frequent { get; init; }
 
@@ -208,6 +216,7 @@ public sealed class HistoryService : IDisposable
             .ToListAsync();
 
         var best = new Dictionary<int, PersonalRecord>();
+        var runBest = new Dictionary<string, PersonalRecord>();
         var records = new List<PersonalRecord>();
         var series = new Dictionary<int, List<SeriesPoint>>();
         var summaries = new List<SessionSummary>();
@@ -258,6 +267,24 @@ public sealed class HistoryService : IDisposable
                 }
             }
 
+            // Running records: the session's fastest effort at each distance vs the fastest before it. A first is a record [HIS-06].
+            var runs = s.Exercises.Where(e => e.Exercise.Tracking == TrackingType.Distance && RunRecords.Counts(e.Exercise.Name))
+                .SelectMany(e => e.Sets.Where(x => x.Completed && x.Kind != SetKind.Warmup && x.ActualDistanceMi is > 0 && x.ActualSeconds is > 0)
+                    .Select(x => (e.Exercise, Miles: x.ActualDistanceMi!.Value, Seconds: x.ActualSeconds!.Value)))
+                .ToList();
+            foreach (var d in RunRecords.Distances)
+            {
+                var effort = runs.Select(r => (r.Exercise, r.Miles, Time: RunRecords.TimeFor(d, r.Miles, r.Seconds)))
+                    .Where(r => r.Time is not null).OrderBy(r => r.Time).FirstOrDefault(); // MinBy throws on none
+                if (effort.Exercise is null || (runBest.TryGetValue(d.Key, out var prevRun) && effort.Time >= prevRun.Seconds)) continue;
+                var title = "Fastest " + (char.IsDigit(d.Name[0]) ? d.Name : d.Name.ToLowerInvariant());
+                var rec = new PersonalRecord(effort.Exercise.Id, title, TrackingType.Distance, s.Id, local, null, null, effort.Time,
+                    -effort.Time!.Value, effort.Miles, d, effort.Exercise.Name);
+                runBest[d.Key] = rec;
+                records.Add(rec);
+                prs++;
+            }
+
             var active = s.Exercises.Where(e => !e.Skipped).SelectMany(e => e.Sets).Where(x => x.Kind != SetKind.Warmup).ToList();
             summaries.Add(new SessionSummary(s.Id, s.Name, s.ProgramId, s.StartedAt, local,
                 (s.FinishedAt ?? s.StartedAt) - s.StartedAt,
@@ -284,6 +311,7 @@ public sealed class HistoryService : IDisposable
             Sessions = summaries,
             Records = records,
             Best = best,
+            RunBests = runBest,
             Series = series.ToDictionary(kv => kv.Key, kv =>
             {
                 var ex = exercises[kv.Key];

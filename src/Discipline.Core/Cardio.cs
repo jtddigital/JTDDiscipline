@@ -209,3 +209,40 @@ public static class Bmr
     /// <summary>A height in inches as feet and inches: 70 is 5′ 10″.</summary>
     public static string Height(decimal inches) => $"{(int)(inches / 12)}′ {Format.Lb(inches % 12)}″";
 }
+
+/// <summary>A race distance for running records [HIS-06].</summary>
+public sealed record RunDistance(string Key, string Name, decimal Miles);
+
+/// <summary>
+/// Running records [HIS-06]: the fastest mile, 5K, 10K, half marathon and marathon. A run counts for every distance it
+/// covers (within 1 %), timed at its average pace, since a set holds only its total distance and time.
+/// </summary>
+public static class RunRecords
+{
+    public static readonly IReadOnlyList<RunDistance> Distances =
+    [
+        new("mile", "Mile", 1m),
+        new("5k", "5K", 3.10686m),
+        new("10k", "10K", 6.21371m),
+        new("half", "Half marathon", 13.1094m),
+        new("marathon", "Marathon", 26.2188m),
+    ];
+
+    /// <summary>A run may be up to 1 % short of a distance and still count, so 3.1 mi is a 5K.</summary>
+    public const decimal Tolerance = 0.99m;
+
+    /// <summary>Faster than 3:30 a mile is taken as a typo.</summary>
+    public const int FastestPaceSeconds = 210;
+
+    /// <summary>Runs and jogs; walks, hikes, rucks and other distance exercises don't count.</summary>
+    public static bool Counts(string exerciseName) =>
+        (exerciseName.Contains("run", StringComparison.OrdinalIgnoreCase) || exerciseName.Contains("jog", StringComparison.OrdinalIgnoreCase))
+        && Cardio.GaitOf(exerciseName) == Gait.Run;
+
+    /// <summary>The time for <paramref name="d"/> within a run, at its average pace; null if it's too short or implausibly fast.</summary>
+    public static int? TimeFor(RunDistance d, decimal miles, int seconds)
+    {
+        if (miles <= 0 || seconds <= 0 || miles < d.Miles * Tolerance || seconds / miles < FastestPaceSeconds) return null;
+        return (int)Math.Round(seconds * d.Miles / miles, MidpointRounding.AwayFromZero);
+    }
+}

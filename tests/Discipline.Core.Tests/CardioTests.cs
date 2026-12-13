@@ -242,3 +242,34 @@ public class BmrTests
         Assert.Equal("5′ 9.5″", Bmr.Height(69.5m));
     }
 }
+
+/// <summary>[HIS-06] Running records: which runs count, and the time for each distance at the run's average pace.</summary>
+public class RunRecordsTests
+{
+    private static RunDistance D(string key) => RunRecords.Distances.Single(d => d.Key == key);
+
+    [Fact]
+    public void A_run_counts_for_every_distance_it_covers_at_its_average_pace()
+    {
+        Assert.Equal(480, RunRecords.TimeFor(D("mile"), 3.2m, 1536));  // 8:00 /mi
+        Assert.Equal(1491, RunRecords.TimeFor(D("5k"), 3.2m, 1536));   // 24:51
+        Assert.Null(RunRecords.TimeFor(D("10k"), 3.2m, 1536));
+        Assert.Equal(1500, RunRecords.TimeFor(D("5k"), 3.1m, 1497));  // 3.1 mi is a 5K, scaled up to the full distance
+        Assert.Null(RunRecords.TimeFor(D("5k"), 3.0m, 1440));         // more than 1 % short
+        Assert.Equal(13 * 3600 / 13, RunRecords.TimeFor(D("half"), 13.1094m, 3600));
+        Assert.Null(RunRecords.TimeFor(D("mile"), 1m, 60));            // 1:00 /mi is a typo
+        Assert.Null(RunRecords.TimeFor(D("mile"), 1m, 0));
+    }
+
+    [Fact]
+    public void Runs_and_jogs_count_walks_and_others_dont()
+    {
+        Assert.True(RunRecords.Counts("Run"));
+        Assert.True(RunRecords.Counts("Treadmill Run"));
+        Assert.True(RunRecords.Counts("Morning jog"));
+        Assert.False(RunRecords.Counts("Walk"));
+        Assert.False(RunRecords.Counts("Hike"));
+        Assert.False(RunRecords.Counts("Bike"));
+        Assert.False(RunRecords.Counts("Run/walk intervals"));
+    }
+}

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0
+
+- **Running records:** your fastest mile, 5K, 10K, half marathon and marathon.
+  - A run counts for every distance it covers, timed at its average pace, since a run is logged as one distance and time: a 3.2 mi run at 8:00 /mi gives a mile of 8:00 and a 5K of 24:51. A run up to 1 % short still counts (3.1 mi is a 5K).
+  - Beating one is a PR, like a lift's: on the session, in Personal records, and as a `discipline_pr` event in Home Assistant. Your first run at a distance sets its first record.
+  - History and Goals have a **Running records** card with the record at each distance, its pace and date; tap one to open its session.
+  - Runs and jogs count (Run, Treadmill Run, or a custom exercise with "run" or "jog" in its name); walks and hikes don't. A pace faster than 3:30 /mi is ignored as a typo.
+
 ## 1.12.0
 
 - **Servings.** Each food entry has a number of servings, with calories and macros per serving. Change it after adding: − and + on the entry in the day's list (half a serving at a time), or any amount from 0.1 to 50 in its editor. Recent foods repeat with their servings.

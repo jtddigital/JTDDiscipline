@@ -139,6 +139,11 @@
                     </table>
                 </section>
             }
+
+            @if (_snap.RunBests.Count > 0)
+            {
+                <RunRecordsCard Bests="_snap.RunBests" Today="_today" />
+            }
         </div>
     </div>
 }
