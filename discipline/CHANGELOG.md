@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.14.0
+
+- **Copy yesterday.** On the Food screen, one tap copies all of yesterday's food onto today: each entry with its name, calories, macros and servings, at the same time of day. The button shows what yesterday holds (for example "6 entries · 2,310 kcal"), and **Undo** removes the copies straight after. On an earlier day it copies the day before that one.
+
 ## 1.13.0
 
 - **Running records:** your fastest mile, 5K, 10K, half marathon and marathon.

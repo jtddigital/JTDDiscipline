@@ -127,6 +127,44 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         Changed();
     }
 
+    /// <summary>
+    /// Copies every entry of <paramref name="from"/> onto <paramref name="to"/>: name, kcal, macros and servings, at the
+    /// same time of day [NUT-10]. Returns the new entries' ids, for Undo.
+    /// </summary>
+    public async Task<IReadOnlyList<int>> CopyDayAsync(DateOnly from, DateOnly to)
+    {
+        var (a, b) = (StartUtc(from), StartUtc(from.AddDays(1)));
+        await using var db = await dbf.CreateDbContextAsync();
+        var source = await db.Foods.AsNoTracking().Where(f => f.AtUtc >= a && f.AtUtc < b).OrderBy(f => f.AtUtc).ToListAsync();
+        DateTime At(DateTime utc)
+        {
+            var local = to.ToDateTime(TimeOnly.FromDateTime(history.ToLocal(utc)));
+            if (history.Zone.IsInvalidTime(local)) local = local.AddHours(1); // a time skipped when clocks go forward
+            return TimeZoneInfo.ConvertTimeToUtc(local, history.Zone);
+        }
+        var copies = source.Select(f => new FoodEntry
+        {
+            AtUtc = At(f.AtUtc),
+            Name = f.Name, Kcal = f.Kcal, ProteinG = f.ProteinG, CarbsG = f.CarbsG, FatG = f.FatG, Servings = f.Servings,
+        }).ToList();
+        if (copies.Count == 0) return [];
+        db.Foods.AddRange(copies);
+        await db.SaveChangesAsync();
+        Changed();
+        return copies.Select(c => c.Id).ToList();
+    }
+
+    /// <summary>Deletes several entries at once, such as a copy being undone [NUT-10].</summary>
+    public async Task DeleteManyAsync(IReadOnlyCollection<int> ids)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var rows = await db.Foods.Where(f => ids.Contains(f.Id)).ToListAsync();
+        if (rows.Count == 0) return;
+        db.Foods.RemoveRange(rows);
+        await db.SaveChangesAsync();
+        Changed();
+    }
+
     /// <summary>Validates and copies the input; kcal comes from the macros when left out (4/4/9) [NUT-01].</summary>
     private void Apply(FoodEntry row, FoodInput input, bool isNew)
     {

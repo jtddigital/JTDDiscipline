@@ -723,6 +723,9 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
 @media (max-width: 900px) { .food-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } .food-form .ff-name { grid-column: 1 / -1; } .food-form .ff-go { grid-column: 1 / -1; } }
 @media (max-width: 480px) { .food-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .food-row .food-edit { text-align: left; }
+/* Copy the day before [NUT-10] */
+.copy-day { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px; border: 1px dashed var(--line-2); border-radius: 12px; }
+.copy-day .btn { flex: none; }
 /* Servings on each entry, and its editor in place [NUT-08, NUT-09] */
 .food-row { gap: 10px; }
 .food-row .srv { display: inline-flex; align-items: center; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 2px; flex: none; }

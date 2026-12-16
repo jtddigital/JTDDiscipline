@@ -81,6 +81,21 @@
 
             <section class="card">
                 <div class="row between"><div class="label">@DayText(_day)</div><span class="muted small">@_items.Count @(_items.Count == 1 ? "entry" : "entries")</span></div>
+                @* The day before, copied in one tap, with Undo [NUT-10] *@
+                @if (_undo is { Count: > 0 } copied)
+                {
+                    <div class="copy-day" data-test="copy-done">
+                        <Icon Name="check" Class="sm accent" /><span class="grow">Copied @copied.Count @(copied.Count == 1 ? "entry" : "entries") from @(_day.AddDays(-1) == History.Today.AddDays(-1) ? "yesterday" : DayText(_day.AddDays(-1)))</span>
+                        <button class="btn sm ghost" @onclick="UndoCopyAsync"><Icon Name="undo" Class="sm" />Undo</button>
+                    </div>
+                }
+                else if (_week.Count > 1 && _week[^2] is { Entries: > 0 } prev)
+                {
+                    <div class="copy-day" data-test="copy-day">
+                        <button class="btn sm" @onclick="CopyPreviousAsync" disabled="@_copying"><Icon Name="copy" Class="sm" />@(_day == History.Today ? "Copy yesterday" : $"Copy {DayText(prev.Date)}")</button>
+                        <span class="muted small">@prev.Entries @(prev.Entries == 1 ? "entry" : "entries") · @prev.Kcal.ToString("N0") kcal</span>
+                    </div>
+                }
                 @if (_items.Count == 0)
                 {
                     <div class="muted" style="padding:12px 0">Nothing logged.</div>
@@ -213,7 +228,9 @@
     private Form _ed = new();
     private int? _editId;
     private string? _error, _editError;
-    private bool _pick;
+    private bool _pick, _copying;
+    /// <summary>The entries just copied from the day before, for Undo [NUT-10].</summary>
+    private IReadOnlyList<int>? _undo;
     private DateOnly? _pickDate;
     /// <summary>The average net over the days with food logged.</summary>
     private int AvgNet => _week.Select((d, i) => (d, i)).Where(x => x.d.Entries > 0).Select(x => x.d.Kcal - _burnedWeek[x.i]).ToList() is { Count: > 0 } n
@@ -229,6 +246,7 @@
         var today = History.Today;
         _day = DateOnly.TryParseExact(D, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var d) && d <= today ? d : today;
         Cancel();
+        _undo = null;
         await LoadAsync();
     }
 
@@ -253,10 +271,30 @@
         _loaded = true;
     }
 
+    /// <summary>Copies the day before onto the day shown [NUT-10].</summary>
+    private async Task CopyPreviousAsync()
+    {
+        _copying = true;
+        try { _undo = await Food.CopyDayAsync(_day.AddDays(-1), _day); }
+        finally { _copying = false; }
+        Cancel();
+        await LoadAsync();
+    }
+
+    private async Task UndoCopyAsync()
+    {
+        if (_undo is not { Count: > 0 } ids) return;
+        _undo = null;
+        await Food.DeleteManyAsync(ids);
+        Cancel();
+        await LoadAsync();
+    }
+
     /// <summary>Adds to the day shown, today or earlier [NUT-09].</summary>
     private async Task AddAsync()
     {
         _error = null;
+        _undo = null;
         try { await Food.AddAsync(new(_in.Name, _in.Kcal, _in.Protein, _in.Carbs, _in.Fat, _day, _in.Servings ?? 1)); }
         catch (ArgumentException ex) { _error = ex.Message; return; }
         _in = new();
@@ -267,6 +305,7 @@
     {
         if (_editId is not { } id) return;
         _editError = null;
+        _undo = null;
         try { await Food.UpdateAsync(id, new(_ed.Name, _ed.Kcal, _ed.Protein, _ed.Carbs, _ed.Fat, _ed.Date ?? _day, _ed.Servings ?? 1, _ed.Time)); }
         catch (ArgumentException ex) { _editError = ex.Message; return; }
         Cancel();
@@ -275,6 +314,7 @@
 
     private async Task RepeatAsync(FoodItem f)
     {
+        _undo = null;
         await Food.RepeatAsync(f.Id, _day);
         await LoadAsync();
     }
@@ -283,6 +323,7 @@
     private async Task ServingsAsync(FoodItem f, decimal? servings)
     {
         if (servings is not { } s) return;
+        _undo = null;
         await Food.SetServingsAsync(f.Id, s);
         if (_editId == f.Id) _ed.Servings = s;
         await LoadAsync();
@@ -312,6 +353,7 @@
 
     private async Task DeleteAsync(FoodItem f)
     {
+        _undo = null;
         await Food.DeleteAsync(f.Id);
         if (_editId == f.Id) Cancel();
         await LoadAsync();

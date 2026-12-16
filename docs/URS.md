@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.30 |
+| **Version** | 0.32 |
 | **Date** | 2026-12-09 |
-| **Status** | Baselined 2026-12-05. v1.13.0: 48 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.14.0: 49 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -40,6 +40,7 @@
 | **U20** | "The food card on Food and Today should say gross calories / net calories allowed (target + calories from exercise). Remove the cut-off kcal in the calories box. Daily food targets static or a % of calories. One totals card with the graph in it. Today configurable from Settings: cards hidden or moved up and down. The records card also in Goals" |
 | **U21** | "I want to be able to adjust the servings of a food after it's added. The phone display should have food in the bottom bar. I need to be able to adjust previous days of food." |
 | **U22** | "There should be more personal records for running. Fastest mile, 5k, 10k, half marathon, marathon." |
+| **U23** | "Add a 'copy yesterday' feature to food." |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -266,6 +267,7 @@ Added in 0.19 (U15). Food is logged by hand; there is no food database.
 | NUT-07 | Today's food card and the Food screen **shall** show the BMR (BW-04) as a baseline, apart from the kcal target: its value, and a marker at the BMR on the calorie bar (where the net part can be compared with it) and in the 7-day view. Without body stats they **shall** link to Settings to add them. The target and the left/over figures are unchanged by it. | M | U19 | With a 1,733 kcal BMR and a 2,400 target, both show "BMR 1,733" with a marker at 1,733 on the bar, and "left" is still worked out from the target. | M17 | Verified |
 | NUT-08 | Each food entry **shall** have a number of servings, 1 unless set: its kcal and macros are per serving and the day counts them times the servings. The servings **shall** be adjustable after the entry is added: by half a serving with − and + on the entry in the day's list, or to any amount from 0.1 to 50 in the entry's editor. Repeating a recent food repeats its servings. | M | U21 | "Oats" added at 150 kcal and 5 g protein, then + tapped twice, is 2 servings: the day counts 300 kcal and 10 g protein. Setting 1.5 in its editor counts 225 kcal and 7.5 g. | M19 | Verified |
 | NUT-09 | Food on earlier days **shall** be adjustable as today's is: the Food screen opens any earlier day, a day at a time or from a date picker, and on that day entries can be added, and edited (name, servings, kcal, macros, date and time) or deleted. An entry's editor **shall** open in place on the entry, so it is in view on a phone. | M | U21 | Picking Dec 1 shows Dec 1; adding 400 kcal there, and changing an entry's servings, change Dec 1's totals and its 7-day bar. Moving an entry's date to Dec 2 moves its kcal to Dec 2. | M19 | Verified |
+| NUT-10 | The Food screen **shall** copy the day before the one shown onto it in one tap (**Copy yesterday** on today; **Copy** and that day's date on an earlier day), when that day has food. Each entry is copied with its name, kcal, macros and servings, at the same time of day. Straight after copying, **Undo** **shall** remove the copies. | M | U23 | With 3 entries (1,850 kcal) yesterday, one tap adds the same 3 entries at the same times today and today counts 1,850 kcal more; Undo removes those 3 and leaves today's own entries. | M21 | Verified |
 
 ## 17. Import
 
@@ -327,6 +329,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M18 | Today layout; macro targets by %; records on Goals | TOD-02, -03 · GOAL-09 |
 | M19 | Food servings; earlier days; Food in the tab bar | NUT-05 · NUT-08 · NUT-09 · IMP-03 · IMP-05 |
 | M20 | Running records | HIS-06 |
+| M21 | Copy yesterday's food | NUT-10 |
 
 ## Change log
 
@@ -362,3 +365,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.28 | 2026-12-12 | U21 Implemented and Verified in v1.12.0: NUT-05, NUT-08 and NUT-09 (`FoodServingsTests`, `ServingTests`, `CsvImportTests`, and a browser run on desktop and phone: Food from the tab bar, − and + on an entry, 1.5 servings saved in its editor, an earlier day picked and food added there). IMP-03 and IMP-05 stay Verified with the servings column. Storage: a food entry's kcal and macros are now per serving, with a Servings column (existing entries migrate as 1 serving, so their totals are unchanged). The tab bar's labels are 10 px (9 px at 360 px or less) so its eight entries fit. |
 | 0.29 | 2026-12-13 | U22: added HIS-06 (running records: fastest mile, 5K, 10K, half marathon and marathon, from each run at its average pace); milestone M20. |
 | 0.30 | 2026-12-13 | U22 Implemented and Verified in v1.13.0: HIS-06 (`RunRecordsTests` in Core and Web, and a browser run importing four runs as a workouts CSV and checking the Running records card on History and Goals on desktop and phone). |
+| 0.31 | 2026-12-16 | U23: added NUT-10 (copy the previous day's food onto the day shown, with Undo); milestone M21. |
+| 0.32 | 2026-12-16 | U23 Implemented and Verified in v1.14.0: NUT-10 (`CopyDayTests`, and a browser run on a phone: Copy yesterday added 6 entries, 2,310 kcal, and Undo removed them). |
