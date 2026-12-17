@@ -808,3 +808,56 @@ a.tb { color: inherit; text-decoration: none; }
 .card-order { gap: 14px; }
 .card-order .ord-btns { display: inline-flex; gap: 4px; width: 76px; flex: none; }
 .card-order.off .grow { opacity: .5; }
+
+/* Labels as badges [NUT-13] */
+.lbadge { display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap;
+  background: hsl(var(--h) 45% 22%); color: hsl(var(--h) 80% 82%); border: 1px solid hsl(var(--h) 45% 32%); }
+button.lbadge { height: 28px; padding: 0 10px; cursor: pointer; }
+.lbadge.off { background: transparent; color: var(--text-2); border-color: var(--line-2); }
+.lbadge-x { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: -4px; border-radius: 50%; color: inherit; opacity: .8; }
+.lbadge-x:hover { opacity: 1; background: hsl(var(--h) 45% 30%); }
+.label-editor .le-input { flex: 1 1 180px; min-width: 160px; height: 38px; }
+.le-suggest { margin-top: 8px; }
+
+/* Food tables: scroll inside the page, both ways, on a desktop and a phone [NUT-13, NUT-14] */
+.ft-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ft-search { flex: 1 1 200px; min-width: 0; height: 40px; gap: 8px; }
+.ft-search input { min-width: 0; }
+.ft-sort { display: inline-flex; align-items: center; gap: 4px; }
+.ft-sort select.input { height: 38px; padding: 0 10px; color-scheme: dark; }
+.ft-labels { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.ft-wrap { margin-top: 10px; max-height: 380px; overflow: auto; border: 1px solid var(--line); border-radius: 12px; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.ft-table { width: 100%; min-width: 660px; border-collapse: separate; border-spacing: 0; font-size: 13.5px; }
+.ft-table th { position: sticky; top: 0; z-index: 2; background: var(--surface-2); text-align: left; font-weight: 600; font-size: 12px; color: var(--muted); border-bottom: 1px solid var(--line); padding: 0; }
+.ft-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.ft-table tr:last-child td { border-bottom: 0; }
+.ft-table .n { text-align: right; font-variant-numeric: tabular-nums; }
+.ft-th { width: 100%; display: inline-flex; align-items: center; gap: 4px; padding: 10px; font: inherit; color: inherit; white-space: nowrap; min-height: 40px; }
+.n > .ft-th { justify-content: flex-end; }
+.ft-th.on { color: var(--text); }
+/* The name stays in view while the table scrolls sideways */
+.ft-table .ft-name { position: sticky; left: 0; z-index: 1; background: var(--surface); max-width: 220px; min-width: 150px; }
+.ft-table th.ft-name { z-index: 3; background: var(--surface-2); }
+.ft-open { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; text-align: left; font-weight: 600; color: var(--text); padding: 0; min-height: 28px; }
+.ft-open:hover span { text-decoration: underline; text-underline-offset: 3px; }
+.ft-badges { min-width: 120px; }
+.ft-badges .lbadge { margin: 2px 4px 2px 0; }
+/* ... and the + stays in reach on the right */
+.ft-act { white-space: nowrap; text-align: right; width: 1%; position: sticky; right: 0; z-index: 1; background: var(--surface); padding-left: 8px !important; }
+.ft-table th.ft-act { z-index: 3; background: var(--surface-2); }
+.ft-act .btn + .btn { margin-left: 4px; }
+.ft-empty { padding: 18px 14px; }
+.ft-foot { margin-top: 6px; text-align: right; }
+@media (max-width: 760px) { .ft-table .ft-name { max-width: 150px; min-width: 130px; } .ft-wrap { max-height: 340px; } }
+
+/* My foods and recipes [NUT-11, NUT-12] */
+.lib-form { grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) repeat(4, minmax(0, 1fr)); }
+.recipe-form { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
+.recipe-item { gap: 10px; }
+.recipe-item .ri-servings { width: 92px; flex: none; height: 40px; }
+.recipe-item .ri-kcal { min-width: 72px; text-align: right; flex: none; }
+.recipe-totals .accent-row td { color: var(--text); border-top: 1px solid var(--line); }
+@media (max-width: 900px) { .lib-form { grid-template-columns: repeat(4, minmax(0, 1fr)); } .lib-form .ff-name { grid-column: 1 / -1; } }
+@media (max-width: 480px) { .lib-form, .recipe-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .recipe-form .ff-name { grid-column: 1 / -1; } }
+.remember { margin-top: 8px; align-items: center; color: var(--text-2); }
+.remember input { width: 18px; height: 18px; accent-color: var(--accent); }

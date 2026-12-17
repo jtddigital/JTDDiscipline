@@ -16,6 +16,9 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
     public DbSet<Goal> Goals => Set<Goal>();
     public DbSet<BodyWeight> BodyWeights => Set<BodyWeight>();
     public DbSet<FoodEntry> Foods => Set<FoodEntry>();
+    public DbSet<SavedFood> SavedFoods => Set<SavedFood>();
+    public DbSet<Recipe> Recipes => Set<Recipe>();
+    public DbSet<RecipeItem> RecipeItems => Set<RecipeItem>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -64,7 +67,24 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(x => x.Name).HasMaxLength(80);
             e.HasIndex(x => x.AtUtc);
+            // A log entry keeps its own values; deleting the saved food or recipe only unlinks it [NUT-11, NUT-12].
+            e.HasOne<SavedFood>().WithMany().HasForeignKey(x => x.SavedFoodId).OnDelete(DeleteBehavior.SetNull);
+            e.HasOne<Recipe>().WithMany().HasForeignKey(x => x.RecipeId).OnDelete(DeleteBehavior.SetNull);
         });
+        b.Entity<SavedFood>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Serving).HasMaxLength(40);
+            e.Property(x => x.Labels).HasMaxLength(300);
+        });
+        b.Entity<Recipe>(e =>
+        {
+            e.Property(x => x.Name).HasMaxLength(80);
+            e.Property(x => x.Labels).HasMaxLength(300);
+            e.HasMany(x => x.Items).WithOne(x => x.Recipe).HasForeignKey(x => x.RecipeId).OnDelete(DeleteBehavior.Cascade);
+        });
+        // A food a recipe uses can't be deleted [NUT-11].
+        b.Entity<RecipeItem>(e => e.HasOne(x => x.Food).WithMany().HasForeignKey(x => x.SavedFoodId).OnDelete(DeleteBehavior.Restrict));
         b.Entity<BodyWeight>(e =>
         {
             e.Property(x => x.Source).HasMaxLength(10);

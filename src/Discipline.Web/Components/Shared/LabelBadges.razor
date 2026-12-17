@@ -1,0 +1,9 @@
+@* Labels as badges, each its own color [NUT-13] *@
+@foreach (var l in Labels)
+{
+    <span class="lbadge" style="--h:@FoodLabels.Hue(l)">@l</span>
+}
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Labels { get; set; } = [];
+}

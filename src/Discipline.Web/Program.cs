@@ -31,6 +31,7 @@ builder.Services.AddSingleton<ProgramService>();
 builder.Services.AddSingleton<GoalService>();
 builder.Services.AddSingleton<BodyService>();
 builder.Services.AddSingleton<FoodService>();
+builder.Services.AddSingleton<FoodLibraryService>();
 builder.Services.AddSingleton<ExportService>();
 builder.Services.AddSingleton<ImportService>();
 builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>

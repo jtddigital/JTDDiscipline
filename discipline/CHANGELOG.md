@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.15.0
+
+- **My foods.** A new screen (Food › **My foods & recipes**) keeps the foods you log: a name, a serving size such as "1 cup", calories and macros per serving, and labels. Add, edit and delete them there. Foods you type in on the Food screen are saved to it automatically (untick **Save to My foods** to skip one), and the foods you've already logged were added once, each with its latest values. Editing a saved food doesn't change food you've already logged.
+- **Recipes.** A recipe is a set of your foods, each with its servings, and the number of servings it makes. Its calories and macros per serving add up from its foods, and follow later changes to them. Log a recipe like any food. **Duplicate** copies a recipe ("… (copy)") to make a variation. A food used in a recipe can't be deleted until it's taken out.
+- **Labels.** Give foods and recipes labels such as Breakfast, Lunch or High protein. They show as colored badges, and every food list filters by them (foods with all the labels you pick) and sorts by them.
+- **The Food screen's food table** replaces the recent-food buttons: all your foods and recipes, sorted by **last used** unless you pick another column, and filtered by search, labels, or foods versus recipes. **+** logs a serving on the day shown; tapping a name fills in the add form to change it first. It scrolls within the page, sideways and down on a phone, keeping the name and **+** in view.
+
 ## 1.14.0
 
 - **Copy yesterday.** On the Food screen, one tap copies all of yesterday's food onto today: each entry with its name, calories, macros and servings, at the same time of day. The button shows what yesterday holds (for example "6 entries · 2,310 kcal"), and **Undo** removes the copies straight after. On an earlier day it copies the day before that one.

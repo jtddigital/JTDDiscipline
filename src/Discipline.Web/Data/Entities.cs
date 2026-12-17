@@ -296,4 +296,45 @@ public class FoodEntry
     public decimal? CarbsG { get; set; }
     public decimal? FatG { get; set; }
     public decimal Servings { get; set; } = 1;
+    /// <summary>The saved food or recipe it was logged from, for "last used" [NUT-11, NUT-12, NUT-14]; its values are its own.</summary>
+    public int? SavedFoodId { get; set; }
+    public int? RecipeId { get; set; }
+}
+
+/// <summary>A food in My foods [NUT-11]: kcal and macros per serving, and labels [NUT-13].</summary>
+public class SavedFood
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    /// <summary>What one serving is, such as "1 cup"; optional.</summary>
+    public string Serving { get; set; } = "";
+    public int Kcal { get; set; }
+    public decimal? ProteinG { get; set; }
+    public decimal? CarbsG { get; set; }
+    public decimal? FatG { get; set; }
+    /// <summary>Comma-separated labels [NUT-13].</summary>
+    public string Labels { get; set; } = "";
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+}
+
+/// <summary>A recipe [NUT-12]: saved foods, each with servings, making <see cref="Yield"/> servings.</summary>
+public class Recipe
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "";
+    public string Labels { get; set; } = "";
+    public decimal Yield { get; set; } = 1;
+    public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
+    public List<RecipeItem> Items { get; set; } = [];
+}
+
+public class RecipeItem
+{
+    public int Id { get; set; }
+    public int RecipeId { get; set; }
+    public Recipe? Recipe { get; set; }
+    public int SavedFoodId { get; set; }
+    public SavedFood? Food { get; set; }
+    public decimal Servings { get; set; } = 1;
+    public int Order { get; set; }
 }

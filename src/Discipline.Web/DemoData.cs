@@ -115,6 +115,29 @@ public static class DemoData
                     });
                 }
             await db.SaveChangesAsync();
+
+            // My foods from that log, with labels, and a recipe [NUT-11, NUT-12, NUT-13]
+            db.Settings.RemoveRange(db.Settings.Where(x => x.Key == FoodLibraryService.BackfillKey));
+            await db.SaveChangesAsync();
+            await FoodLibraryService.BackfillAsync(db);
+            var labels = new Dictionary<string, string>
+            {
+                ["Oats and berries"] = "Breakfast", ["Protein shake"] = "High protein,Snack", ["Chicken rice bowl"] = "Lunch,High protein",
+                ["Greek yogurt"] = "Snack,High protein", ["Salmon and potatoes"] = "Dinner", ["Dark chocolate"] = "Snack,Treat",
+            };
+            foreach (var f in db.SavedFoods) f.Labels = labels.GetValueOrDefault(f.Name, "");
+            var oats = new SavedFood { Name = "Rolled oats", Serving = "1/2 cup", Kcal = 150, ProteinG = 5, CarbsG = 27, FatG = 3, Labels = "Breakfast" };
+            var milk = new SavedFood { Name = "Milk", Serving = "1 cup", Kcal = 100, ProteinG = 8, CarbsG = 12, FatG = 2.5m };
+            var berries = new SavedFood { Name = "Blueberries", Serving = "1/2 cup", Kcal = 42, ProteinG = 0.5m, CarbsG = 11, FatG = 0.2m, Labels = "Fruit" };
+            db.SavedFoods.AddRange(oats, milk, berries);
+            await db.SaveChangesAsync();
+            db.Recipes.Add(new Recipe
+            {
+                Name = "Overnight oats", Labels = "Breakfast", Yield = 2,
+                Items = [new() { SavedFoodId = oats.Id, Servings = 2, Order = 0 }, new() { SavedFoodId = milk.Id, Servings = 2, Order = 1 },
+                         new() { SavedFoodId = berries.Id, Servings = 1, Order = 2 }],
+            });
+            await db.SaveChangesAsync();
         }
         await settings.SetAsync(SettingsService.Keys.FoodKcalTarget, 2400);
         await settings.SetAsync(SettingsService.Keys.FoodProteinTarget, 180);

@@ -233,12 +233,22 @@ namespace Discipline.Web.Data.Migrations
                     b.Property<decimal?>("ProteinG")
                         .HasColumnType("TEXT");
 
+                    b.Property<int?>("RecipeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("SavedFoodId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<decimal>("Servings")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 
                     b.HasIndex("AtUtc");
+
+                    b.HasIndex("RecipeId");
+
+                    b.HasIndex("SavedFoodId");
 
                     b.ToTable("Foods");
                 });
@@ -337,6 +347,101 @@ namespace Discipline.Web.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("LiftTracks");
+                });
+
+            modelBuilder.Entity("Discipline.Web.Data.Recipe", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Labels")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal>("Yield")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Recipes");
+                });
+
+            modelBuilder.Entity("Discipline.Web.Data.RecipeItem", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Order")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("RecipeId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("SavedFoodId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal>("Servings")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipeId");
+
+                    b.HasIndex("SavedFoodId");
+
+                    b.ToTable("RecipeItems");
+                });
+
+            modelBuilder.Entity("Discipline.Web.Data.SavedFood", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<decimal?>("CarbsG")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("FatG")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Kcal")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Labels")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.Property<decimal?>("ProteinG")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Serving")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SavedFoods");
                 });
 
             modelBuilder.Entity("Discipline.Web.Data.Session", b =>
@@ -612,6 +717,19 @@ namespace Discipline.Web.Data.Migrations
                     b.Navigation("WorkoutDay");
                 });
 
+            modelBuilder.Entity("Discipline.Web.Data.FoodEntry", b =>
+                {
+                    b.HasOne("Discipline.Web.Data.Recipe", null)
+                        .WithMany()
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("Discipline.Web.Data.SavedFood", null)
+                        .WithMany()
+                        .HasForeignKey("SavedFoodId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
             modelBuilder.Entity("Discipline.Web.Data.Goal", b =>
                 {
                     b.HasOne("Discipline.Web.Data.Exercise", "Exercise")
@@ -621,6 +739,25 @@ namespace Discipline.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Exercise");
+                });
+
+            modelBuilder.Entity("Discipline.Web.Data.RecipeItem", b =>
+                {
+                    b.HasOne("Discipline.Web.Data.Recipe", "Recipe")
+                        .WithMany("Items")
+                        .HasForeignKey("RecipeId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("Discipline.Web.Data.SavedFood", "Food")
+                        .WithMany()
+                        .HasForeignKey("SavedFoodId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Food");
+
+                    b.Navigation("Recipe");
                 });
 
             modelBuilder.Entity("Discipline.Web.Data.SessionExercise", b =>
@@ -662,6 +799,11 @@ namespace Discipline.Web.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Program");
+                });
+
+            modelBuilder.Entity("Discipline.Web.Data.Recipe", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Discipline.Web.Data.Session", b =>

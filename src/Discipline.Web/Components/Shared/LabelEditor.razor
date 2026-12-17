@@ -1,0 +1,48 @@
+@* Labels for a food or recipe: type one and press Enter (or a comma), tap × to remove, or tap a label in use [NUT-13] *@
+<div class="label-editor">
+    <div class="row gap6 wrap-row">
+        @foreach (var l in Value)
+        {
+            <span class="lbadge" style="--h:@FoodLabels.Hue(l)">@l<button type="button" class="lbadge-x" aria-label="Remove label @l" @onclick="() => Remove(l)"><Icon Name="x" Class="sm" /></button></span>
+        }
+        <div class="input le-input"><input placeholder="@(Value.Count == 0 ? "Add a label, e.g. Breakfast" : "Add a label")" maxlength="60" aria-label="Add a label" @bind="_draft" @bind:event="oninput" @onkeydown="KeyAsync" @onblur="CommitAsync" /></div>
+    </div>
+    @if (Unused.Count > 0)
+    {
+        <div class="row gap6 wrap-row le-suggest">
+            <span class="muted small">In use:</span>
+            @foreach (var s in Unused)
+            {
+                <button type="button" class="lbadge off" style="--h:@FoodLabels.Hue(s)" aria-label="Add label @s" @onclick="() => AddAsync(s)">+ @s</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<string> Value { get; set; } = [];
+    [Parameter] public EventCallback<IReadOnlyList<string>> ValueChanged { get; set; }
+    /// <summary>Labels already used on other foods and recipes.</summary>
+    [Parameter] public IReadOnlyList<string> Suggestions { get; set; } = [];
+
+    private string? _draft;
+
+    private List<string> Unused => Suggestions.Where(s => Value.All(v => !v.Equals(s, StringComparison.OrdinalIgnoreCase))).Take(12).ToList();
+
+    private async Task KeyAsync(KeyboardEventArgs e)
+    {
+        if (e.Key is "Enter" or ",") await CommitAsync();
+    }
+
+    private async Task CommitAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_draft)) return;
+        var parts = _draft.Split(',');
+        _draft = null;
+        await ValueChanged.InvokeAsync(FoodLabels.Clean(Value.Concat(parts)));
+    }
+
+    private Task AddAsync(string label) => ValueChanged.InvokeAsync(FoodLabels.Clean(Value.Append(label)));
+
+    private Task Remove(string label) => ValueChanged.InvokeAsync(Value.Where(v => v != label).ToList());
+}

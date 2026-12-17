@@ -20,7 +20,7 @@ public sealed record FoodItem(int Id, DateTime Local, string Name, int ServingKc
 /// servings, and the day and optionally the time [NUT-09].
 /// </summary>
 public sealed record FoodInput(string? Name, int? Kcal, decimal? ProteinG = null, decimal? CarbsG = null, decimal? FatG = null, DateOnly? Date = null,
-    decimal Servings = 1, TimeOnly? Time = null);
+    decimal Servings = 1, TimeOnly? Time = null, int? SavedFoodId = null, int? RecipeId = null, bool Remember = false);
 
 /// <summary>A day's food [NUT-02].</summary>
 public sealed record FoodDay(DateOnly Date, int Kcal, decimal ProteinG, decimal CarbsG, decimal FatG, int Entries);
@@ -76,11 +76,27 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         return rows.DistinctBy(f => f.Name.ToLowerInvariant()).Take(take).Select(ToItem).ToList();
     }
 
+    /// <summary>
+    /// Logs food. It links to the saved food or recipe it came from; a named food typed in with <see cref="FoodInput.Remember"/>
+    /// links to the saved food of that name, or is saved to My foods [NUT-11].
+    /// </summary>
     public async Task<int> AddAsync(FoodInput input)
     {
-        var row = new FoodEntry();
+        var row = new FoodEntry { SavedFoodId = input.SavedFoodId, RecipeId = input.RecipeId };
         Apply(row, input, isNew: true);
         await using var db = await dbf.CreateDbContextAsync();
+        if (row.SavedFoodId is null && row.RecipeId is null && input.Remember && row.Name.Length > 0)
+        {
+            var lower = row.Name.ToLower();
+            var saved = await db.SavedFoods.FirstOrDefaultAsync(f => f.Name.ToLower() == lower);
+            if (saved is null)
+            {
+                saved = new SavedFood { Name = row.Name, Kcal = row.Kcal, ProteinG = row.ProteinG, CarbsG = row.CarbsG, FatG = row.FatG };
+                db.SavedFoods.Add(saved);
+                await db.SaveChangesAsync();
+            }
+            row.SavedFoodId = saved.Id;
+        }
         db.Foods.Add(row);
         await db.SaveChangesAsync();
         Changed();
@@ -92,7 +108,7 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
     {
         await using var db = await dbf.CreateDbContextAsync();
         var f = await db.Foods.AsNoTracking().FirstAsync(x => x.Id == id);
-        return await AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG, day, f.Servings));
+        return await AddAsync(new(f.Name, f.Kcal, f.ProteinG, f.CarbsG, f.FatG, day, f.Servings, SavedFoodId: f.SavedFoodId, RecipeId: f.RecipeId));
     }
 
     /// <summary>Changes an entry's servings, its kcal and macros per serving unchanged [NUT-08].</summary>
@@ -146,6 +162,7 @@ public sealed class FoodService(IDbContextFactory<AppDb> dbf, AppEvents events, 
         {
             AtUtc = At(f.AtUtc),
             Name = f.Name, Kcal = f.Kcal, ProteinG = f.ProteinG, CarbsG = f.CarbsG, FatG = f.FatG, Servings = f.Servings,
+            SavedFoodId = f.SavedFoodId, RecipeId = f.RecipeId,
         }).ToList();
         if (copies.Count == 0) return [];
         db.Foods.AddRange(copies);

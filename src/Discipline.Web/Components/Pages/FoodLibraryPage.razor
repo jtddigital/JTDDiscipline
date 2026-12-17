@@ -1,0 +1,159 @@
+@page "/food/library"
+@inherits LiveComponent
+@inject FoodLibraryService Library
+@inject NavigationManager Nav
+
+<PageTitle>My foods · Discipline</PageTitle>
+
+@* My foods and recipes, with labels [NUT-11, NUT-12, NUT-13] *@
+<Back Href="food" Label="Food" />
+<div class="head">
+    <div>
+        <h1>My foods</h1>
+        <div class="sub">Foods and recipes you log, with their calories and macros per serving.</div>
+    </div>
+    <div class="row gap8">
+        @if (Recipes)
+        {
+            <a class="btn primary" href="food/recipes/new"><Icon Name="plus" />New recipe</a>
+        }
+        else
+        {
+            <button class="btn primary" @onclick="NewFood"><Icon Name="plus" />New food</button>
+        }
+    </div>
+</div>
+
+<div class="seg" role="tablist" aria-label="Foods or recipes" style="margin-bottom:16px">
+    <a role="tab" aria-selected="@(Recipes ? "false" : "true")" class="@(Recipes ? "" : "on")" href="food/library">Foods <span class="muted" style="margin-left:6px">@_foods.Count</span></a>
+    <a role="tab" aria-selected="@(Recipes ? "true" : "false")" class="@(Recipes ? "on" : "")" href="food/library?t=recipes">Recipes <span class="muted" style="margin-left:6px">@_recipes.Count</span></a>
+</div>
+
+@if (_loaded)
+{
+    <div class="col gap20">
+        @if (!Recipes && _edit is not null)
+        {
+            <section class="card col gap12" data-test="food-editor">
+                <div class="row between"><div class="label">@(_edit.Id is null ? "New food" : "Edit food")</div><button class="link-muted" @onclick="() => _edit = null">Cancel</button></div>
+                <div class="food-form lib-form">
+                    <label class="field ff-name"><span>Name</span><div class="input"><input maxlength="80" placeholder="e.g. Greek yogurt" aria-label="Name" @bind="_edit.Name" /></div></label>
+                    <label class="field"><span>Serving</span><div class="input"><input maxlength="40" placeholder="e.g. 1 cup" aria-label="Serving size" @bind="_edit.Serving" /></div></label>
+                    <label class="field"><span>Calories</span><div class="input"><input type="number" inputmode="numeric" min="1" max="20000" placeholder="@(_edit.MacroKcal?.ToString() ?? "")" aria-label="Calories per serving" @bind="_edit.Kcal" @bind:event="oninput" /></div></label>
+                    <label class="field"><span>Protein</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Protein in grams" @bind="_edit.Protein" @bind:event="oninput" /><span>g</span></div></label>
+                    <label class="field"><span>Carbs</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Carbs in grams" @bind="_edit.Carbs" @bind:event="oninput" /><span>g</span></div></label>
+                    <label class="field"><span>Fat</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0" aria-label="Fat in grams" @bind="_edit.Fat" @bind:event="oninput" /><span>g</span></div></label>
+                </div>
+                <div class="field"><span>Labels</span><LabelEditor Value="_edit.Labels" ValueChanged="v => _edit.Labels = v" Suggestions="_labels" /></div>
+                <div class="muted small">Calories and macros are per serving. Leave calories blank to work them out from the macros.@(_edit.Id is not null ? " Changes don't alter food you've already logged." : "")</div>
+                @if (_error is { } err) { <div class="small" style="color:var(--amber)" data-test="lib-error">@err</div> }
+                <div class="row between gap10 wrap-row">
+                    @if (_edit.Id is { } id)
+                    {
+                        <button class="btn sm ghost danger" @onclick="() => DeleteFoodAsync(id)"><Icon Name="trash" Class="sm" />Delete</button>
+                    }
+                    else { <span></span> }
+                    <button class="btn primary" @onclick="SaveFoodAsync"><Icon Name="check" />Save</button>
+                </div>
+            </section>
+        }
+
+        <section class="card">
+            @if (Recipes)
+            {
+                <FoodTable Rows="_recipes" DefaultSort="FoodSort.Name" What="Recipes" Test="recipe-table" OpenLabel="Open"
+                           Empty="No recipes yet. A recipe groups foods, such as overnight oats from oats, milk and berries."
+                           OnOpen="@(r => Nav.NavigateTo($"food/recipes/{r.Id}"))" OnDuplicate="DuplicateAsync" />
+            }
+            else
+            {
+                <FoodTable Rows="_foods" DefaultSort="FoodSort.Name" What="Foods" Test="lib-table"
+                           Empty="No foods yet. Foods you add on the Food screen are saved here." OnOpen="EditFood" />
+            }
+        </section>
+    </div>
+}
+
+@code {
+    [SupplyParameterFromQuery(Name = "t")] public string? T { get; set; }
+    private bool Recipes => T == "recipes";
+
+    private sealed class Draft
+    {
+        public int? Id { get; set; }
+        public string? Name { get; set; }
+        public string? Serving { get; set; }
+        public int? Kcal { get; set; }
+        public decimal? Protein { get; set; }
+        public decimal? Carbs { get; set; }
+        public decimal? Fat { get; set; }
+        public IReadOnlyList<string> Labels { get; set; } = [];
+        public int? MacroKcal => Nutrition.KcalFromMacros(Protein, Carbs, Fat);
+    }
+
+    private bool _loaded;
+    private IReadOnlyList<LibraryRow> _foods = [], _recipes = [];
+    private IReadOnlyList<string> _labels = [];
+    private Draft? _edit;
+    private string? _error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        _edit = null;
+        _error = null;
+        await LoadAsync();
+    }
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind == AppEventKind.FoodChanged) await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        var rows = await Library.RowsAsync();
+        _foods = rows.Where(r => r.Kind == FoodKind.Food).ToList();
+        _recipes = rows.Where(r => r.Kind == FoodKind.Recipe).ToList();
+        _labels = FoodRows.AllLabels(rows);
+        _loaded = true;
+    }
+
+    private void NewFood()
+    {
+        _error = null;
+        _edit = new();
+    }
+
+    private static decimal? Tidy(decimal? v) => v is { } x ? x / 1.000000000000000000000000000000000m : null;
+
+    private void EditFood(LibraryRow r)
+    {
+        _error = null;
+        _edit = new() { Id = r.Id, Name = r.Name, Serving = r.Serving, Kcal = r.Kcal, Protein = Tidy(r.ProteinG), Carbs = Tidy(r.CarbsG), Fat = Tidy(r.FatG), Labels = r.Labels };
+    }
+
+    private async Task SaveFoodAsync()
+    {
+        if (_edit is not { } d) return;
+        _error = null;
+        try { await Library.SaveFoodAsync(new(d.Id, d.Name, d.Serving, d.Kcal, d.Protein, d.Carbs, d.Fat, d.Labels)); }
+        catch (ArgumentException ex) { _error = ex.Message; return; }
+        _edit = null;
+        await LoadAsync();
+    }
+
+    private async Task DeleteFoodAsync(int id)
+    {
+        _error = null;
+        try { await Library.DeleteFoodAsync(id); }
+        catch (ArgumentException ex) { _error = ex.Message; return; }
+        _edit = null;
+        await LoadAsync();
+    }
+
+    private async Task DuplicateAsync(LibraryRow r)
+    {
+        var id = await Library.DuplicateRecipeAsync(r.Id);
+        Nav.NavigateTo($"food/recipes/{id}");
+    }
+}

@@ -1,0 +1,186 @@
+@page "/food/recipes/new"
+@page "/food/recipes/{Id:int}"
+@inherits LiveComponent
+@inject FoodLibraryService Library
+@inject NavigationManager Nav
+
+<PageTitle>@(Id is null ? "New recipe" : _name ?? "Recipe") · Discipline</PageTitle>
+
+@* A recipe: saved foods with servings, making a number of servings; its totals follow its foods [NUT-12] *@
+<Back Href="food/library?t=recipes" Label="Recipes" />
+@if (_missing)
+{
+    <section class="card empty"><h3>That recipe was deleted</h3><p><a class="link" href="food/library?t=recipes">Back to recipes</a></p></section>
+}
+else if (_loaded)
+{
+    var whole = RecipeMath.Whole(Parts);
+    var each = RecipeMath.PerServing(Parts, _yield is > 0 ? _yield.Value : 1);
+    <div class="head">
+        <div><h1>@(Id is null ? "New recipe" : _name)</h1><div class="sub">Foods from My foods, and how many servings it makes.</div></div>
+        <div class="row gap8 wrap-row">
+            @if (Id is { } rid)
+            {
+                <button class="btn ghost" disabled="@Dirty" title="@(Dirty ? "Save your changes first" : "A copy with the same foods and labels")" @onclick="() => DuplicateAsync(rid)"><Icon Name="copy" />Duplicate</button>
+            }
+            <button class="btn primary" @onclick="SaveAsync" data-test="recipe-save"><Icon Name="check" />Save</button>
+        </div>
+    </div>
+    @if (Id is not null && Dirty) { <div class="muted small" style="margin:-6px 0 12px" data-test="recipe-dirty">Unsaved changes. Save them to duplicate this recipe.</div> }
+    @if (_error is { } err) { <div class="small" style="color:var(--amber);margin:-6px 0 12px" data-test="recipe-error">@err</div> }
+
+    <div class="grid-body">
+        <div class="col gap20">
+            <section class="card col gap12">
+                <div class="food-form recipe-form">
+                    <label class="field ff-name"><span>Name</span><div class="input"><input maxlength="80" placeholder="e.g. Overnight oats" aria-label="Recipe name" @bind="_name" /></div></label>
+                    <label class="field"><span>Makes</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0.1" max="100" aria-label="Servings it makes" @bind="_yield" @bind:event="oninput" /><span>servings</span></div></label>
+                </div>
+                <div class="field"><span>Labels</span><LabelEditor Value="_labels" ValueChanged="v => _labels = v" Suggestions="_allLabels" /></div>
+            </section>
+
+            <section class="card" data-test="recipe-items">
+                <div class="row between"><div class="label">Foods in it</div><span class="muted small">@_items.Count @(_items.Count == 1 ? "food" : "foods")</span></div>
+                @if (_items.Count == 0)
+                {
+                    <div class="muted" style="padding:12px 0">Add foods from the list@(_foodRows.Count == 0 ? " (save some in My foods first)" : "").</div>
+                }
+                @foreach (var it in _items)
+                {
+                    <div class="list-row recipe-item" data-food="@it.FoodId">
+                        <div class="grow" style="min-width:0">
+                            <div style="font-weight:600" class="ellipsis">@it.Name</div>
+                            <div class="muted small ellipsis">@(it.Serving.Length > 0 ? it.Serving + " · " : "")@it.Kcal.ToString("N0") kcal a serving</div>
+                        </div>
+                        <div class="input ri-servings"><input type="number" inputmode="decimal" step="any" min="0.1" max="50" aria-label="Servings of @it.Name" @bind="it.Servings" @bind:event="oninput" /><span>×</span></div>
+                        <b class="num ri-kcal">@Nutrition.Kcal(it.Kcal, it.Servings ?? 0).ToString("N0")<small class="muted"> kcal</small></b>
+                        <button class="btn icon sm ghost" aria-label="Take @it.Name out" @onclick="() => _items.Remove(it)"><Icon Name="x" Class="sm" /></button>
+                    </div>
+                }
+            </section>
+
+            <section class="card" data-test="recipe-totals">
+                <table class="tbl recipe-totals">
+                    <tr><th></th><th class="n">kcal</th><th class="n">Protein</th><th class="n">Carbs</th><th class="n">Fat</th></tr>
+                    <tr><td>Whole recipe</td><td class="n">@whole.Kcal.ToString("N0")</td><td class="n">@FoodRows.Grams(whole.ProteinG)</td><td class="n">@FoodRows.Grams(whole.CarbsG)</td><td class="n">@FoodRows.Grams(whole.FatG)</td></tr>
+                    <tr class="accent-row"><td><b>A serving</b>@((_yield ?? 1) != 1 ? $" (1 of {Nutrition.ServingsText(_yield ?? 1)})" : "")</td><td class="n" data-test="recipe-each-kcal"><b>@each.Kcal.ToString("N0")</b></td><td class="n" data-test="recipe-each-p">@FoodRows.Grams(each.ProteinG)</td><td class="n">@FoodRows.Grams(each.CarbsG)</td><td class="n">@FoodRows.Grams(each.FatG)</td></tr>
+                </table>
+                <div class="muted small" style="margin-top:8px">Grams are totals of each food's macros. When you change a food in My foods, this recipe follows; food you've already logged doesn't change.</div>
+            </section>
+
+            @if (Id is { } did)
+            {
+                <div>
+                    @if (_confirmDelete)
+                    {
+                        <button class="btn danger" @onclick="() => DeleteAsync(did)"><Icon Name="trash" />Delete @_name</button>
+                        <button class="link-muted" style="margin-left:12px" @onclick="() => _confirmDelete = false">Keep it</button>
+                    }
+                    else
+                    {
+                        <button class="btn ghost danger" @onclick="() => _confirmDelete = true"><Icon Name="trash" />Delete recipe</button>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="col gap20">
+            <section class="card">
+                <div class="row between" style="margin-bottom:10px"><div class="label">Add foods</div><a class="link-muted" href="food/library">My foods<Icon Name="right" Class="sm" /></a></div>
+                <FoodTable Rows="_foodRows" DefaultSort="FoodSort.Name" What="Foods to add" Test="recipe-add" OpenLabel="Add"
+                           Empty="No foods in My foods yet." OnOpen="AddFood" OnAdd="AddFood" />
+            </section>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public int? Id { get; set; }
+
+    private sealed class Item
+    {
+        public int FoodId { get; init; }
+        public string Name { get; init; } = "";
+        public string Serving { get; init; } = "";
+        public int Kcal { get; init; }
+        public decimal? ProteinG { get; init; }
+        public decimal? CarbsG { get; init; }
+        public decimal? FatG { get; init; }
+        public decimal? Servings { get; set; } = 1;
+    }
+
+    private bool _loaded, _missing, _confirmDelete;
+    private string? _name, _error;
+    private decimal? _yield = 1;
+    private IReadOnlyList<string> _labels = [], _allLabels = [];
+    private List<Item> _items = [];
+    private IReadOnlyList<LibraryRow> _foodRows = [];
+
+    /// <summary>What was loaded, to tell unsaved changes: Duplicate copies the saved recipe [NUT-12].</summary>
+    private string _saved = "";
+    private string Snapshot => string.Join('|', _name, _yield, string.Join(',', _labels), string.Join(';', _items.Select(i => $"{i.FoodId}x{i.Servings}")));
+    private bool Dirty => Snapshot != _saved;
+
+    private IEnumerable<RecipePart> Parts => _items.Select(i => new RecipePart(i.Kcal, i.ProteinG, i.CarbsG, i.FatG, i.Servings ?? 0));
+
+    protected override async Task OnParametersSetAsync()
+    {
+        (_missing, _confirmDelete, _error) = (false, false, null);
+        if (Id is { } id)
+        {
+            if (await Library.GetRecipeAsync(id) is not { } r) { _missing = true; _loaded = true; return; }
+            (_name, _yield, _labels) = (r.Name, r.Yield / 1.000000000000000000000000000000000m, r.Labels);
+            _items = r.Items.Select(i => new Item
+            {
+                FoodId = i.FoodId, Name = i.Name, Serving = i.Serving, Kcal = i.Kcal, ProteinG = i.ProteinG, CarbsG = i.CarbsG, FatG = i.FatG,
+                Servings = i.Servings / 1.000000000000000000000000000000000m,
+            }).ToList();
+        }
+        else (_name, _yield, _labels, _items) = (null, 1, [], []);
+        _saved = Snapshot;
+        await LoadRowsAsync();
+        _loaded = true;
+    }
+
+    protected override async Task OnAppEventAsync(AppEvent e)
+    {
+        if (e.Kind == AppEventKind.FoodChanged) await LoadRowsAsync(); // the picker; the draft stays as edited
+    }
+
+    private async Task LoadRowsAsync()
+    {
+        var rows = await Library.RowsAsync();
+        _foodRows = rows.Where(r => r.Kind == FoodKind.Food).ToList();
+        _allLabels = FoodRows.AllLabels(rows);
+    }
+
+    /// <summary>Adds a food with 1 serving, or a serving more if it's in already.</summary>
+    private void AddFood(LibraryRow r)
+    {
+        if (_items.FirstOrDefault(i => i.FoodId == r.Id) is { } have) { have.Servings = (have.Servings ?? 0) + 1; return; }
+        _items.Add(new() { FoodId = r.Id, Name = r.Name, Serving = r.Serving, Kcal = r.Kcal, ProteinG = r.ProteinG, CarbsG = r.CarbsG, FatG = r.FatG });
+    }
+
+    private async Task SaveAsync()
+    {
+        _error = null;
+        try
+        {
+            await Library.SaveRecipeAsync(new(Id, _name, _labels, _yield ?? 0, _items.Select(i => new RecipeDraftItem(i.FoodId, i.Servings ?? 0)).ToList()));
+        }
+        catch (ArgumentException ex) { _error = ex.Message; return; }
+        Nav.NavigateTo("food/library?t=recipes");
+    }
+
+    private async Task DuplicateAsync(int id)
+    {
+        var copy = await Library.DuplicateRecipeAsync(id);
+        Nav.NavigateTo($"food/recipes/{copy}");
+    }
+
+    private async Task DeleteAsync(int id)
+    {
+        await Library.DeleteRecipeAsync(id);
+        Nav.NavigateTo("food/library?t=recipes");
+    }
+}

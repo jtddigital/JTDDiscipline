@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.32 |
+| **Version** | 0.34 |
 | **Date** | 2026-12-09 |
-| **Status** | Baselined 2026-12-05. v1.14.0: 49 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.15.0: 53 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -41,6 +41,7 @@
 | **U21** | "I want to be able to adjust the servings of a food after it's added. The phone display should have food in the bottom bar. I need to be able to adjust previous days of food." |
 | **U22** | "There should be more personal records for running. Fastest mile, 5k, 10k, half marathon, marathon." |
 | **U23** | "Add a 'copy yesterday' feature to food." |
+| **U24** | "Introduce the concept of recipes. A recipe is a collection of foods under a single item that can be used like a food. Recipes can be duplicated. Recipes aggregate the calories and macros of the foods contained within. Create a page for managing and configuring foods. Add labels to foods (used badges to display) but in the configure page they can be sorted and filtered by labels and same in the recipe config. The add food badge on the food page is going to get unwieldy, replace it with a scrollable table (also scrollable from phone) that can be sorted and filtered, just like the new recipe and food config. Have its default sorting be for 'last used'. The…" (the message ended there) |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -268,6 +269,10 @@ Added in 0.19 (U15). Food is logged by hand; there is no food database.
 | NUT-08 | Each food entry **shall** have a number of servings, 1 unless set: its kcal and macros are per serving and the day counts them times the servings. The servings **shall** be adjustable after the entry is added: by half a serving with − and + on the entry in the day's list, or to any amount from 0.1 to 50 in the entry's editor. Repeating a recent food repeats its servings. | M | U21 | "Oats" added at 150 kcal and 5 g protein, then + tapped twice, is 2 servings: the day counts 300 kcal and 10 g protein. Setting 1.5 in its editor counts 225 kcal and 7.5 g. | M19 | Verified |
 | NUT-09 | Food on earlier days **shall** be adjustable as today's is: the Food screen opens any earlier day, a day at a time or from a date picker, and on that day entries can be added, and edited (name, servings, kcal, macros, date and time) or deleted. An entry's editor **shall** open in place on the entry, so it is in view on a phone. | M | U21 | Picking Dec 1 shows Dec 1; adding 400 kcal there, and changing an entry's servings, change Dec 1's totals and its 7-day bar. Moving an entry's date to Dec 2 moves its kcal to Dec 2. | M19 | Verified |
 | NUT-10 | The Food screen **shall** copy the day before the one shown onto it in one tap (**Copy yesterday** on today; **Copy** and that day's date on an earlier day), when that day has food. Each entry is copied with its name, kcal, macros and servings, at the same time of day. Straight after copying, **Undo** **shall** remove the copies. | M | U23 | With 3 entries (1,850 kcal) yesterday, one tap adds the same 3 entries at the same times today and today counts 1,850 kcal more; Undo removes those 3 and leaves today's own entries. | M21 | Verified |
+| NUT-11 | The app **shall** keep a library of foods, **My foods**: each with a name, an optional serving size (such as "1 cup"), kcal and optional macros per serving, and labels (NUT-13). A My foods screen, opened from the Food screen, **shall** add, edit and delete them; names are unique, case ignored. A named food added on the Food screen **shall** be saved to My foods unless the user unticks it, or linked to the saved food of that name. Food logged before this is added to My foods once, each name with its latest values. Editing or deleting a saved food **shall not** change food already logged; deleting one that a recipe uses **shall** be refused, naming the recipes. | M | U24 | Adding "Greek yogurt" at 150 kcal and 15 g protein lists it in My foods; editing it to 160 kcal leaves the 150 kcal already logged; deleting "Oats" while "Overnight oats" uses it is refused. | M22 | Verified |
+| NUT-12 | A **recipe** **shall** group saved foods, each with a number of servings, and say how many servings it makes (1 unless set). Its kcal and macros per serving **shall** be the sum of its foods' over the servings it makes, following later changes to those foods. A recipe **shall** be logged like a food (with servings, NUT-08), the entry keeping its values at that time. Recipes are added, edited and deleted on the My foods screen, and **shall** be duplicated in one tap: a copy named "… (copy)" with the same foods, servings and labels. | M | U24 | "Overnight oats" of 1 serving of Oats (300 kcal, 10 g protein) and 2 of Milk (100 kcal, 8 g), making 2 servings, is 250 kcal and 13 g protein a serving; logging 1 serving counts 250 kcal; Duplicate gives "Overnight oats (copy)" with the same 2 foods. | M22 | Verified |
+| NUT-13 | Foods and recipes **shall** carry **labels**, free text such as Breakfast or High protein, shown as badges wherever they are listed. Their lists on the My foods screen **shall** be filtered by labels (those with every label chosen) and by name, and sorted by name, kcal, protein, carbs, fat, labels or last used. | M | U24 | With 2 foods labelled Breakfast, choosing Breakfast lists only those 2; sorting by protein puts the most protein first. | M22 | Verified |
+| NUT-14 | On the Food screen a table of My foods and recipes **shall** replace the recent-food buttons. It **shall** scroll within the page on a desktop and a phone, be sorted and filtered as in NUT-13 and by kind (foods or recipes), and be sorted by **last used** unless the user picks another order. One tap **shall** log a serving of a row on the day shown; tapping its name **shall** fill the add form with it, to change before adding. | M | U24 | The food logged most recently is first; choosing the Lunch label shows only those labelled Lunch; + on "Overnight oats" logs 250 kcal on the day shown; at 390 px the table scrolls sideways and down while the page does not scroll sideways. | M22 | Verified |
 
 ## 17. Import
 
@@ -330,6 +335,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M19 | Food servings; earlier days; Food in the tab bar | NUT-05 · NUT-08 · NUT-09 · IMP-03 · IMP-05 |
 | M20 | Running records | HIS-06 |
 | M21 | Copy yesterday's food | NUT-10 |
+| M22 | My foods, recipes and labels | NUT-11 · NUT-12 · NUT-13 · NUT-14 |
 
 ## Change log
 
@@ -367,3 +373,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.30 | 2026-12-13 | U22 Implemented and Verified in v1.13.0: HIS-06 (`RunRecordsTests` in Core and Web, and a browser run importing four runs as a workouts CSV and checking the Running records card on History and Goals on desktop and phone). |
 | 0.31 | 2026-12-16 | U23: added NUT-10 (copy the previous day's food onto the day shown, with Undo); milestone M21. |
 | 0.32 | 2026-12-16 | U23 Implemented and Verified in v1.14.0: NUT-10 (`CopyDayTests`, and a browser run on a phone: Copy yesterday added 6 entries, 2,310 kcal, and Undo removed them). |
+| 0.33 | 2026-12-17 | U24: added NUT-11 (My foods), NUT-12 (recipes), NUT-13 (labels, filtering and sorting) and NUT-14 (the Food screen's table of foods and recipes, by last used, replacing the recent-food buttons); milestone M22. The request was cut off at its last word; the rest is to be confirmed. |
+| 0.34 | 2026-12-17 | U24 Implemented and Verified in v1.15.0: NUT-11, NUT-12, NUT-13 and NUT-14 (`FoodLibraryTests` in Core and Web, and a browser run on desktop and phone: filtering by Breakfast and sorting by protein, + on a recipe, filling the form from a row, a new food with labels, a refused delete, editing and duplicating a recipe, and the table scrolling sideways at 390 px with the page not). Storage: SavedFoods, Recipes and RecipeItems tables, and food entries link to the saved food or recipe they came from; existing named entries were added to My foods on the first start. Duplicate is unavailable while a recipe has unsaved changes, so it always copies the saved recipe. |

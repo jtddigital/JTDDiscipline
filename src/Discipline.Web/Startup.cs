@@ -17,6 +17,7 @@ public static class Startup
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync("PRAGMA journal_mode=WAL;");
             await Seeder.SeedAsync(db);
+            await FoodLibraryService.BackfillAsync(db); // My foods from the food log, once [NUT-11]
         }
         await services.GetRequiredService<SettingsService>().LoadAsync();
     }

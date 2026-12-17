@@ -5,6 +5,7 @@
 @inject HistoryService History
 @inject SettingsService Settings
 @inject NavigationManager Nav
+@inject FoodLibraryService Library
 @using System.Globalization
 
 <PageTitle>Food · Discipline</PageTitle>
@@ -61,22 +62,31 @@
             </section>
 
             <section class="card" id="add">
-                <div class="label" data-test="add-label">Add food@(_day == History.Today ? "" : $" · {DayText(_day)}")</div>
+                <div class="row between">
+                    <div class="label" data-test="add-label">Add food@(_day == History.Today ? "" : $" · {DayText(_day)}")</div>
+                    <a class="link-muted" href="food/library">My foods &amp; recipes<Icon Name="right" Class="sm" /></a>
+                </div>
                 <form class="food-form" @onsubmit="AddAsync" @onsubmit:preventDefault>
                     @Fields(_in, "")
                     <button class="btn primary ff-go" type="submit"><Icon Name="plus" />Add</button>
                 </form>
                 @Hint(_in)
-                @if (_error is { } err) { <div class="small" style="color:var(--amber);margin-top:6px">@err</div> }
-                @if (_recent.Count > 0)
+                @* A named food typed in is saved to My foods unless unticked [NUT-11] *@
+                @if (_in.SavedFoodId is null && _in.RecipeId is null)
                 {
-                    <div class="chips" style="margin-top:12px" aria-label="Recent foods">
-                        @foreach (var r in _recent)
-                        {
-                            <button class="chip" @onclick="() => RepeatAsync(r)" aria-label="Add @r.Name again, @r.Kcal kcal@(r.Servings == 1 ? "" : $", {Nutrition.ServingsText(r.Servings)} servings")"><Icon Name="plus" Class="sm" />@r.Name <span class="muted">@r.Kcal</span></button>
-                        }
-                    </div>
+                    <label class="row gap8 small remember"><input type="checkbox" @bind="_in.Remember" /><span>Save to My foods</span></label>
                 }
+                else
+                {
+                    <div class="muted small remember" data-test="from-library">From My foods: @(_in.RecipeId is not null ? "a recipe" : "a saved food"). <button class="link-muted" type="button" @onclick="() => _in = new()">Clear</button></div>
+                }
+                @if (_error is { } err) { <div class="small" style="color:var(--amber);margin-top:6px">@err</div> }
+                @* My foods and recipes: + logs a serving, the name fills the form [NUT-14] *@
+                <div style="margin-top:14px">
+                    <FoodTable Rows="_rows" ShowKind="true" DefaultSort="FoodSort.LastUsed" OpenLabel="Fill in" Test="food-table"
+                               Empty="Foods you add are saved here, ready to add again. Recipes too, from My foods."
+                               OnOpen="Fill" OnAdd="LogRowAsync" />
+                </div>
             </section>
 
             <section class="card">
@@ -210,6 +220,10 @@
         public decimal? Servings { get; set; } = 1;
         public DateOnly? Date { get; set; }
         public TimeOnly? Time { get; set; }
+        /// <summary>Filled from My foods [NUT-14], or saved there when typed in [NUT-11].</summary>
+        public int? SavedFoodId { get; set; }
+        public int? RecipeId { get; set; }
+        public bool Remember { get; set; } = true;
 
         public int? MacroKcal => Nutrition.KcalFromMacros(Protein, Carbs, Fat);
         public decimal Count => Servings is > 0 ? Servings.Value : 1;
@@ -218,7 +232,7 @@
     private bool _loaded;
     private DateOnly _day;
     private IReadOnlyList<FoodItem> _items = [];
-    private IReadOnlyList<FoodItem> _recent = [];
+    private IReadOnlyList<LibraryRow> _rows = [];
     private IReadOnlyList<FoodDay> _week = [];
     private FoodDay _totals = new(default, 0, 0, 0, 0, 0);
     private int _burned;
@@ -262,7 +276,7 @@
         _items = await Food.DayAsync(_day);
         _week = await Food.DaysAsync(_day.AddDays(-6), _day);
         _totals = _week[^1];
-        _recent = await Food.RecentAsync(8);
+        _rows = await Library.RowsAsync();
         var snap = await History.GetAsync();
         var cal = await Body.CaloriesAsync();
         _burnedWeek = _week.Select(w => snap.Stats(new Period("day", w.Date, w.Date), cal).Calories).ToArray();
@@ -295,7 +309,11 @@
     {
         _error = null;
         _undo = null;
-        try { await Food.AddAsync(new(_in.Name, _in.Kcal, _in.Protein, _in.Carbs, _in.Fat, _day, _in.Servings ?? 1)); }
+        try
+        {
+            await Food.AddAsync(new(_in.Name, _in.Kcal, _in.Protein, _in.Carbs, _in.Fat, _day, _in.Servings ?? 1,
+                SavedFoodId: _in.SavedFoodId, RecipeId: _in.RecipeId, Remember: _in.Remember));
+        }
         catch (ArgumentException ex) { _error = ex.Message; return; }
         _in = new();
         await LoadAsync();
@@ -312,11 +330,25 @@
         await LoadAsync();
     }
 
-    private async Task RepeatAsync(FoodItem f)
+    /// <summary>One serving of a saved food or recipe, on the day shown [NUT-14].</summary>
+    private async Task LogRowAsync(LibraryRow r)
     {
+        _error = null;
         _undo = null;
-        await Food.RepeatAsync(f.Id, _day);
+        try { await Library.LogAsync(r.Kind, r.Id, _day); }
+        catch (ArgumentException ex) { _error = ex.Message; return; }
         await LoadAsync();
+    }
+
+    /// <summary>Fills the add form with a saved food or recipe, to change before adding [NUT-14].</summary>
+    private void Fill(LibraryRow r)
+    {
+        _error = null;
+        _in = new()
+        {
+            Name = r.Name, Kcal = r.Kcal, Protein = Tidy(r.ProteinG), Carbs = Tidy(r.CarbsG), Fat = Tidy(r.FatG),
+            SavedFoodId = r.Kind == FoodKind.Food ? r.Id : null, RecipeId = r.Kind == FoodKind.Recipe ? r.Id : null,
+        };
     }
 
     /// <summary>Half a serving more or less, in one tap [NUT-08].</summary>

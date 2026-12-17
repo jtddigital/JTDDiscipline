@@ -40,10 +40,10 @@ public class FoodServingsTests
         await Assert.ThrowsAsync<ArgumentException>(() => food.SetServingsAsync(oats, 0));
         await Assert.ThrowsAsync<ArgumentException>(() => food.AddAsync(new("Too many", 100, Servings: 51)));
 
-        // Repeating a recent food repeats its servings (Today's chips and the Food screen's).
+        // Repeating a recent food repeats its servings (Today's chips).
         await food.RepeatAsync(oats);
         Assert.All(await food.DayAsync(today), f => Assert.Equal(225, f.Kcal));
-        Assert.Contains("Add Oats again, 225 kcal, 1.5 servings", WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/food")));
+        Assert.Contains("Add Oats again, 225 kcal", WebUtility.HtmlDecode(await app.CreateClient().GetStringAsync("/"))); // Today's chips
     }
 
     [Fact] // NUT-09 acceptance
