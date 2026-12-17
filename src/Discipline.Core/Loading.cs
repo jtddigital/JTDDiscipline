@@ -281,4 +281,28 @@ public static class Format
 
     /// <summary>Elapsed time as "27:00", or "1:05:30" past the hour.</summary>
     public static string Duration(int s) => s >= 3600 ? $"{s / 3600}:{s / 60 % 60:00}:{s % 60:00}" : Clock(s);
+
+    /// <summary>
+    /// A time as typed for the workout clock [LOG-09], in seconds: "45" (minutes), "28:30" (m:ss, as the clock shows it),
+    /// "1:05:30" (h:mm:ss) or "1h 5m". Null when it isn't one, or isn't between 1 s and 24 h.
+    /// </summary>
+    public static int? ParseClock(string? text)
+    {
+        var t = (text ?? "").Trim().ToLowerInvariant();
+        if (t.Length == 0) return null;
+        double? secs = null;
+        if (double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var min)) secs = min * 60;
+        else if (t.Split(':') is { Length: 2 or 3 } parts && parts.All(p => p.Length > 0 && p.All(char.IsDigit)))
+        {
+            var n = parts.Select(int.Parse).ToArray();
+            if (n[^1] < 60 && (n.Length == 2 || n[1] < 60)) secs = n.Length == 2 ? n[0] * 60 + n[1] : n[0] * 3600 + n[1] * 60 + n[2];
+        }
+        else if (System.Text.RegularExpressions.Regex.Match(t, @"^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m(?:in)?)?\s*(?:(\d+)\s*s)?$") is { Success: true } m
+                 && (m.Groups[1].Success || m.Groups[2].Success || m.Groups[3].Success))
+        {
+            int G(int i) => m.Groups[i].Success ? int.Parse(m.Groups[i].Value) : 0;
+            secs = G(1) * 3600 + G(2) * 60 + G(3);
+        }
+        return secs is >= 1 and <= 24 * 3600 ? (int)Math.Round(secs.Value) : null;
+    }
 }

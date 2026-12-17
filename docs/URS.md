@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.34 |
+| **Version** | 0.36 |
 | **Date** | 2026-12-09 |
-| **Status** | Baselined 2026-12-05. v1.15.0: 53 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.16.0: 54 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -42,6 +42,7 @@
 | **U22** | "There should be more personal records for running. Fastest mile, 5k, 10k, half marathon, marathon." |
 | **U23** | "Add a 'copy yesterday' feature to food." |
 | **U24** | "Introduce the concept of recipes. A recipe is a collection of foods under a single item that can be used like a food. Recipes can be duplicated. Recipes aggregate the calories and macros of the foods contained within. Create a page for managing and configuring foods. Add labels to foods (used badges to display) but in the configure page they can be sorted and filtered by labels and same in the recipe config. The add food badge on the food page is going to get unwieldy, replace it with a scrollable table (also scrollable from phone) that can be sorted and filtered, just like the new recipe and food config. Have its default sorting be for 'last used'. The…" (the message ended there) |
+| **U25** | "I want the ability to manually set the overall workout timer. Example: I went for a run and didn't start the workout; after the run it should be equivalent to the run time." |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -123,6 +124,7 @@
 | LOG-06 | The workout screen **should** show the plate breakdown per side. | S | D | 235 lb shows "45 · 45 · 5" per side on a 45 lb bar. | M3 | Implemented |
 | LOG-07 | The user **should** be able to swap or skip an exercise, add a set, and add notes during a session. | S | D | Each action is reflected in history. | M3 | Implemented |
 | LOG-08 | The app **could** keep the screen awake during a session when the browser allows it (HTTPS only). | C | D | Over HTTPS the screen stays on, and over HTTP nothing breaks. | M6 | Implemented |
+| LOG-09 | The workout's elapsed time **shall** be settable. On the workout screen, tapping the clock **shall** let the user type the time (minutes, m:ss or h:mm:ss) or, in one tap, set it to the total time of the session's runs; when the runs logged add up to more than the clock, the screen **shall** offer that. A finished session's duration **shall** be settable on its detail screen. Setting it moves the start of a session in progress, or the end of a finished one; the clock keeps counting from the new time. | M | U25 | Starting a workout and logging a 3.1 mi run of 28:30 a minute later offers "Set the clock to 28:30"; one tap makes the clock read 28:30 and count on from there. On a finished session's detail screen, setting 45 makes it last 45 min. | M23 | Verified |
 
 ## 7. History
 
@@ -336,6 +338,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M20 | Running records | HIS-06 |
 | M21 | Copy yesterday's food | NUT-10 |
 | M22 | My foods, recipes and labels | NUT-11 · NUT-12 · NUT-13 · NUT-14 |
+| M23 | Setting the workout clock | LOG-09 |
 
 ## Change log
 
@@ -375,3 +378,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.32 | 2026-12-16 | U23 Implemented and Verified in v1.14.0: NUT-10 (`CopyDayTests`, and a browser run on a phone: Copy yesterday added 6 entries, 2,310 kcal, and Undo removed them). |
 | 0.33 | 2026-12-17 | U24: added NUT-11 (My foods), NUT-12 (recipes), NUT-13 (labels, filtering and sorting) and NUT-14 (the Food screen's table of foods and recipes, by last used, replacing the recent-food buttons); milestone M22. The request was cut off at its last word; the rest is to be confirmed. |
 | 0.34 | 2026-12-17 | U24 Implemented and Verified in v1.15.0: NUT-11, NUT-12, NUT-13 and NUT-14 (`FoodLibraryTests` in Core and Web, and a browser run on desktop and phone: filtering by Breakfast and sorting by protein, + on a recipe, filling the form from a row, a new food with labels, a refused delete, editing and duplicating a recipe, and the table scrolling sideways at 390 px with the page not). Storage: SavedFoods, Recipes and RecipeItems tables, and food entries link to the saved food or recipe they came from; existing named entries were added to My foods on the first start. Duplicate is unavailable while a recipe has unsaved changes, so it always copies the saved recipe. |
+| 0.35 | 2026-12-17 | U25: added LOG-09 (set the workout clock by hand, or to the session's run time; set a finished session's duration); milestone M23. |
+| 0.36 | 2026-12-17 | U25 Implemented and Verified in v1.16.0: LOG-09 (`WorkoutClockTests`, `ClockParseTests`, and a browser run on a phone: a quick workout with a 3.1 mi run of 28:30 logged at 0:04 offered "Set the clock to 28:30", one tap read 28:31, and typing 35 read 35:01). |

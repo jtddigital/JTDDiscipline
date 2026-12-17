@@ -14,7 +14,27 @@
         <div style="min-width:0">
             <Back Href="history" Label="History" />
             <h1>@_s.Name</h1>
-            <div class="sub">@local.ToString("dddd, MMMM d · h:mm tt", CultureInfo.GetCultureInfo("en-US")) · @Ui.Minutes(_s.Duration)</div>
+            <div class="sub row gap6 wrap-row">
+                <span>@local.ToString("dddd, MMMM d · h:mm tt", CultureInfo.GetCultureInfo("en-US")) ·</span>
+                @* A finished session's duration, settable [LOG-09] *@
+                @if (_s.Status == SessionStatus.Completed && _durDraft is not null)
+                {
+                    <form class="row gap6 dur-edit" @onsubmit="SaveDurationAsync" @onsubmit:preventDefault>
+                        <div class="input"><input aria-label="Duration" placeholder="e.g. 45 or 1:05:00" inputmode="numeric" @bind="_durDraft" /></div>
+                        <button class="btn sm primary" type="submit">Set</button>
+                        <button class="btn sm ghost" type="button" @onclick="() => _durDraft = null">Cancel</button>
+                    </form>
+                    @if (_durError is { } de) { <span class="small" style="color:var(--amber)">@de</span> }
+                }
+                else
+                {
+                    <span data-test="duration">@Ui.Minutes(_s.Duration)</span>
+                    @if (_s.Status == SessionStatus.Completed)
+                    {
+                        <button class="btn icon sm ghost" aria-label="Set the duration" @onclick="EditDuration"><Icon Name="edit" Class="sm" /></button>
+                    }
+                }
+            </div>
         </div>
         <div class="row gap10">
             @if (_s.Status == SessionStatus.InProgress)
@@ -108,6 +128,23 @@
     private string? _notes;
     private bool _confirm;
     private CalorieSettings _cal = CalorieSettings.Default;
+    private string? _durDraft, _durError;
+
+    private void EditDuration()
+    {
+        _durError = null;
+        _durDraft = Format.Duration((int)_s!.Duration.TotalSeconds);
+    }
+
+    /// <summary>Sets how long the session lasted: minutes, m:ss or h:mm:ss [LOG-09].</summary>
+    private async Task SaveDurationAsync()
+    {
+        if (Format.ParseClock(_durDraft) is not { } secs) { _durError = "Enter a time such as 45, 28:30 or 1:05:00."; return; }
+        try { await Workouts.SetDurationAsync(Id, secs); }
+        catch (ArgumentException ex) { _durError = ex.Message; return; }
+        (_durDraft, _durError) = (null, null);
+        await LoadAsync();
+    }
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 

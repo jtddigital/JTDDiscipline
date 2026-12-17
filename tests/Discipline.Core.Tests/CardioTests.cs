@@ -273,3 +273,27 @@ public class RunRecordsTests
         Assert.False(RunRecords.Counts("Run/walk intervals"));
     }
 }
+
+/// <summary>[LOG-09] Times typed for the workout clock.</summary>
+public class ClockParseTests
+{
+    [Theory]
+    [InlineData("45", 2700)]
+    [InlineData("28:30", 1710)]       // m:ss, as the clock shows it
+    [InlineData("1:05:30", 3930)]
+    [InlineData("90:00", 5400)]
+    [InlineData("1h 5m", 3900)]
+    [InlineData("45 min", 2700)]
+    [InlineData("30s", 30)]
+    [InlineData(" 0.5 ", 30)]
+    public void Times_parse_to_seconds(string text, int seconds) => Assert.Equal(seconds, Format.ParseClock(text));
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("abc")]
+    [InlineData("28:75")]   // no 75 seconds
+    [InlineData("0")]
+    [InlineData("25:00:00")] // over a day
+    [InlineData("1:2:3:4")]
+    public void Nonsense_is_null(string text) => Assert.Null(Format.ParseClock(text));
+}

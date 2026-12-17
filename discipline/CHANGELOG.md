@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.0
+
+- **Set the workout clock.** Tap the clock at the top of a workout to set it: type a time (45 for minutes, 28:30, or 1:05:00), or tap **Set to the run time**. The clock counts on from the time you set.
+- **Started the workout after your run?** When the runs you've logged add up to more than the clock, the workout screen offers **Set the clock to 28:30** (your run time). Tap it, or × to keep the clock as it is.
+- **A finished session's duration** can be set on its page in History (the pencil by the duration), for when you forgot to finish on time. Its calories, time totals and History follow.
+
 ## 1.15.0
 
 - **My foods.** A new screen (Food › **My foods & recipes**) keeps the foods you log: a name, a serving size such as "1 cup", calories and macros per serving, and labels. Add, edit and delete them there. Foods you type in on the Food screen are saved to it automatically (untick **Save to My foods** to skip one), and the foods you've already logged were added once, each with its latest values. Editing a saved food doesn't change food you've already logged.

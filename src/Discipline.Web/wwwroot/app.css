@@ -861,3 +861,18 @@ button.lbadge { height: 28px; padding: 0 10px; cursor: pointer; }
 @media (max-width: 480px) { .lib-form, .recipe-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .recipe-form .ff-name { grid-column: 1 / -1; } }
 .remember { margin-top: 8px; align-items: center; color: var(--text-2); }
 .remember input { width: 18px; height: 18px; accent-color: var(--accent); }
+
+/* The workout clock, settable [LOG-09] */
+.clock-btn { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; font-weight: 600; padding: 2px 8px; border-radius: 8px; min-height: 28px; }
+.clock-btn svg { width: 13px; height: 13px; opacity: .7; }
+.clock-btn:hover { background: var(--surface-2); }
+.pop.pop-clock { left: 50%; right: auto; transform: translateX(-50%); min-width: 280px; text-align: left; }
+.pop-clock .pop-head { font-weight: 650; padding: 8px 12px 4px; }
+.pop-clock .pop-row { display: flex; align-items: center; justify-content: flex-start; gap: 8px; padding: 10px 12px; border-radius: 10px; color: var(--text); font-size: 14px; text-align: left; }
+.pop-clock .pop-row:hover { background: var(--surface); }
+.pop-clock .pop-since { grid-template-columns: minmax(0, 1fr) auto; }
+.pop-clock .pop-note { padding: 2px 12px 8px; }
+.clock-offer .grow { flex: 1 1 220px; }
+.clock-offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); font-size: 13.5px; }
+@media (max-width: 760px) { .pop.pop-clock { left: 0; right: 0; transform: none; min-width: 0; } }
+.dur-edit .input { height: 34px; width: 130px; }

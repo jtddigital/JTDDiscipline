@@ -453,6 +453,21 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         _ => (Seeder.DefaultWeight(ex), 10, null, null),
     };
 
+    /// <summary>
+    /// Sets how long a session has run [LOG-09]: one in progress gets an earlier or later start, so its clock reads that and
+    /// counts on; a finished one gets a new end.
+    /// </summary>
+    public async Task SetDurationAsync(int sessionId, int seconds)
+    {
+        if (seconds is < 1 or > 24 * 3600) throw new ArgumentException("Enter a time between 0:01 and 24:00:00.");
+        await using var db = await dbf.CreateDbContextAsync();
+        var s = await db.Sessions.FirstAsync(x => x.Id == sessionId);
+        if (s.Status == SessionStatus.InProgress) s.StartedAt = Now.AddSeconds(-seconds);
+        else s.FinishedAt = s.StartedAt.AddSeconds(seconds);
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, sessionId));
+    }
+
     /// <summary>Discards an in-progress session entirely.</summary>
     public async Task DiscardAsync(int sessionId)
     {

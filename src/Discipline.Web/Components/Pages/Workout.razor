@@ -30,12 +30,43 @@ else
     <div class="focus">
         <div class="focus-top">
             <a class="btn icon ghost" href="" aria-label="Back to Today (the workout stays open)"><Icon Name="x" /></a>
-            <div class="col" style="align-items:center;min-width:0">
+            <div class="col" style="align-items:center;min-width:0;position:relative">
                 <div class="ellipsis" style="font-weight:650;max-width:100%">@_s.Name</div>
-                <div class="num accent" style="font-size:13px;font-weight:600" data-since="@Ui.Epoch(_s.StartedAt)"></div>
+                @* The workout clock: tap to set it [LOG-09] *@
+                <button class="clock-btn num accent" aria-haspopup="dialog" aria-expanded="@(_clockOpen ? "true" : "false")" aria-label="Workout time: set it" data-test="clock" @onclick="ToggleClock">
+                    <span data-since="@Ui.Epoch(_s.StartedAt)"></span><Icon Name="edit" Class="sm" />
+                </button>
+                @if (_clockOpen)
+                {
+                    <button class="pop-scrim" aria-label="Close" tabindex="-1" @onclick="() => _clockOpen = false"></button>
+                    <div class="pop pop-clock" role="dialog" aria-label="Workout time">
+                        <div class="pop-head">Workout time</div>
+                        @if (RunSeconds > 0)
+                        {
+                            <button class="pop-row" data-test="clock-runs" @onclick="() => SetClockAsync(RunSeconds)"><Icon Name="run" Class="sm" />Set to the run time, @Format.Duration(RunSeconds)</button>
+                        }
+                        <form class="pop-since" @onsubmit="SetTypedAsync" @onsubmit:preventDefault>
+                            <input class="input" placeholder="e.g. 28:30" aria-label="Time on the clock" inputmode="numeric" @bind="_clockDraft" />
+                            <button class="btn sm primary" type="submit">Set</button>
+                        </form>
+                        <div class="muted small pop-note">Minutes (45), m:ss (28:30) or h:mm:ss. The clock counts on from there.</div>
+                        @if (_clockError is { } ce) { <div class="small pop-note" style="color:var(--amber)">@ce</div> }
+                    </div>
+                }
             </div>
             <button class="btn sm" @onclick="FinishClicked">Finish</button>
         </div>
+
+        @* Runs longer than the clock, as when the workout was started after the run [LOG-09] *@
+        @if (RunSeconds > Elapsed + 5 && !_clockOfferDismissed)
+        {
+            <div class="clock-offer" data-test="clock-offer">
+                <Icon Name="clock" Class="sm accent" />
+                <span class="grow">Your runs add up to <b>@Format.Duration(RunSeconds)</b>, longer than the workout clock.</span>
+                <button class="btn sm primary" @onclick="() => SetClockAsync(RunSeconds)">Set the clock to @Format.Duration(RunSeconds)</button>
+                <button class="btn icon sm ghost" aria-label="Keep the clock as it is" @onclick="() => _clockOfferDismissed = true"><Icon Name="x" Class="sm" /></button>
+            </div>
+        }
 
         @if (exercises.Count > 0)
         {
@@ -479,6 +510,40 @@ else
 
     private static bool IsTimed(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime;
     private static bool IsRun(SessionExercise ex) => ex.Exercise.Tracking == TrackingType.Distance;
+
+    // The workout clock [LOG-09]
+    private bool _clockOpen, _clockOfferDismissed;
+    private string? _clockDraft, _clockError;
+
+    /// <summary>The completed runs' time, in seconds.</summary>
+    private int RunSeconds => _s is null ? 0 : _s.Exercises.Where(e => !e.Skipped && IsRun(e))
+        .SelectMany(e => e.Sets).Where(x => x.Completed && x.Kind != SetKind.Warmup).Sum(x => x.ActualSeconds ?? 0);
+
+    private int Elapsed => _s is null ? 0 : (int)(Clock.GetUtcNow().UtcDateTime - _s.StartedAt).TotalSeconds;
+
+    private void ToggleClock()
+    {
+        _clockOpen = !_clockOpen;
+        _clockError = null;
+        _clockDraft = Format.Duration(Math.Max(0, Elapsed));
+    }
+
+    private async Task SetTypedAsync()
+    {
+        if (Format.ParseClock(_clockDraft) is not { } secs) { _clockError = "Enter a time such as 45, 28:30 or 1:05:00."; return; }
+        await SetClockAsync(secs);
+    }
+
+    private async Task SetClockAsync(int seconds)
+    {
+        if (_s is null) return;
+        _clockError = null;
+        try { await Workouts.SetDurationAsync(_s.Id, seconds); }
+        catch (ArgumentException ex) { _clockError = ex.Message; return; }
+        _clockOpen = false;
+        _clockOfferDismissed = false;
+        await ReloadAsync(jumpToOpen: false);
+    }
     private static bool HasWeight(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.WeightReps or TrackingType.WeightTime
                                                          || (ex.Exercise.Tracking == TrackingType.Reps && ex.Sets.Any(s => s.TargetWeightLb is > 0));
     private decimal WeightStep(SessionExercise ex) => Settings.Loading.StepFor(ex.Exercise.Equipment);
