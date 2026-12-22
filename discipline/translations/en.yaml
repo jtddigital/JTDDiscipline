@@ -1,2 +1,11 @@
-# Discipline has no app options: everything is set in its own Settings page.
-configuration: {}
+# Most settings live in Discipline's own Settings page. These are for Ask AI [HA-18].
+configuration:
+  anthropic_api_key:
+    name: Anthropic API key
+    description: >-
+      Lets Ask AI on the Food screen's My foods look up foods and recipes with Claude.
+      Create a key at platform.claude.com (API keys). Leave it blank to turn Ask AI off.
+  anthropic_model:
+    name: Claude model
+    description: >-
+      The model Ask AI uses. Opus is the most accurate; Sonnet and Haiku cost less per lookup.

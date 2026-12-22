@@ -1,0 +1,174 @@
+@* Ask AI: Claude drafts a food or a recipe from a question or a link [NUT-15, NUT-16] *@
+@implements IDisposable
+@inject IFoodAi Ai
+@inject FoodLibraryService Library
+@inject NavigationManager Nav
+
+<section class="card ask-ai" data-test="ask-ai">
+    <div class="row between gap10 wrap-row">
+        <div class="label row gap6"><Icon Name="sparkle" Class="sm accent" />Ask AI</div>
+        <span class="muted small">Claude looks it up and fills it in for you to check</span>
+    </div>
+    @if (!Ai.Configured)
+    {
+        <div class="muted small ai-off" data-test="ai-off">
+            Add an Anthropic API key on Discipline's <b>Configuration</b> tab in Home Assistant (Settings › Apps › Discipline) to look up foods and recipes with Claude.
+        </div>
+    }
+    else
+    {
+        <form class="row gap8 ai-ask" @onsubmit="AskAsync" @onsubmit:preventDefault>
+            <div class="input grow"><input placeholder="e.g. nutrition in a rib eye, or paste a recipe, TikTok or Instagram link" maxlength="600" aria-label="Ask AI about a food or recipe" @bind="_question" @bind:event="oninput" disabled="@_busy" /></div>
+            @if (_busy)
+            {
+                <button class="btn" type="button" @onclick="Cancel">Cancel</button>
+            }
+            else
+            {
+                <button class="btn primary" type="submit" disabled="@string.IsNullOrWhiteSpace(_question)"><Icon Name="sparkle" />Ask</button>
+            }
+        </form>
+        @if (_busy)
+        {
+            <div class="muted small ai-wait" data-test="ai-wait"><span class="spin"></span>Asking Claude. Searching the web or reading a link can take up to a minute.</div>
+        }
+        @if (_error is { } err) { <div class="small ai-error" data-test="ai-error">@err</div> }
+    }
+
+    @if (_draft is { } d)
+    {
+        <div class="ai-note" data-test="ai-note">
+            <Icon Name="sparkle" Class="sm accent" />
+            <div>
+                <div>@d.Note</div>
+                @if (d.SourceUrl is { } src) { <a class="link-muted small" href="@src" target="_blank" rel="noopener noreferrer">@Host(src)</a> }
+            </div>
+        </div>
+
+        @if (d.Kind == FoodKind.Recipe)
+        {
+            var each = RecipeMath.PerServing(Parts, _yield is > 0 ? _yield.Value : 1);
+            <div class="ai-recipe" data-test="ai-recipe">
+                <div class="food-form recipe-form">
+                    <label class="field ff-name"><span>Recipe</span><div class="input"><input maxlength="80" aria-label="Recipe name" @bind="_name" /></div></label>
+                    <label class="field"><span>Makes</span><div class="input"><input type="number" inputmode="decimal" step="any" min="0.1" max="100" aria-label="Servings it makes" @bind="_yield" @bind:event="oninput" /><span>servings</span></div></label>
+                </div>
+                @if (d.Labels.Count > 0) { <div class="row gap6 wrap-row" style="margin-top:8px"><LabelBadges Labels="d.Labels" /></div> }
+                <div style="margin-top:8px">
+                    @for (var i = 0; i < _rows.Count; i++)
+                    {
+                        var r = _rows[i];
+                        var idx = i;
+                        var mine = r.UseFoodId is { } fid ? _saved.FirstOrDefault(s => s.Id == fid) : null;
+                        <div class="list-row ai-item" data-test="ai-item-@i">
+                            <div class="grow" style="min-width:0">
+                                <div style="font-weight:600" class="ellipsis">@(mine?.Name ?? r.Item.Food.Name)</div>
+                                <div class="muted small ellipsis">@Nutrition.ServingsText(r.Item.Servings) × @(Serving(mine?.Serving ?? r.Item.Food.Serving)) · @Nutrition.Kcal(mine?.Kcal ?? r.Item.Food.Kcal, r.Item.Servings).ToString("N0") kcal</div>
+                            </div>
+                            @if (mine is not null)
+                            {
+                                <span class="tag up" data-test="ai-mine">From My foods</span>
+                                @if (!string.Equals(mine.Name, r.Item.Food.Name.Trim(), StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <button class="link-muted small" type="button" title="Add @r.Item.Food.Name as a new food instead" @onclick="() => UseNew(idx)">Use new</button>
+                                }
+                            }
+                            else
+                            {
+                                <span class="tag" data-test="ai-new">New food</span>
+                                @if (r.Matched is not null) { <button class="link-muted small" type="button" @onclick="() => UseMine(idx)">Use mine</button> }
+                            }
+                        </div>
+                    }
+                </div>
+                <div class="muted small" style="margin-top:8px" data-test="ai-each">A serving: <b class="t2">@each.Kcal.ToString("N0") kcal</b> · P @FoodRows.Grams(each.ProteinG) · C @FoodRows.Grams(each.CarbsG) · F @FoodRows.Grams(each.FatG). New foods are added to My foods.</div>
+                <div class="row gap8" style="margin-top:12px">
+                    <button class="btn primary" @onclick="CreateRecipeAsync" disabled="@_busy"><Icon Name="check" />Create recipe</button>
+                    <button class="btn ghost" @onclick="Discard">Discard</button>
+                </div>
+            </div>
+        }
+    }
+</section>
+
+@code {
+    /// <summary>My foods and recipes, for Claude to match and for the recipe draft [NUT-16].</summary>
+    [Parameter, EditorRequired] public IReadOnlyList<LibraryRow> Rows { get; set; } = [];
+    /// <summary>A food draft: the page opens its editor with it [NUT-15].</summary>
+    [Parameter] public EventCallback<AiDraft> OnFood { get; set; }
+
+    private sealed class Row
+    {
+        public required AiIngredient Item { get; init; }
+        public int? Matched { get; init; }
+        public int? UseFoodId { get; set; }
+    }
+
+    private string? _question, _error, _name;
+    private bool _busy;
+    private AiDraft? _draft;
+    private decimal? _yield;
+    private List<Row> _rows = [];
+    private CancellationTokenSource? _cts;
+
+    private IReadOnlyList<LibraryRow> _saved => Rows.Where(r => r.Kind == FoodKind.Food).ToList();
+
+    private IEnumerable<RecipePart> Parts => _rows.Select(r => r.UseFoodId is { } id && _saved.FirstOrDefault(s => s.Id == id) is { } s
+        ? new RecipePart(s.Kcal, s.ProteinG, s.CarbsG, s.FatG, r.Item.Servings)
+        : new RecipePart(r.Item.Food.Kcal, r.Item.Food.ProteinG, r.Item.Food.CarbsG, r.Item.Food.FatG, r.Item.Servings));
+
+    private async Task AskAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_question) || _busy) return;
+        (_busy, _error, _draft) = (true, null, null);
+        _cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        try
+        {
+            var d = await Ai.AskAsync(_question, Rows, _cts.Token);
+            _draft = d;
+            if (d.Kind == FoodKind.Recipe)
+            {
+                var matches = AiMatch.Resolve(d.Ingredients, _saved.Select(s => (s.Id, s.Name)));
+                _rows = d.Ingredients.Select((it, i) => new Row { Item = it, Matched = matches[i], UseFoodId = matches[i] }).ToList();
+                (_name, _yield) = (d.Food.Name, d.Yield);
+            }
+            else await OnFood.InvokeAsync(d);
+        }
+        catch (FoodAiException ex) { _error = ex.Message; }
+        catch (OperationCanceledException) { _error = _cancelled ? null : "Claude took too long. Try again, or ask more specifically."; }
+        finally { (_busy, _cancelled) = (false, false); }
+    }
+
+    private bool _cancelled;
+    private void Cancel()
+    {
+        _cancelled = true;
+        _cts?.Cancel();
+    }
+
+    private void UseNew(int i) => _rows[i].UseFoodId = null;
+    private void UseMine(int i) => _rows[i].UseFoodId = _rows[i].Matched;
+
+    private void Discard() => (_draft, _rows, _error) = (null, [], null);
+
+    private async Task CreateRecipeAsync()
+    {
+        if (_draft is not { } d) return;
+        _error = null;
+        try
+        {
+            var id = await Library.CreateRecipeFromDraftAsync(_name, d.Labels, _yield ?? 1, _rows.Select(r => (r.Item, r.UseFoodId)).ToList());
+            Nav.NavigateTo($"food/recipes/{id}");
+        }
+        catch (ArgumentException ex) { _error = ex.Message; }
+    }
+
+    private static string Serving(string s) => s.Length > 0 ? s : "serving";
+    private static string Host(string url) => Uri.TryCreate(url, UriKind.Absolute, out var u) ? u.Host.Replace("www.", "") : url;
+
+    public void Dispose()
+    {
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

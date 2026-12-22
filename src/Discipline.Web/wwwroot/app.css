@@ -876,3 +876,18 @@ button.lbadge { height: 28px; padding: 0 10px; cursor: pointer; }
 .clock-offer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 12px; border: 1px solid var(--line-2); border-radius: 12px; background: var(--surface); font-size: 13.5px; }
 @media (max-width: 760px) { .pop.pop-clock { left: 0; right: 0; transform: none; min-width: 0; } }
 .dur-edit .input { height: 34px; width: 130px; }
+
+/* Ask AI [NUT-15, NUT-16] */
+.ask-ai .ai-ask { margin-top: 10px; }
+.ask-ai .ai-ask .input { height: 44px; }
+.ask-ai .ai-ask .btn { height: 44px; flex: none; }
+.ai-off { margin-top: 8px; }
+.ai-wait { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.ai-wait .spin { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--line-2); border-top-color: var(--accent); animation: spin .8s linear infinite; flex: none; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ai-error { margin-top: 8px; color: var(--amber); }
+.ai-note { display: flex; gap: 10px; align-items: flex-start; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--accent-soft); font-size: 14px; line-height: 1.45; }
+.ai-note svg { margin-top: 2px; flex: none; }
+.ai-recipe { margin-top: 12px; }
+.ai-item { gap: 10px; }
+.ai-have { padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--line-2); color: var(--text-2); }

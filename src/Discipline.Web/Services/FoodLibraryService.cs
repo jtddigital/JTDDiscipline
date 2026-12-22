@@ -171,6 +171,41 @@ public sealed class FoodLibraryService(IDbContextFactory<AppDb> dbf, AppEvents e
         Changed();
     }
 
+    /// <summary>
+    /// Creates a recipe from an Ask AI draft [NUT-16]: each food uses the saved food chosen for it, or is added to My foods
+    /// (or linked to one of the same name). A name already taken gets a number. Returns the recipe's id.
+    /// </summary>
+    public async Task<int> CreateRecipeFromDraftAsync(string? name, IReadOnlyList<string> labels, decimal yield,
+        IReadOnlyList<(AiIngredient Item, int? UseFoodId)> items)
+    {
+        if (items.Count == 0) throw new ArgumentException("The recipe has no foods.");
+        var ids = new List<RecipeDraftItem>();
+        foreach (var (item, use) in items)
+        {
+            var id = use;
+            if (id is null)
+            {
+                await using var db = await dbf.CreateDbContextAsync();
+                var lower = item.Food.Name.Trim().ToLower();
+                id = await db.SavedFoods.Where(f => f.Name.ToLower() == lower).Select(f => (int?)f.Id).FirstOrDefaultAsync();
+                id ??= await SaveFoodAsync(new(null, item.Food.Name, item.Food.Serving, Math.Max(1, item.Food.Kcal),
+                    item.Food.ProteinG, item.Food.CarbsG, item.Food.FatG, []));
+            }
+            ids.Add(new(id.Value, item.Servings));
+        }
+        // The same food twice adds up
+        var merged = ids.GroupBy(i => i.FoodId).Select(g => new RecipeDraftItem(g.Key, Math.Min(Nutrition.MaxServings, g.Sum(i => i.Servings)))).ToList();
+        string unique;
+        await using (var db = await dbf.CreateDbContextAsync())
+        {
+            var taken = (await db.Recipes.Select(r => r.Name).ToListAsync()).Select(n => n.ToLowerInvariant()).ToHashSet();
+            var root = (name ?? "").Trim() is { Length: > 0 } n0 ? (n0.Length > 74 ? n0[..74] : n0) : "Recipe";
+            unique = root;
+            for (var i = 2; taken.Contains(unique.ToLowerInvariant()); i++) unique = $"{root} {i}";
+        }
+        return await SaveRecipeAsync(new(null, unique, labels, Math.Clamp(yield, RecipeMath.MinYield, RecipeMath.MaxYield), merged));
+    }
+
     /// <summary>Logs servings of a saved food or recipe on a day, with its values now [NUT-12, NUT-14].</summary>
     public async Task<int> LogAsync(FoodKind kind, int id, DateOnly day, decimal servings = 1)
     {

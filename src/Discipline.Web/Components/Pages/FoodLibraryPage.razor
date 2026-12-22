@@ -32,10 +32,16 @@
 @if (_loaded)
 {
     <div class="col gap20">
+        <AskAi Rows="_all" OnFood="FromAi" />
+
         @if (!Recipes && _edit is not null)
         {
             <section class="card col gap12" data-test="food-editor">
-                <div class="row between"><div class="label">@(_edit.Id is null ? "New food" : "Edit food")</div><button class="link-muted" @onclick="() => _edit = null">Cancel</button></div>
+                <div class="row between"><div class="label">@(_edit.Id is null ? (_edit.FromAi ? "New food from Ask AI" : "New food") : "Edit food")</div><button class="link-muted" @onclick="() => _edit = null">Cancel</button></div>
+                @if (_edit.FromAi && _edit.Id is null && _foods.FirstOrDefault(f => string.Equals(f.Name, _edit.Name?.Trim(), StringComparison.OrdinalIgnoreCase)) is { } have)
+                {
+                    <div class="small ai-have" data-test="ai-have">You have <b>@have.Name</b> in My foods already (@have.Kcal.ToString("N0") kcal@(have.Serving.Length > 0 ? $", {have.Serving}" : "")). <button class="link-muted" @onclick="() => EditFood(have)">Use yours</button>, or give this one another name.</div>
+                }
                 <div class="food-form lib-form">
                     <label class="field ff-name"><span>Name</span><div class="input"><input maxlength="80" placeholder="e.g. Greek yogurt" aria-label="Name" @bind="_edit.Name" /></div></label>
                     <label class="field"><span>Serving</span><div class="input"><input maxlength="40" placeholder="e.g. 1 cup" aria-label="Serving size" @bind="_edit.Serving" /></div></label>
@@ -88,18 +94,19 @@
         public decimal? Carbs { get; set; }
         public decimal? Fat { get; set; }
         public IReadOnlyList<string> Labels { get; set; } = [];
+        public bool FromAi { get; set; }
         public int? MacroKcal => Nutrition.KcalFromMacros(Protein, Carbs, Fat);
     }
 
     private bool _loaded;
-    private IReadOnlyList<LibraryRow> _foods = [], _recipes = [];
+    private IReadOnlyList<LibraryRow> _foods = [], _recipes = [], _all = [];
     private IReadOnlyList<string> _labels = [];
     private Draft? _edit;
     private string? _error;
 
     protected override async Task OnParametersSetAsync()
     {
-        _edit = null;
+        (_edit, _pendingEdit) = (Recipes ? null : _pendingEdit, null);
         _error = null;
         await LoadAsync();
     }
@@ -112,11 +119,28 @@
     private async Task LoadAsync()
     {
         var rows = await Library.RowsAsync();
+        _all = rows;
         _foods = rows.Where(r => r.Kind == FoodKind.Food).ToList();
         _recipes = rows.Where(r => r.Kind == FoodKind.Recipe).ToList();
         _labels = FoodRows.AllLabels(rows);
         _loaded = true;
     }
+
+    /// <summary>A food from Ask AI, in the editor to check before saving [NUT-15].</summary>
+    private void FromAi(AiDraft d)
+    {
+        _error = null;
+        _pendingEdit = new()
+        {
+            Name = d.Food.Name, Serving = d.Food.Serving, Kcal = d.Food.Kcal > 0 ? d.Food.Kcal : null,
+            Protein = Tidy(d.Food.ProteinG), Carbs = Tidy(d.Food.CarbsG), Fat = Tidy(d.Food.FatG), Labels = d.Labels, FromAi = true,
+        };
+        if (Recipes) Nav.NavigateTo("food/library"); // the editor opens on Foods
+        else (_edit, _pendingEdit) = (_pendingEdit, null);
+    }
+
+    /// <summary>A food draft waiting for the switch to the Foods tab.</summary>
+    private Draft? _pendingEdit;
 
     private void NewFood()
     {

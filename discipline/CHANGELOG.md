@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0
+
+- **Ask AI** on My foods looks up foods and recipes with Anthropic's Claude. Ask "nutrition in a rib eye", or paste a recipe page, TikTok or Instagram link. Claude can search the web and read the link, then fills everything in for you to check, with a short note such as what it found and what it assumed. Nothing is saved until you press Save.
+- **Recipes from Ask AI** list each food with its servings and calories. Foods you already have are marked "From My foods" (switch one to a new food if Claude's match is wrong), and the rest are added to My foods when you press **Create recipe**, which opens the recipe to fine-tune.
+- **Set it up:** add an Anthropic API key on Discipline's **Configuration** tab in Home Assistant, and pick the Claude model there (Opus 5.6 by default; Sonnet or Haiku cost less). Questions are billed to your Anthropic account. Without a key, Ask AI says where to add one.
+
 ## 1.16.0
 
 - **Set the workout clock.** Tap the clock at the top of a workout to set it: type a time (45 for minutes, 28:30, or 1:05:00), or tap **Set to the run time**. The clock counts on from the time you set.

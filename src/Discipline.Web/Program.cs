@@ -14,6 +14,8 @@ var dataDir = builder.Configuration["Discipline:DataDir"]
               ?? Environment.GetEnvironmentVariable("DISCIPLINE_DATA_DIR")
               ?? Path.Combine(builder.Environment.ContentRootPath, "App_Data");
 Directory.CreateDirectory(dataDir);
+// App options from the Configuration tab, such as the Anthropic API key [HA-08, HA-18]
+builder.Configuration.AddJsonFile(Path.Combine(dataDir, "options.json"), optional: true, reloadOnChange: true);
 var dbPath = Path.Combine(dataDir, "discipline.db");
 
 builder.Services.AddRazorComponents().AddInteractiveServerComponents();
@@ -32,6 +34,11 @@ builder.Services.AddSingleton<GoalService>();
 builder.Services.AddSingleton<BodyService>();
 builder.Services.AddSingleton<FoodService>();
 builder.Services.AddSingleton<FoodLibraryService>();
+// Ask AI with Claude [NUT-15]; a canned stand-in only for local demos with no key
+if (builder.Environment.IsDevelopment() && args.Contains("--demo") && string.IsNullOrEmpty(builder.Configuration[ClaudeFoodAi.KeyOption]))
+    builder.Services.AddSingleton<IFoodAi, DemoFoodAi>();
+else
+    builder.Services.AddSingleton<IFoodAi, ClaudeFoodAi>();
 builder.Services.AddSingleton<ExportService>();
 builder.Services.AddSingleton<ImportService>();
 builder.Services.AddHttpClient(HaBridge.HttpClientName, c =>

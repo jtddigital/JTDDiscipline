@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.36 |
+| **Version** | 0.38 |
 | **Date** | 2026-12-09 |
-| **Status** | Baselined 2026-12-05. v1.16.0: 54 Verified, 79 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.17.0: 54 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -43,6 +43,7 @@
 | **U23** | "Add a 'copy yesterday' feature to food." |
 | **U24** | "Introduce the concept of recipes. A recipe is a collection of foods under a single item that can be used like a food. Recipes can be duplicated. Recipes aggregate the calories and macros of the foods contained within. Create a page for managing and configuring foods. Add labels to foods (used badges to display) but in the configure page they can be sorted and filtered by labels and same in the recipe config. The add food badge on the food page is going to get unwieldy, replace it with a scrollable table (also scrollable from phone) that can be sorted and filtered, just like the new recipe and food config. Have its default sorting be for 'last used'. The…" (the message ended there) |
 | **U25** | "I want the ability to manually set the overall workout timer. Example: I went for a run and didn't start the workout; after the run it should be equivalent to the run time." |
+| **U26** | "I want an AI tool for adding new foods and recipes: query like \"nutrition in a rib eye\" and it fills in all the information, with a small response such as \"I couldn't find exact nutrition of a Wally World cheeseburger so I assumed…\". The same for recipes, creating foods the database doesn't have yet and suggesting the database's when it does. Also a link to TikTok, Instagram or a recipe page, extracted from it. Use Anthropic as the AI. The key is added from the app config." |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -170,6 +171,7 @@ These come from the official docs (`developers.home-assistant/docs/apps/*`) and 
 | HA-15 | A `watchdog` health endpoint **should** let the Supervisor restart a hung app. | S | HA `configuration.md` | Killing the web host causes an automatic restart. | M0 | Implemented |
 | HA-16 | Releases **should** be tested in the official HA devcontainer before publishing. | S | HA `testing.md` | Release checklist item is ticked. | M0 | Agreed |
 | HA-17 | Idle memory **should** be ≤ 200 MB, so the app fits HA Green / Pi-class hardware. | S | D | Measured from the app's info page. | M6 | Implemented |
+| HA-18 | The Anthropic API key **shall** be set on the app's Configuration tab as a password option (`anthropic_api_key`, read from `/data/options.json`, HA-08), with the model as an option too (default `claude-opus-5-6`). The key **shall not** appear in the UI, logs or exports. Requests go to the Anthropic API only when the user asks Claude something. | M | U26 | With the key set, Ask AI works; the Log tab shows the request but not the key; with it blank, Ask AI says how to add it. | M24 | Implemented |
 
 ## 10. Home Assistant integration
 
@@ -275,6 +277,8 @@ Added in 0.19 (U15). Food is logged by hand; there is no food database.
 | NUT-12 | A **recipe** **shall** group saved foods, each with a number of servings, and say how many servings it makes (1 unless set). Its kcal and macros per serving **shall** be the sum of its foods' over the servings it makes, following later changes to those foods. A recipe **shall** be logged like a food (with servings, NUT-08), the entry keeping its values at that time. Recipes are added, edited and deleted on the My foods screen, and **shall** be duplicated in one tap: a copy named "… (copy)" with the same foods, servings and labels. | M | U24 | "Overnight oats" of 1 serving of Oats (300 kcal, 10 g protein) and 2 of Milk (100 kcal, 8 g), making 2 servings, is 250 kcal and 13 g protein a serving; logging 1 serving counts 250 kcal; Duplicate gives "Overnight oats (copy)" with the same 2 foods. | M22 | Verified |
 | NUT-13 | Foods and recipes **shall** carry **labels**, free text such as Breakfast or High protein, shown as badges wherever they are listed. Their lists on the My foods screen **shall** be filtered by labels (those with every label chosen) and by name, and sorted by name, kcal, protein, carbs, fat, labels or last used. | M | U24 | With 2 foods labelled Breakfast, choosing Breakfast lists only those 2; sorting by protein puts the most protein first. | M22 | Verified |
 | NUT-14 | On the Food screen a table of My foods and recipes **shall** replace the recent-food buttons. It **shall** scroll within the page on a desktop and a phone, be sorted and filtered as in NUT-13 and by kind (foods or recipes), and be sorted by **last used** unless the user picks another order. One tap **shall** log a serving of a row on the day shown; tapping its name **shall** fill the add form with it, to change before adding. | M | U24 | The food logged most recently is first; choosing the Lunch label shows only those labelled Lunch; + on "Overnight oats" logs 250 kcal on the day shown; at 390 px the table scrolls sideways and down while the page does not scroll sideways. | M22 | Verified |
+| NUT-15 | The My foods screen **shall** have an **Ask AI** box (Anthropic's Claude, HA-18). A question (such as "nutrition in a rib eye") or a link (a recipe page, TikTok or Instagram) **shall** return a draft food or recipe with its serving, kcal, macros and labels, filled into the editor to check and change before anything is saved, with a short note saying what it found, what it assumed, and where it looked. Claude **may** search the web and read the link. With no key the box **shall** say where to add one; a failed request **shall** say why (key refused, rate limit, service down, no answer) and save nothing. | M | U26 | "nutrition in a rib eye" fills the food editor with a rib eye serving and its kcal and macros, and a note; Save adds it. With no key, the box says to add one in the app's Configuration tab. | M24 | Implemented |
+| NUT-16 | A recipe draft from Ask AI **shall** list its foods, each with servings and kcal. A food already in My foods **shall** be matched and suggested from there (by name or Claude's match), switchable to a new food; the others **shall** be added to My foods when the recipe is created. Creating it **shall** open the recipe (NUT-12) to adjust. | M | U26 | A recipe link with oats, milk and blueberries, with Milk in My foods, shows Milk "from My foods" and oats and blueberries "new"; Create adds the 2 new foods and the recipe of all 3. | M24 | Implemented |
 
 ## 17. Import
 
@@ -339,6 +343,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M21 | Copy yesterday's food | NUT-10 |
 | M22 | My foods, recipes and labels | NUT-11 · NUT-12 · NUT-13 · NUT-14 |
 | M23 | Setting the workout clock | LOG-09 |
+| M24 | Ask AI for foods and recipes | NUT-15 · NUT-16 · HA-18 |
 
 ## Change log
 
@@ -380,3 +385,5 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.34 | 2026-12-17 | U24 Implemented and Verified in v1.15.0: NUT-11, NUT-12, NUT-13 and NUT-14 (`FoodLibraryTests` in Core and Web, and a browser run on desktop and phone: filtering by Breakfast and sorting by protein, + on a recipe, filling the form from a row, a new food with labels, a refused delete, editing and duplicating a recipe, and the table scrolling sideways at 390 px with the page not). Storage: SavedFoods, Recipes and RecipeItems tables, and food entries link to the saved food or recipe they came from; existing named entries were added to My foods on the first start. Duplicate is unavailable while a recipe has unsaved changes, so it always copies the saved recipe. |
 | 0.35 | 2026-12-17 | U25: added LOG-09 (set the workout clock by hand, or to the session's run time; set a finished session's duration); milestone M23. |
 | 0.36 | 2026-12-17 | U25 Implemented and Verified in v1.16.0: LOG-09 (`WorkoutClockTests`, `ClockParseTests`, and a browser run on a phone: a quick workout with a 3.1 mi run of 28:30 logged at 0:04 offered "Set the clock to 28:30", one tap read 28:31, and typing 35 read 35:01). |
+| 0.37 | 2026-12-22 | U26: added NUT-15 (Ask AI drafts a food or recipe from a question or a link, with a short note), NUT-16 (recipe drafts match My foods and add the rest) and HA-18 (the Anthropic key and model as app options); milestone M24. |
+| 0.38 | 2026-12-22 | U26 Implemented in v1.17.0: NUT-15, NUT-16 and HA-18 (`AskAiTests`, `ClaudeFoodAiTests` against a local stand-in for the Anthropic API, `AiDraftTests`, and a browser run with canned answers: a food draft saved, a recipe draft with Milk matched from My foods and its new foods added). Not yet Verified: no request has gone to the real API, which needs a real key. Claude Opus 5.6 by default (structured output with web search and web fetch, medium effort, server-side refusal fallback); the C# SDK sends the key as a Bearer token, as its own tests expect. |
