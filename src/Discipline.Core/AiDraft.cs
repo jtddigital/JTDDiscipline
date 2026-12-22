@@ -5,8 +5,11 @@ namespace Discipline.Core;
 /// <summary>A food as Claude drafted it [NUT-15]: per serving.</summary>
 public sealed record AiFood(string Name, string Serving, int Kcal, decimal? ProteinG, decimal? CarbsG, decimal? FatG);
 
-/// <summary>A recipe's food as drafted [NUT-16]: the servings used, and the saved food Claude matched, if any.</summary>
-public sealed record AiIngredient(AiFood Food, decimal Servings, int? ExistingFoodId);
+/// <summary>A recipe's food as drafted [NUT-16]: the servings used, the saved food Claude matched, if any, and its labels.</summary>
+public sealed record AiIngredient(AiFood Food, decimal Servings, int? ExistingFoodId, IReadOnlyList<string>? Labels = null)
+{
+    public IReadOnlyList<string> LabelList => Labels ?? [];
+}
 
 /// <summary>
 /// What Ask AI returns [NUT-15, NUT-16]: a food (<see cref="Food"/>) or a recipe (<see cref="Ingredients"/> and
@@ -41,7 +44,7 @@ public static class AiDraftJson
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["name", "serving", "servings", "kcal", "protein_g", "carbs_g", "fat_g", "existing_food_id"],
+            "required": ["name", "serving", "servings", "kcal", "protein_g", "carbs_g", "fat_g", "labels", "existing_food_id"],
             "properties": {
               "name": { "type": "string" },
               "serving": { "type": "string", "description": "What one serving of this food is, such as \"1 cup\"." },
@@ -50,6 +53,7 @@ public static class AiDraftJson
               "protein_g": { "type": ["number", "null"] },
               "carbs_g": { "type": ["number", "null"] },
               "fat_g": { "type": ["number", "null"] },
+              "labels": { "type": "array", "items": { "type": "string" }, "description": "Up to two labels for this food on its own, such as Grain, Fruit, Dairy or High protein." },
               "existing_food_id": { "type": ["integer", "null"], "description": "The id of the same food in the user's list, if it is there." }
             }
           }
@@ -73,16 +77,18 @@ public static class AiDraftJson
                 if (f.Name.Length == 0) continue;
                 var servings = Clamp(Num(i, "servings") ?? 1, Nutrition.MinServings, Nutrition.MaxServings, 2);
                 var id = i.TryGetProperty("existing_food_id", out var e) && e.ValueKind == JsonValueKind.Number && e.TryGetInt32(out var n) ? n : (int?)null;
-                items.Add(new(f, servings, id));
+                items.Add(new(f, servings, id, Labels(i, 2)));
             }
         if (kind == FoodKind.Recipe && items.Count == 0) kind = FoodKind.Food; // nothing to group
-        var labels = r.TryGetProperty("labels", out var ls) && ls.ValueKind == JsonValueKind.Array
-            ? FoodLabels.Clean(ls.EnumerateArray().Select(l => l.ValueKind == JsonValueKind.String ? l.GetString() : null)) : [];
+        var labels = Labels(r, 3);
         var yield = Clamp(Num(r, "recipe_servings") ?? 1, RecipeMath.MinYield, RecipeMath.MaxYield, 2);
         var url = Str(r, "source_url") is { Length: > 0 } u && Uri.TryCreate(u, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" ? u : null;
         var note = Str(r, "note");
-        return new(kind, note.Length > 600 ? note[..600] : note, food, labels.Take(3).ToList(), kind == FoodKind.Recipe ? yield : 1, kind == FoodKind.Recipe ? items : [], url);
+        return new(kind, note.Length > 600 ? note[..600] : note, food, labels, kind == FoodKind.Recipe ? yield : 1, kind == FoodKind.Recipe ? items : [], url);
     }
+
+    private static IReadOnlyList<string> Labels(JsonElement e, int max) => e.TryGetProperty("labels", out var ls) && ls.ValueKind == JsonValueKind.Array
+        ? FoodLabels.Clean(ls.EnumerateArray().Select(l => l.ValueKind == JsonValueKind.String ? l.GetString() : null)).Take(max).ToList() : [];
 
     private static AiFood ReadFood(JsonElement e)
     {

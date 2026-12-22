@@ -891,3 +891,4 @@ button.lbadge { height: 28px; padding: 0 10px; cursor: pointer; }
 .ai-recipe { margin-top: 12px; }
 .ai-item { gap: 10px; }
 .ai-have { padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--line-2); color: var(--text-2); }
+.ai-item-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }

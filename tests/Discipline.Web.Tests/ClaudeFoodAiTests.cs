@@ -83,6 +83,8 @@ public sealed class ClaudeFoodAiTests : IDisposable
         Assert.Equal("default", b.GetProperty("fallbacks").GetString());
         Assert.Equal("medium", b.GetProperty("output_config").GetProperty("effort").GetString());
         Assert.Equal("json_schema", b.GetProperty("output_config").GetProperty("format").GetProperty("type").GetString());
+        var item = b.GetProperty("output_config").GetProperty("format").GetProperty("schema").GetProperty("properties").GetProperty("ingredients").GetProperty("items");
+        Assert.Contains("labels", item.GetProperty("required").EnumerateArray().Select(x => x.GetString())); // each recipe food's own labels
         Assert.Equal(["web_search_20260318", "web_fetch_20260318"], b.GetProperty("tools").EnumerateArray().Select(t => t.GetProperty("type").GetString()));
         var user = b.GetProperty("messages")[0].GetProperty("content").ToString();
         Assert.Contains("Request: nutrition in a rib eye", user);

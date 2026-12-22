@@ -62,8 +62,14 @@ public class AskAiTests
         var r = (await lib.GetRecipeAsync(id))!;
         Assert.Equal(("Berry overnight oats", 2m), (r.Name, r.Yield));
         Assert.Equal(["Old-fashioned oats", "Milk", "Blueberries", "Honey"], r.Items.Select(i => i.Name));
-        Assert.Equal(4, (await lib.RowsAsync(FoodKind.Food)).Count); // Milk, plus the 3 new ones
+        var foods = await lib.RowsAsync(FoodKind.Food);
+        Assert.Equal(4, foods.Count); // Milk, plus the 3 new ones
         Assert.Equal(["Breakfast"], r.Labels);
+        // New foods get their own labels; Milk, already saved, keeps its own (none) [NUT-16]
+        Assert.Equal(["Breakfast", "Grain"], foods.Single(f => f.Name == "Old-fashioned oats").Labels);
+        Assert.Equal(["Fruit"], foods.Single(f => f.Name == "Blueberries").Labels);
+        Assert.Equal(["Sweetener"], foods.Single(f => f.Name == "Honey").Labels);
+        Assert.Empty(foods.Single(f => f.Name == "Milk").Labels);
 
         // Again: the foods are there now, and the name gets a number
         var again = await lib.CreateRecipeFromDraftAsync(draft.Food.Name, [], 2, draft.Ingredients.Select(it => (it, (int?)null)).ToList());

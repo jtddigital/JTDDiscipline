@@ -173,7 +173,7 @@ public sealed class FoodLibraryService(IDbContextFactory<AppDb> dbf, AppEvents e
 
     /// <summary>
     /// Creates a recipe from an Ask AI draft [NUT-16]: each food uses the saved food chosen for it, or is added to My foods
-    /// (or linked to one of the same name). A name already taken gets a number. Returns the recipe's id.
+    /// with its labels (or linked to one of the same name, whose labels stay as they are). A name already taken gets a number. Returns the recipe's id.
     /// </summary>
     public async Task<int> CreateRecipeFromDraftAsync(string? name, IReadOnlyList<string> labels, decimal yield,
         IReadOnlyList<(AiIngredient Item, int? UseFoodId)> items)
@@ -189,7 +189,7 @@ public sealed class FoodLibraryService(IDbContextFactory<AppDb> dbf, AppEvents e
                 var lower = item.Food.Name.Trim().ToLower();
                 id = await db.SavedFoods.Where(f => f.Name.ToLower() == lower).Select(f => (int?)f.Id).FirstOrDefaultAsync();
                 id ??= await SaveFoodAsync(new(null, item.Food.Name, item.Food.Serving, Math.Max(1, item.Food.Kcal),
-                    item.Food.ProteinG, item.Food.CarbsG, item.Food.FatG, []));
+                    item.Food.ProteinG, item.Food.CarbsG, item.Food.FatG, item.LabelList)); // with its own labels [NUT-16]
             }
             ids.Add(new(id.Value, item.Servings));
         }

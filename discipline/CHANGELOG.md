@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.17.1
+
+- **Labels on foods from an Ask AI recipe.** When a recipe draft adds foods to My foods, each one now gets its own labels too (such as Grain, Fruit or Dairy), reusing your labels where they fit. The draft shows them under each food. Foods you already have keep their labels as they are.
+
 ## 1.17.0
 
 - **Ask AI** on My foods looks up foods and recipes with Anthropic's Claude. Ask "nutrition in a rib eye", or paste a recipe page, TikTok or Instagram link. Claude can search the web and read the link, then fills everything in for you to check, with a short note such as what it found and what it assumed. Nothing is saved until you press Save.

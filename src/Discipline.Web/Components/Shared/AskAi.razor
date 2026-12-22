@@ -64,6 +64,8 @@
                             <div class="grow" style="min-width:0">
                                 <div style="font-weight:600" class="ellipsis">@(mine?.Name ?? r.Item.Food.Name)</div>
                                 <div class="muted small ellipsis">@Nutrition.ServingsText(r.Item.Servings) × @(Serving(mine?.Serving ?? r.Item.Food.Serving)) · @Nutrition.Kcal(mine?.Kcal ?? r.Item.Food.Kcal, r.Item.Servings).ToString("N0") kcal</div>
+                                @{ var labels = mine?.Labels ?? r.Item.LabelList; }
+                                @if (labels.Count > 0) { <div class="ai-item-labels" data-test="ai-item-labels"><LabelBadges Labels="labels" /></div> }
                             </div>
                             @if (mine is not null)
                             {
@@ -81,7 +83,7 @@
                         </div>
                     }
                 </div>
-                <div class="muted small" style="margin-top:8px" data-test="ai-each">A serving: <b class="t2">@each.Kcal.ToString("N0") kcal</b> · P @FoodRows.Grams(each.ProteinG) · C @FoodRows.Grams(each.CarbsG) · F @FoodRows.Grams(each.FatG). New foods are added to My foods.</div>
+                <div class="muted small" style="margin-top:8px" data-test="ai-each">A serving: <b class="t2">@each.Kcal.ToString("N0") kcal</b> · P @FoodRows.Grams(each.ProteinG) · C @FoodRows.Grams(each.CarbsG) · F @FoodRows.Grams(each.FatG). New foods are added to My foods with their labels.</div>
                 <div class="row gap8" style="margin-top:12px">
                     <button class="btn primary" @onclick="CreateRecipeAsync" disabled="@_busy"><Icon Name="check" />Create recipe</button>
                     <button class="btn ghost" @onclick="Discard">Discard</button>

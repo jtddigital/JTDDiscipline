@@ -26,13 +26,15 @@ public class AiDraftTests
             {"kind":"recipe","note":"Makes 2 jars.","name":"Overnight oats","serving":"","kcal":0,"protein_g":null,"carbs_g":null,"fat_g":null,
              "labels":["Breakfast"],"recipe_servings":2,"source_url":"https://example.com/oats",
              "ingredients":[
-               {"name":"Oats","serving":"1/2 cup","servings":2,"kcal":150,"protein_g":5,"carbs_g":27,"fat_g":3,"existing_food_id":null},
-               {"name":"Milk","serving":"1 cup","servings":99,"kcal":100,"protein_g":8,"carbs_g":12,"fat_g":2.5,"existing_food_id":7},
+               {"name":"Oats","serving":"1/2 cup","servings":2,"kcal":150,"protein_g":5,"carbs_g":27,"fat_g":3,"labels":["Grain","grain","Breakfast","Fiber"],"existing_food_id":null},
+               {"name":"Milk","serving":"1 cup","servings":99,"kcal":100,"protein_g":8,"carbs_g":12,"fat_g":2.5,"labels":[],"existing_food_id":7},
                {"name":"","serving":"","servings":1,"kcal":10,"protein_g":null,"carbs_g":null,"fat_g":null,"existing_food_id":null}]}
             """);
         Assert.Equal((FoodKind.Recipe, 2m, "https://example.com/oats"), (d.Kind, d.Yield, d.SourceUrl));
         Assert.Equal(2, d.Ingredients.Count);                         // a nameless one is dropped
         Assert.Equal((50m, 7), (d.Ingredients[1].Servings, d.Ingredients[1].ExistingFoodId)); // capped at 50
+        Assert.Equal(["Grain", "Breakfast"], d.Ingredients[0].LabelList); // its own labels, two at most [NUT-16]
+        Assert.Empty(d.Ingredients[1].LabelList);
         // A "recipe" with no foods is a food
         Assert.Equal(FoodKind.Food, AiDraftJson.Parse("""{"kind":"recipe","note":"","name":"Soup","serving":"1 bowl","kcal":200,"protein_g":null,"carbs_g":null,"fat_g":null,"labels":[],"recipe_servings":4,"ingredients":[],"source_url":null}""").Kind);
     }

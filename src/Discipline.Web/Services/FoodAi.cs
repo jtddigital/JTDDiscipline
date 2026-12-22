@@ -56,7 +56,8 @@ public sealed class ClaudeFoodAi(IConfiguration config, ILogger<ClaudeFoodAi> lo
         nutrition, so I used a typical fast-food single cheeseburger." No markdown.
 
         Give up to three short labels (such as Breakfast, Dinner, Snack, High protein), reusing the user's labels where
-        they fit.
+        they fit. In a recipe, give each ingredient up to two labels of its own too (such as Grain, Fruit, Dairy, High
+        protein), again reusing the user's labels where they fit.
         """;
 
     public async Task<AiDraft> AskAsync(string request, IReadOnlyList<LibraryRow> myFoods, CancellationToken ct = default)
@@ -194,10 +195,10 @@ public sealed class DemoFoodAi : IFoodAi
                 {"kind":"recipe","note":"From the recipe page: 4 ingredients, makes 2 jars. I used 2% milk and estimated the honey at 1 tbsp.","name":"Berry overnight oats","serving":"","kcal":0,"protein_g":null,"carbs_g":null,"fat_g":null,
                  "labels":["Breakfast"],"recipe_servings":2,"source_url":"https://example.com/berry-overnight-oats",
                  "ingredients":[
-                  {"name":"Old-fashioned oats","serving":"1/2 cup","servings":2,"kcal":150,"protein_g":5,"carbs_g":27,"fat_g":3,"existing_food_id":null},
-                  {"name":"2% milk","serving":"1 cup","servings":1.5,"kcal":122,"protein_g":8,"carbs_g":12,"fat_g":4.8,"existing_food_id":{{(milk is null ? "null" : milk.Id.ToString())}}},
-                  {"name":"Blueberries","serving":"1/2 cup","servings":1,"kcal":42,"protein_g":0.5,"carbs_g":11,"fat_g":0.2,"existing_food_id":null},
-                  {"name":"Honey","serving":"1 tbsp","servings":1,"kcal":64,"protein_g":0,"carbs_g":17,"fat_g":0,"existing_food_id":null}]}
+                  {"name":"Old-fashioned oats","serving":"1/2 cup","servings":2,"kcal":150,"protein_g":5,"carbs_g":27,"fat_g":3,"labels":["Breakfast","Grain"],"existing_food_id":null},
+                  {"name":"2% milk","serving":"1 cup","servings":1.5,"kcal":122,"protein_g":8,"carbs_g":12,"fat_g":4.8,"labels":["Dairy"],"existing_food_id":{{(milk is null ? "null" : milk.Id.ToString())}}},
+                  {"name":"Blueberries","serving":"1/2 cup","servings":1,"kcal":42,"protein_g":0.5,"carbs_g":11,"fat_g":0.2,"labels":["Fruit"],"existing_food_id":null},
+                  {"name":"Honey","serving":"1 tbsp","servings":1,"kcal":64,"protein_g":0,"carbs_g":17,"fat_g":0,"labels":["Sweetener"],"existing_food_id":null}]}
                 """);
         }
         return AiDraftJson.Parse("""
