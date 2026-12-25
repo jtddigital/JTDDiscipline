@@ -58,7 +58,7 @@
                         var after = WorkoutService.Deserialize(e.StateAfterJson);
                         <div class="nx">
                             <button style="text-align:left;min-width:0" @onclick="() => Edit(e, after)">
-                                <div class="row-title ellipsis">@e.Exercise.Name</div>
+                                <div class="row gap6" style="min-width:0"><span class="row-title ellipsis">@e.Exercise.Name</span><FeelTag Feel="e.Feel" /></div>
                                 <div class="muted ellipsis" style="font-size:12px">@Performed(e)@(_prs.Contains(e.ExerciseId) ? " · PR" : "")</div>
                             </button>
                             <button class="w" @onclick="() => Edit(e, after)">

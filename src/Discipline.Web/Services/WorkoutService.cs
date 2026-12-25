@@ -298,6 +298,17 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
         events.Raise(new(AppEventKind.RestChanged, sessionId, s.RestEndsAt));
     }
 
+    /// <summary>Rates how an exercise felt, or clears it, until the workout is finished [LOG-10].</summary>
+    public async Task SetFeelAsync(int sessionExerciseId, Feel? feel)
+    {
+        await using var db = await dbf.CreateDbContextAsync();
+        var se = await db.SessionExercises.Include(x => x.Session).FirstAsync(x => x.Id == sessionExerciseId);
+        if (se.Session.Status != SessionStatus.InProgress) return;
+        se.Feel = feel;
+        await db.SaveChangesAsync();
+        events.Raise(new(AppEventKind.SessionChanged, se.SessionId));
+    }
+
     public async Task SkipExerciseAsync(int sessionExerciseId, bool skipped)
     {
         await using var db = await dbf.CreateDbContextAsync();
@@ -510,7 +521,9 @@ public sealed class WorkoutService(IDbContextFactory<AppDb> dbf, SettingsService
                 var track = await TrackFor(db, pid, lift);
                 var before = track.ToState();
                 var performed = se.Skipped ? [] : se.Sets.OrderBy(s => s.Index).Select(s => s.ToPerformed()).ToList();
-                var result = ProgressionEngine.Evaluate(lift.ToPrescription(), before, performed, loading);
+                // How it felt can hold progress or count as a miss [PROG-10]
+                var effect = se.Feel is { } feel ? settings.FeelEffect(feel) : FeelEffect.Progress;
+                var result = ProgressionEngine.Evaluate(lift.ToPrescription(), before, performed, loading, se.Feel, effect);
                 track.Apply(result.Next);
                 se.Outcome = result.Outcome;
                 se.OutcomeReason = result.Reason;

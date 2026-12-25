@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- **How did it feel?** Once you log a working set, the workout screen asks how the exercise felt: Easy, Great, Good, Okay, Grind, Off, Bad form or Pain. Tap again to clear it. The rating shows on the summary and in History.
+- **Ratings steer progression.** On program lifts, Off holds the next target. Bad form and Pain count as a miss even when every set was done, so three in a row (or the lift's own setting) deload. The summary's reason says why, e.g. "Pain: miss 1 of 3. Same target".
+- **Settings › Progression** sets what each rating does: Progress, Hold or Miss.
+
 ## 1.17.1
 
 - **Labels on foods from an Ask AI recipe.** When a recipe draft adds foods to My foods, each one now gets its own labels too (such as Grain, Fruit or Dairy), reusing your labels where they fit. The draft shows them under each food. Foods you already have keep their labels as they are.

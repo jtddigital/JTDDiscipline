@@ -204,6 +204,8 @@ public class SessionExercise
     public int RestSeconds { get; set; } = 90;
     public bool Skipped { get; set; }
     public string? Notes { get; set; }
+    /// <summary>How it felt [LOG-10]; it can hold progress or count as a miss [PROG-10].</summary>
+    public Feel? Feel { get; set; }
     /// <summary>Progression decided at finish [PROG-06].</summary>
     public Outcome? Outcome { get; set; }
     public string? OutcomeReason { get; set; }

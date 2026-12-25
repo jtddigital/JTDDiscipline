@@ -892,3 +892,15 @@ button.lbadge { height: 28px; padding: 0 10px; cursor: pointer; }
 .ai-item { gap: 10px; }
 .ai-have { padding: 8px 10px; border-radius: 10px; border: 1px dashed var(--line-2); color: var(--text-2); }
 .ai-item-labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
+/* How an exercise felt [LOG-10] */
+.feel { margin: 14px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); }
+.feel-q { font-weight: 600; font-size: 14px; margin-bottom: 8px; }
+.feel-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.feel-chip { height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-2); background: var(--surface-2); color: var(--text-2); font-size: 13.5px; font-weight: 600; }
+.feel-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.feel-chip.warn { border-style: dashed; }
+.feel-chip.warn.on { background: var(--amber); border-color: var(--amber); border-style: solid; color: #1a1205; }
+.feel-why { margin-top: 8px; }
+.tag.feel-tag.warn { color: var(--amber); border-color: color-mix(in srgb, var(--amber) 45%, transparent); }
+.feel-opt { flex-wrap: wrap; }

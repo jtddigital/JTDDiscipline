@@ -73,3 +73,9 @@ public static class EnumText
         _ => r.ToString(),
     };
 }
+
+/// <summary>How an exercise felt in a workout [LOG-10].</summary>
+public enum Feel { Easy, Great, Good, Okay, Grind, Off, BadForm, Pain }
+
+/// <summary>What a rating does to progression [PROG-10]: progress as earned, hold the target, or count as a miss.</summary>
+public enum FeelEffect { Progress, Hold, Miss }

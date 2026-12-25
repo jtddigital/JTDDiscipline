@@ -1,0 +1,9 @@
+@* How an exercise felt, as a tag [LOG-10] *@
+@if (Feel is { } f)
+{
+    <span class="tag feel-tag @(Feels.IsWarning(f) ? "warn" : "")" title="Felt: @Feels.Detail(f)" data-test="feel-tag">@Feels.Label(f)</span>
+}
+
+@code {
+    [Parameter] public Feel? Feel { get; set; }
+}

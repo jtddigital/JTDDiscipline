@@ -61,6 +61,8 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
         public const string TodayPeriod = "today.period";
         public const string TodaySince = "today.since";
         public const string TodayCards = "today.cards";
+        /// <summary>What a rating does to progression [PROG-10]: progress, hold or miss.</summary>
+        public static string FeelEffect(Feel f) => $"feel.effect.{f.ToString().ToLowerInvariant()}";
     }
 
     public async Task LoadAsync(CancellationToken ct = default)
@@ -201,6 +203,9 @@ public sealed class SettingsService(IDbContextFactory<AppDb> dbf, AppEvents even
 
     /// <summary>The Home Assistant entity body weight is read from, or null [BW-02].</summary>
     public string? BodySensor => string.IsNullOrWhiteSpace(Get(Keys.BodySensor)) ? null : Get(Keys.BodySensor)!.Trim();
+
+    /// <summary>What a rating of how it felt does to progression, as set or by default [PROG-10].</summary>
+    public FeelEffect FeelEffect(Feel f) => Enum.TryParse<FeelEffect>(Get(Keys.FeelEffect(f)), true, out var e) ? e : Feels.DefaultEffect(f);
 
     // Today's stats period [TOD-01]
     public string TodayPeriod => Get(Keys.TodayPeriod) ?? "week";

@@ -58,6 +58,7 @@ public class AppDb(DbContextOptions<AppDb> options) : DbContext(options)
         {
             e.Property(x => x.Rule).HasConversion<string>().HasMaxLength(20);
             e.Property(x => x.Outcome).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.Feel).HasConversion<string>().HasMaxLength(10);
             e.HasOne(x => x.Exercise).WithMany().HasForeignKey(x => x.ExerciseId).OnDelete(DeleteBehavior.Restrict);
             e.HasMany(x => x.Sets).WithOne(x => x.SessionExercise).HasForeignKey(x => x.SessionExerciseId).OnDelete(DeleteBehavior.Cascade);
         });

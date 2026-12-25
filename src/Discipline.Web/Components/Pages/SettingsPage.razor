@@ -90,6 +90,31 @@
                 </section>
                 break;
 
+            case "progress":
+                // What each rating of how an exercise felt does to progression [PROG-10]
+                <section class="card tight" data-test="feel-effects">
+                    <div style="padding:6px 0 10px">
+                        <div style="font-weight:650;font-size:17px">How it felt</div>
+                        <div class="muted" style="margin-top:4px;font-size:13px">In a workout you can rate how each exercise felt. On program lifts, the rating can hold the next target, or count as a miss even when every set was done, so misses in a row lead to a deload (set per lift in the program builder: 3 misses and 10% unless changed). Unrated exercises progress as usual.</div>
+                    </div>
+                    @foreach (var f in Feels.All)
+                    {
+                        var effect = Settings.FeelEffect(f);
+                        <div class="opt feel-opt" data-feel="@f">
+                            <div class="grow"><div style="font-weight:600">@Feels.Label(f)</div><div class="d">@Feels.Detail(f)</div></div>
+                            <div class="seg sm" role="radiogroup" aria-label="@($"When it felt {Feels.Label(f)}")">
+                                @foreach (var e in Enum.GetValues<FeelEffect>())
+                                {
+                                    <button role="radio" aria-checked="@(effect == e ? "true" : "false")" class="@(effect == e ? "on" : "")"
+                                            @onclick="() => Settings.SetAsync(SettingsService.Keys.FeelEffect(f), e.ToString().ToLowerInvariant())">@(e == FeelEffect.Miss ? "Miss" : Feels.EffectLabel(e))</button>
+                                }
+                            </div>
+                        </div>
+                    }
+                    <div class="muted small" style="padding:12px 0 6px"><b>Progress</b>: as the sets earned. <b>Hold</b>: the same target next time, not counted as a miss. <b>Miss</b>: the same target, counted toward a deload.</div>
+                </section>
+                break;
+
             case "equipment":
                 var inv = Settings.Inventory;
                 var loading = inv.ToLoading();
@@ -566,6 +591,7 @@
     [
         ("appearance", "sparkle", "Appearance"),
         ("today", "home", "Today"),
+        ("progress", "trend", "Progression"),
         ("equipment", "dumbbell", "Equipment"),
         ("rest", "timer", "Rest timer"),
         ("cardio", "run", "Calories"),

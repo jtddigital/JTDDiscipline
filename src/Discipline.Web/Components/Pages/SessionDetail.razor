@@ -56,6 +56,7 @@
                             <div class="muted small">@e.Exercise.Subtitle@(e.Skipped ? " · skipped" : "")</div>
                         </div>
                         <div class="row gap6">
+                            <FeelTag Feel="e.Feel" />
                             @if (pr) { <span class="tag vio"><Icon Name="trophy" Class="sm" />PR</span> }
                             @if (WorkoutService.DeltaLabel(e) is { } d) { <span class="tag @Ui.OutcomeClass(e.Outcome)">Next: @d</span> }
                         </div>

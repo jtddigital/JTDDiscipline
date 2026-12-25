@@ -3,9 +3,9 @@
 | | |
 |---|---|
 | **Document** | URS-DISCIPLINE |
-| **Version** | 0.39 |
+| **Version** | 0.40 |
 | **Date** | 2026-12-09 |
-| **Status** | Baselined 2026-12-05. v1.17.1: 54 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
+| **Status** | Baselined 2026-12-05. v1.18.0: 56 Verified, 82 Implemented (awaiting checks on a real HA install), 1 Agreed. |
 | **Related** | [PROPOSAL.md](PROPOSAL.md) (design), [mockups](screenshots/) |
 
 ## How we use this document
@@ -45,6 +45,7 @@
 | **U25** | "I want the ability to manually set the overall workout timer. Example: I went for a run and didn't start the workout; after the run it should be equivalent to the run time." |
 | **U26** | "I want an AI tool for adding new foods and recipes: query like \"nutrition in a rib eye\" and it fills in all the information, with a small response such as \"I couldn't find exact nutrition of a Wally World cheeseburger so I assumed…\". The same for recipes, creating foods the database doesn't have yet and suggesting the database's when it does. Also a link to TikTok, Instagram or a recipe page, extracted from it. Use Anthropic as the AI. The key is added from the app config." |
 | **U27** | "When creating new foods with the recipe AI, it should also apply labels, like it does for the overall recipe." |
+| **U28** | "Add a subjective assessment of how a workout exercise felt to an active workout, like great, good, average, bad, bad form; think of more things. Progression to higher weights on programs should be able to be tied to it. For example if you finish a set but you felt pain or form was bad, you don't progress. If it happens 3 times, you deload." |
 | **D** | Derived by design, to meet a user goal. Needs your OK. |
 | **HA** | Platform constraint from the official HA developer docs. The file is named. |
 | **SRC** | Verified in the HA source code (supervisor / core) |
@@ -113,6 +114,7 @@
 | PROG-07 | The progression engine **shall** be pure C# with automated tests for success, miss, deload and rounding for every rule. | M | D | `Discipline.Core.Tests` passes in CI. | M4 | Verified |
 | PROG-08 | A lift **shall** be able to progress linearly by **reps** alone at the same weight, or by **time** alone, with an optional cap: weight × reps lifts offer Linear: add weight and Linear: add reps; bodyweight lifts add reps; holds and loaded holds add time (loaded holds can add weight instead). | M | U12 | 3 × 10 @ 25 lb on Linear: add reps (+1) becomes 3 × 11 @ 25 lb after a clean session and stops at a cap of 12; a miss repeats; 3 misses deload the reps. 3 × 30 s on Linear: add time (+5 s) becomes 35 s. | M12 | Implemented |
 | PROG-09 | The user **shall** set where each lift of any program starts or now stands (weight, training max, reps or time), built-in programs included, from the program page. In the builder, changing a lift's start also moves its current target when it has already been trained. | M | U12 | On a built-in 5 × 5, setting Back Squat to 135 lb makes the next squat 5 × 5 @ 135 lb, and progression continues from there. | M12 | Implemented |
+| PROG-10 | On a program lift, the rating (LOG-10) **shall** decide whether the lift progresses, by an effect set per rating in Settings: **progress** as the sets earned, **hold** the target without counting a miss, or count as a **miss** even when every set was hit, so that the misses before a deload (PROG-04, default 3 in a row) count it. Defaults: Off holds; Bad form and Pain are misses; the rest progress. The summary's reason **shall** name the rating. An unrated exercise progresses as before. | M | U28 | 5 × 5 at 235 lb all hit but rated Pain: next target 235 lb, "Pain: miss 1 of 3". Rated Pain (or Bad form) at the next two sessions too: the third deloads by 10%. Rated Off: 235 lb again, misses unchanged. Rated Good: 240 lb. | M25 | Verified |
 
 ## 6. Session logging
 
@@ -127,6 +129,7 @@
 | LOG-07 | The user **should** be able to swap or skip an exercise, add a set, and add notes during a session. | S | D | Each action is reflected in history. | M3 | Implemented |
 | LOG-08 | The app **could** keep the screen awake during a session when the browser allows it (HTTPS only). | C | D | Over HTTPS the screen stays on, and over HTTP nothing breaks. | M6 | Implemented |
 | LOG-09 | The workout's elapsed time **shall** be settable. On the workout screen, tapping the clock **shall** let the user type the time (minutes, m:ss or h:mm:ss) or, in one tap, set it to the total time of the session's runs; when the runs logged add up to more than the clock, the screen **shall** offer that. A finished session's duration **shall** be settable on its detail screen. Setting it moves the start of a session in progress, or the end of a finished one; the clock keeps counting from the new time. | M | U25 | Starting a workout and logging a 3.1 mi run of 28:30 a minute later offers "Set the clock to 28:30"; one tap makes the clock read 28:30 and count on from there. On a finished session's detail screen, setting 45 makes it last 45 min. | M23 | Verified |
+| LOG-10 | During a workout each exercise **shall** take a rating of how it felt, in one tap once a set is logged: **Easy** (lots left), **Great**, **Good**, **Okay**, **Grind** (barely got it), **Off** (weak or tired), **Bad form** or **Pain**. It **shall** be changeable until the workout is finished, and **shall** show on the session summary and in history. | M | U28 | After logging Back Squat, tapping Pain marks it; the summary and the session in History show "Pain" against Back Squat. | M25 | Verified |
 
 ## 7. History
 
@@ -345,6 +348,7 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | M22 | My foods, recipes and labels | NUT-11 · NUT-12 · NUT-13 · NUT-14 |
 | M23 | Setting the workout clock | LOG-09 |
 | M24 | Ask AI for foods and recipes | NUT-15 · NUT-16 · HA-18 |
+| M25 | How an exercise felt, in progression | LOG-10 · PROG-10 |
 
 ## Change log
 
@@ -389,3 +393,4 @@ None. O-01…O-06 were closed by U4 (see D-08…D-11).
 | 0.37 | 2026-12-22 | U26: added NUT-15 (Ask AI drafts a food or recipe from a question or a link, with a short note), NUT-16 (recipe drafts match My foods and add the rest) and HA-18 (the Anthropic key and model as app options); milestone M24. |
 | 0.38 | 2026-12-22 | U26 Implemented in v1.17.0: NUT-15, NUT-16 and HA-18 (`AskAiTests`, `ClaudeFoodAiTests` against a local stand-in for the Anthropic API, `AiDraftTests`, and a browser run with canned answers: a food draft saved, a recipe draft with Milk matched from My foods and its new foods added). Not yet Verified: no request has gone to the real API, which needs a real key. Claude Opus 5.6 by default (structured output with web search and web fetch, medium effort, server-side refusal fallback); the C# SDK sends the key as a Bearer token, as its own tests expect. |
 | 0.39 | 2026-12-22 | U27: NUT-16 adds labels on the foods a recipe draft adds to My foods. Implemented in v1.17.1 (`AiDraftTests`, `AskAiTests`, `ClaudeFoodAiTests`, and a browser run with canned answers); NUT-16 stays Implemented until checked against the real API. |
+| 0.40 | 2026-12-25 | U28: added LOG-10 (rate how each exercise felt: Easy, Great, Good, Okay, Grind, Off, Bad form, Pain) and PROG-10 (the rating holds progress or counts as a miss toward the deload, set per rating in Settings); milestone M25. Verified in v1.18.0 (`FeelProgressionTests`, `FeelTests`, and a browser run on phone and desktop). |

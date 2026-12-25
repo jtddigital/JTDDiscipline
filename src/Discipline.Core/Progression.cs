@@ -175,8 +175,11 @@ public static class SetPlanner
 /// <summary>Decides the next target after a session [PROG-01..07]. Pure and deterministic.</summary>
 public static class ProgressionEngine
 {
+    /// <param name="feel">How it felt [LOG-10], named in the reason.</param>
+    /// <param name="effect">What that rating does [PROG-10]: hold the target, or count as a miss even when every set was hit.</param>
     public static ProgressionResult Evaluate(
-        LiftPrescription p, LiftState s, IReadOnlyList<PerformedSet> performed, LoadingProfile? loading = null)
+        LiftPrescription p, LiftState s, IReadOnlyList<PerformedSet> performed, LoadingProfile? loading = null,
+        Feel? feel = null, FeelEffect effect = FeelEffect.Progress)
     {
         loading ??= LoadingProfile.Default;
         var working = performed.Where(x => x.Kind != SetKind.Warmup).ToList();
@@ -192,6 +195,7 @@ public static class ProgressionEngine
         var targetWeight = working.Select(x => x.TargetWeightLb ?? 0).DefaultIfEmpty(0).Min();
         var usedWeight = done.Select(x => x.ActualWeightLb ?? x.TargetWeightLb ?? 0).Min();
         var round = (decimal w) => p.Tracking == TrackingType.Reps && w <= 0 ? 0 : loading.Round(w, p.Equipment);
+        var felt = feel is { } fl ? Feels.Label(fl) : "Felt";
 
         switch (p.Rule)
         {
@@ -199,10 +203,23 @@ public static class ProgressionEngine
                 return new(s with { WeightLb = usesWeight ? usedWeight : s.WeightLb }, Outcome.None, "Manual. Set your own targets");
 
             case RuleType.Wave:
-                return Wave(p, s, success, loading);
+                // A held or missed rating counts as a missed set: the training max holds at the end of the cycle [PROG-10].
+                return Wave(p, s, success && effect == FeelEffect.Progress, loading);
 
             case RuleType.Tiered:
-                return Tiered(p, s, success, usedWeight, working, round);
+                if (success && effect == FeelEffect.Hold)
+                    return new(s with { WeightLb = round(usedWeight) }, Outcome.Hold, $"{felt}: holding the same target");
+                if (success && effect == FeelEffect.Miss)
+                {
+                    var strikes = s.ConsecutiveMisses + 1;
+                    if (strikes >= p.MissesBeforeDeload)
+                        return new(s with { TierStage = 0, WeightLb = round(Math.Max(usedWeight, s.WeightLb) * 0.85m), ConsecutiveMisses = 0 },
+                            Outcome.Deload, $"{felt}, {strikes} times: reset to 85%");
+                    return new(s with { WeightLb = round(usedWeight), ConsecutiveMisses = strikes }, Outcome.Retry,
+                        $"{felt}: miss {strikes} of {p.MissesBeforeDeload}. Same target");
+                }
+                var tiered = Tiered(p, s, success, usedWeight, working, round);
+                return success ? tiered with { Next = tiered.Next with { ConsecutiveMisses = 0 } } : tiered;
         }
 
         // Linear, DoubleProgression and Time
@@ -211,6 +228,13 @@ public static class ProgressionEngine
                    || (p.Tracking is TrackingType.WeightTime or TrackingType.Distance && p.Rule == RuleType.Time);
         // Runs on Linear add distance [CAR-02].
         var distance = p.Tracking == TrackingType.Distance && !time;
+
+        // Every set hit, but the rating holds the target or counts as a miss [PROG-10].
+        if (success && effect == FeelEffect.Hold)
+            return new(s with { WeightLb = usesWeight ? round(usedWeight) : s.WeightLb }, Outcome.Hold, $"{felt}: holding the same target");
+        if (success && effect == FeelEffect.Miss)
+            return Missed(s.ConsecutiveMisses + 1, felt);
+
         if (success)
         {
             if (time)
@@ -257,25 +281,33 @@ public static class ProgressionEngine
         if (usesWeight && !time && usedWeight < targetWeight)
             return new(s with { WeightLb = round(usedWeight) }, Outcome.Hold, "Lighter than planned. Holding");
 
-        var misses = s.ConsecutiveMisses + 1;
-        if (misses >= p.MissesBeforeDeload)
+        return Missed(s.ConsecutiveMisses + 1, feel is { } f0 && effect == FeelEffect.Miss ? Feels.Label(f0) : null);
+
+        // A miss, by the sets or by the rating (named in the reason): same target, or a deload at the Nth in a row [PROG-04, PROG-10].
+        ProgressionResult Missed(int misses, string? why)
         {
-            var f = 1m - p.DeloadPercent / 100m;
-            if (time)
-                return new(s with { Seconds = Math.Max(5, (int)Math.Round(s.Seconds * f)), ConsecutiveMisses = 0 },
-                    Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
-            if (distance)
-                return new(s with { DistanceMi = Math.Max(0.1m, Math.Round(s.DistanceMi * f, 2)), ConsecutiveMisses = 0 },
-                    Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
-            if (!usesWeight || addsReps)
-                return new(s with { Reps = Math.Max(1, (int)Math.Round(s.Reps * f)), ConsecutiveMisses = 0 },
-                    Outcome.Deload, $"{misses} misses: −{p.DeloadPercent}%");
-            var dw = round(Math.Max(usedWeight, targetWeight) * f);
-            return new(s with { WeightLb = dw, Reps = p.Rule == RuleType.DoubleProgression ? p.RepsMin : s.Reps, ConsecutiveMisses = 0 },
-                Outcome.Deload, $"{misses} misses: deload {p.DeloadPercent}%");
+            var lead = why is null ? "" : why + ": ";
+            if (misses >= p.MissesBeforeDeload)
+            {
+                var what = why is null ? $"{misses} misses" : $"{why}, {misses} misses in a row";
+                var f = 1m - p.DeloadPercent / 100m;
+                if (time)
+                    return new(s with { Seconds = Math.Max(5, (int)Math.Round(s.Seconds * f)), ConsecutiveMisses = 0 },
+                        Outcome.Deload, $"{what}: −{p.DeloadPercent}%");
+                if (distance)
+                    return new(s with { DistanceMi = Math.Max(0.1m, Math.Round(s.DistanceMi * f, 2)), ConsecutiveMisses = 0 },
+                        Outcome.Deload, $"{what}: −{p.DeloadPercent}%");
+                if (!usesWeight || addsReps)
+                    return new(s with { Reps = Math.Max(1, (int)Math.Round(s.Reps * f)), ConsecutiveMisses = 0 },
+                        Outcome.Deload, $"{what}: −{p.DeloadPercent}%");
+                var dw = round(Math.Max(usedWeight, targetWeight) * f);
+                return new(s with { WeightLb = dw, Reps = p.Rule == RuleType.DoubleProgression ? p.RepsMin : s.Reps, ConsecutiveMisses = 0 },
+                    Outcome.Deload, $"{what}: deload {p.DeloadPercent}%");
+            }
+            var keep = usesWeight && !time && !distance ? round(usedWeight) : s.WeightLb;
+            return new(s with { ConsecutiveMisses = misses, WeightLb = why is null ? s.WeightLb : keep }, Outcome.Retry,
+                $"{lead}{(why is null ? "Miss" : "miss")} {misses} of {p.MissesBeforeDeload}. Same target");
         }
-        return new(s with { ConsecutiveMisses = misses }, Outcome.Retry,
-            $"Miss {misses} of {p.MissesBeforeDeload}. Same target");
     }
 
     private static bool Hit(PerformedSet x)

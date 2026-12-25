@@ -276,6 +276,25 @@ else
                         </button>
                     }
                 }
+                @* How it felt, once a set is logged; tap again to clear [LOG-10, PROG-10] *@
+                @if (!ex.Skipped && working.Any(x => x.Completed))
+                {
+                    <div class="feel" data-test="feel">
+                        <div class="feel-q">How did it feel?</div>
+                        <div class="feel-chips" role="radiogroup" aria-label="How @ex.Exercise.Name felt">
+                            @foreach (var f in Feels.All)
+                            {
+                                var on = ex.Feel == f;
+                                <button role="radio" aria-checked="@(on ? "true" : "false")" class="feel-chip @(Feels.IsWarning(f) ? "warn" : "") @(on ? "on" : "")"
+                                        title="@Feels.Detail(f)" @onclick="() => FeelAsync(ex, on ? null : f)">@Feels.Label(f)</button>
+                            }
+                        </div>
+                        @if (ex.Feel is { } felt)
+                        {
+                            <div class="muted small feel-why" data-test="feel-why">@Feels.Detail(felt).@FeelEffectText(ex, felt)</div>
+                        }
+                    </div>
+                }
                 @if (working.Count == 0 || ex.Skipped)
                 {
                     <div class="row gap8" style="margin-top:6px">
@@ -510,6 +529,25 @@ else
 
     private static bool IsTimed(SessionExercise ex) => ex.Exercise.Tracking is TrackingType.Time or TrackingType.WeightTime;
     private static bool IsRun(SessionExercise ex) => ex.Exercise.Tracking == TrackingType.Distance;
+
+    /// <summary>Rates how the exercise felt, or clears it [LOG-10].</summary>
+    private async Task FeelAsync(SessionExercise ex, Feel? feel)
+    {
+        ex.Feel = feel; // shown at once; the event reloads
+        await Workouts.SetFeelAsync(ex.Id, feel);
+    }
+
+    /// <summary>What the rating will do to a program lift's next target [PROG-10].</summary>
+    private string FeelEffectText(SessionExercise ex, Feel feel)
+    {
+        if (ex.DayExerciseId is null || ex.Rule == RuleType.None) return "";
+        return Settings.FeelEffect(feel) switch
+        {
+            FeelEffect.Hold => " The next target stays the same.",
+            FeelEffect.Miss => " No increase next time, and it counts as a miss: misses in a row lead to a deload.",
+            _ => "",
+        };
+    }
 
     // The workout clock [LOG-09]
     private bool _clockOpen, _clockOfferDismissed;
